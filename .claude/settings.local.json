@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(*)",
+      "Bash(python3)",
+      "mcp__354e2faf-d1b5-494c-b265-7f6028cf4d98__getAccessibleAtlassianResources",
+      "mcp__354e2faf-d1b5-494c-b265-7f6028cf4d98__getVisibleJiraProjects",
+      "mcp__354e2faf-d1b5-494c-b265-7f6028cf4d98__createJiraIssue",
+      "mcp__354e2faf-d1b5-494c-b265-7f6028cf4d98__editJiraIssue",
+      "mcp__Claude_in_Chrome__tabs_context_mcp"
+    ]
+  }
+}

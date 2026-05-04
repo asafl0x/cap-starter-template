@@ -2,51 +2,110 @@
   controllerName="spendlens.cockpit.controller.Dashboard"
   xmlns:mvc="sap.ui.core.mvc"
   xmlns="sap.m"
-  xmlns:layout="sap.ui.layout"
+  xmlns:core="sap.ui.core"
+  xmlns:l="sap.ui.layout"
   displayBlock="true">
 
-  <VBox class="sl-dashboard-root">
-    <!-- Header -->
-    <HBox class="sl-dashboard-header" justifyContent="SpaceBetween" alignItems="Center">
-      <Text text="Spend Overview" class="sl-dashboard-title"/>
-      <!-- Global Filters -->
-      <HBox class="sl-dashboard-filters">
-        <Button text="Diverse Suppliers"/>
-        <Button text="All Suppliers"/>
-        <Button text="Directs"/>
-        <Button text="Indirects"/>
-        <Button text="Addressable"/>
-        <Button text="Non-Addressable"/>
-        <Button text="PO Data"/>
-        <Button text="Non-PO Data"/>
-        <Button text="Contracted"/>
-        <Button text="Non-Contracted"/>
-        <Button text="2018"/>
-        <Button text="2019"/>
-        <Slider min="2018" max="2019" width="200px"/>
-      </HBox>
-    </HBox>
+  <Page id="dashPage" showHeader="false" enableScrolling="true" backgroundDesign="Transparent"
+    class="sl-page">
 
-    <!-- KPI Row -->
-    <HBox class="sl-dashboard-kpi-row" justifyContent="SpaceBetween" alignItems="Center">
-      <VBox class="sl-kpi-card"><Text text="Spend"/><Text text="{kpi>/spend}"/></VBox>
-      <VBox class="sl-kpi-card"><Text text="Suppliers"/><Text text="{kpi>/suppliers}"/></VBox>
-      <VBox class="sl-kpi-card"><Text text="Transactions"/><Text text="{kpi>/transactions}"/></VBox>
-      <VBox class="sl-kpi-card"><Text text="PO Count"/><Text text="{kpi>/poCount}"/></VBox>
-      <VBox class="sl-kpi-card"><Text text="PR Count"/><Text text="{kpi>/prCount}"/></VBox>
-      <VBox class="sl-kpi-card"><Text text="Invoice Count"/><Text text="{kpi>/invoiceCount}"/></VBox>
-    </HBox>
+    <content>
 
-    <!-- Main Grid (Charts) -->
-    <layout:Grid defaultSpan="L4 M6 S12" class="sl-dashboard-grid">
-      <layout:content>
-        <VBox class="sl-chart-card"><Text text="Spend by Category Level 1 (Treemap)"/></VBox>
-        <VBox class="sl-chart-card"><Text text="Spend Trend (Line Chart)"/></VBox>
-        <VBox class="sl-chart-card"><Text text="Pareto Analysis (Combo Chart)"/></VBox>
-        <VBox class="sl-chart-card"><Text text="Spend by Region (Bar Chart)"/></VBox>
-        <VBox class="sl-chart-card"><Text text="Spend by Supplier (Column Chart)"/></VBox>
-        <VBox class="sl-chart-card"><Text text="Spend by Contract (Donut Chart)"/></VBox>
-      </layout:content>
-    </layout:Grid>
-  </VBox>
+      <!-- Page title -->
+      <VBox class="sl-page-header">
+        <Title text="Procurement Dashboard" level="H2" class="sl-page-title" />
+        <Text id="dashSubtitle" text="Loading…" class="sl-page-subtitle" />
+      </VBox>
+
+      <!-- Drill-down breadcrumb (hidden until drilling) -->
+      <Breadcrumbs id="drillCrumb" class="sl-mb-16" visible="false" />
+
+      <!-- KPI tiles (injected as GenericTiles by controller into this FlexBox) -->
+      <FlexBox id="kpiBox" wrap="Wrap" class="sl-kpi-box" />
+
+      <!-- Monthly trend chart -->
+      <Panel id="trendPanel" expandable="false" class="sl-chart-panel">
+        <headerToolbar>
+          <Toolbar>
+            <Title text="Monthly Spend Trend" level="H4" />
+            <ToolbarSpacer />
+            <Select id="trendGroupBy" change=".onTrendGroupByChange" width="180px">
+              <core:Item key=""                      text="Total" />
+              <core:Item key="CompanyCode"           text="By Company Code" />
+              <core:Item key="PurchasingOrganization" text="By Purch. Org" />
+              <core:Item key="PurchasingGroup"       text="By Purch. Group" />
+            </Select>
+          </Toolbar>
+        </headerToolbar>
+        <content>
+          <core:HTML id="trendHtml" sanitizeContent="false"
+            content="&lt;div style='padding:16px 20px'&gt;&lt;canvas id='trendChart' height='180'&gt;&lt;/canvas&gt;&lt;/div&gt;" />
+        </content>
+      </Panel>
+
+      <!-- Dim chart + Top suppliers side by side -->
+      <l:HorizontalLayout id="row2" allowWrapping="true" class="sl-chart-row">
+
+        <Panel class="sl-chart-panel sl-half">
+          <headerToolbar>
+            <Toolbar>
+              <Title text="Spend by Dimension" level="H4" />
+              <ToolbarSpacer />
+              <Select id="dimSelect" change=".onDimSelectChange" width="160px">
+                <core:Item key="CompanyCode"            text="Company Code" />
+                <core:Item key="PurchasingOrganization" text="Purch. Org" />
+                <core:Item key="PurchasingGroup"        text="Purch. Group" />
+                <core:Item key="Plant"                  text="Plant" />
+                <core:Item key="Supplier"               text="Supplier" />
+                <core:Item key="MaterialGroup"          text="Material Group" />
+              </Select>
+            </Toolbar>
+          </headerToolbar>
+          <content>
+            <core:HTML id="dimHtml" sanitizeContent="false"
+              content="&lt;div style='padding:16px 20px'&gt;&lt;canvas id='dimChart' height='240'&gt;&lt;/canvas&gt;&lt;/div&gt;" />
+          </content>
+        </Panel>
+
+        <Panel class="sl-chart-panel sl-half">
+          <headerToolbar>
+            <Toolbar>
+              <Title text="Top 10 Suppliers" level="H4" />
+            </Toolbar>
+          </headerToolbar>
+          <content>
+            <List id="supplierList" noDataText="No data" showSeparators="None"
+              class="sl-supplier-list" />
+          </content>
+        </Panel>
+
+      </l:HorizontalLayout>
+
+      <!-- Category + PO-type charts -->
+      <l:HorizontalLayout allowWrapping="true" class="sl-chart-row">
+
+        <Panel class="sl-chart-panel sl-half">
+          <headerToolbar>
+            <Toolbar><Title text="Spend by Material Group" level="H4" /></Toolbar>
+          </headerToolbar>
+          <content>
+            <core:HTML id="catHtml" sanitizeContent="false"
+              content="&lt;div style='padding:16px 20px'&gt;&lt;canvas id='catChart' height='240'&gt;&lt;/canvas&gt;&lt;/div&gt;" />
+          </content>
+        </Panel>
+
+        <Panel class="sl-chart-panel sl-half">
+          <headerToolbar>
+            <Toolbar><Title text="PO Type Distribution" level="H4" /></Toolbar>
+          </headerToolbar>
+          <content>
+            <core:HTML id="typeHtml" sanitizeContent="false"
+              content="&lt;div style='padding:16px 20px'&gt;&lt;canvas id='typeChart' height='240'&gt;&lt;/canvas&gt;&lt;/div&gt;" />
+          </content>
+        </Panel>
+
+      </l:HorizontalLayout>
+
+    </content>
+  </Page>
 </mvc:View>

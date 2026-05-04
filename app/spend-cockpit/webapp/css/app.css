@@ -533,6 +533,76 @@ html, body { height: 100%; margin: 0; padding: 0; }
 .sl-mb-16    { margin-bottom: 16px; }
 .sl-text-right { text-align: right; }
 
-/* SAPUI5 overrides — blend shell background */
+/* ─── SAPUI5 / TNT ToolPage overrides ────────────────────────── */
 .sapUiBody { background: #f0f2f5 !important; }
 .sapMPage > section { background: transparent !important; }
+
+/* Page content padding via class */
+.sl-page.sapMPage > section { padding: 16px 24px 24px; }
+.sl-page-full.sapMPage > section { padding: 0; }
+
+/* KPI tile box spacing */
+.sl-kpi-box { gap: 12px; margin-bottom: 20px; }
+.sl-kpi-tile { min-width: 200px; }
+
+/* Chart panels */
+.sl-chart-panel.sapMPanel { margin-bottom: 16px; border-radius: var(--sl-radius); box-shadow: var(--sl-card-shadow); }
+.sl-chart-panel.sapMPanel .sapMPanelContent { padding: 0; }
+.sl-chart-row { margin-bottom: 8px; }
+.sl-half { width: calc(50% - 8px); min-width: 360px; margin-right: 16px; margin-bottom: 16px; }
+.sl-half:last-child { margin-right: 0; }
+
+/* Dashboard page header */
+.sl-page-header.sapMVBox { margin-bottom: 16px; gap: 4px; }
+.sl-page-subtitle.sapMText { font-size: 13px; color: #667085; }
+
+/* List panels */
+.sl-list-panel.sapMPanel { margin-bottom: 16px; border-radius: var(--sl-radius); box-shadow: var(--sl-card-shadow); }
+.sl-list-panel.sapMPanel .sapMPanelContent { padding: 0; }
+
+/* Form panels */
+.sl-form-panel.sapMPanel { margin-bottom: 16px; border-radius: var(--sl-radius); box-shadow: var(--sl-card-shadow); }
+
+/* Alert list rows */
+.sl-alert-row { padding: 10px 16px; gap: 12px; width: 100%; box-sizing: border-box; }
+.sl-alert-info { flex: 1; min-width: 0; }
+.sl-alert-name.sapMTitle { font-size: 14px; font-weight: 600; }
+.sl-alert-name-sm { font-size: 13px; font-weight: 500; color: #101828; }
+.sl-alert-meta { gap: 4px; flex-wrap: wrap; margin-top: 2px; }
+.sl-history-row { padding: 10px 16px; gap: 12px; width: 100%; box-sizing: border-box; }
+
+/* Risk monitor rows */
+.sl-risk-row-ui5 { padding: 10px 16px; gap: 12px; width: 100%; box-sizing: border-box; }
+.sl-amount-text { font-size: 13px; font-weight: 700; color: #101828; white-space: nowrap; }
+
+/* Form buttons row */
+.sl-form-btns { padding: 12px 0 4px; gap: 8px; }
+.sl-ml-8 { margin-left: 8px; }
+.sl-mr-8 { margin-right: 8px; }
+.sl-mt-2 { margin-top: 2px; }
+.sl-mb-16 { margin-bottom: 16px; }
+.sl-flex-1 { flex: 1; min-width: 0; }
+
+/* Supplier list item */
+.sl-supplier-item.sapMLIB { padding: 6px 12px; }
+.sl-prog { flex: 1; min-width: 80px; max-width: 140px; }
+
+/* Filter sub-header bar */
+.sl-filter-sub.sapMBar { flex-wrap: wrap; gap: 6px; padding: 6px 12px; height: auto; min-height: 44px; }
+.sl-filter-sub .sapMBarLeft,
+.sl-filter-sub .sapMBarRight { gap: 6px; flex-wrap: wrap; }
+
+/* Row count + page label text */
+.sl-row-count.sapMText  { font-size: 12px; color: #667085; }
+.sl-page-label.sapMText { font-size: 13px; color: #344054; margin: 0 8px; }
+
+/* TNT SideNavigation width */
+.sapTntSideNavigation { min-width: 220px; }
+
+/* ToolHeader styling */
+.sapTntToolHeader.sapMBar { background: var(--sl-navy) !important; }
+.sapTntToolHeader .sapMBarChild { color: var(--sl-text-light) !important; }
+.sapTntToolHeader .sapMBtnIcon { color: var(--sl-text-light) !important; }
+
+/* Page title in header Bar */
+.sl-page-title.sapMTitle { font-size: 18px; font-weight: 700; }

@@ -3,8 +3,8 @@
   "sap.app": {
     "id": "spendlens.cockpit",
     "type": "application",
-    "title": "SpendLens",
-    "description": "Real-time procurement intelligence on SAP S/4HANA PO data",
+    "title": "{{appTitle}}",
+    "description": "{{appDescription}}",
     "applicationVersion": { "version": "1.0.0" },
     "dataSources": {
       "SpendService": {
@@ -14,11 +14,6 @@
       },
       "AlertService": {
         "uri": "/alerts/",
-        "type": "OData",
-        "settings": { "odataVersion": "4.0" }
-      },
-      "ConfigService": {
-        "uri": "/config/",
         "type": "OData",
         "settings": { "odataVersion": "4.0" }
       }
@@ -42,36 +37,40 @@
         "sap.ui.core":   {},
         "sap.ui.layout": {},
         "sap.f":         {},
-        "sap.ui.table":  {},
-        "sap.ui.unified":{}
+        "sap.tnt":       {},
+        "sap.ui.table":  {}
       }
     },
+    "contentDensities": { "compact": true, "cozy": true },
     "models": {
       "i18n": {
         "type": "sap.ui.model.resource.ResourceModel",
         "settings": { "bundleName": "spendlens.cockpit.i18n.i18n" }
+      },
+      "state": {
+        "type": "sap.ui.model.json.JSONModel"
       }
     },
     "routing": {
       "config": {
         "routerClass": "sap.m.routing.Router",
-        "viewType":    "XML",
-        "viewPath":    "spendlens.cockpit.view",
-        "controlId":   "navContainer",
+        "viewType": "XML",
+        "viewPath": "spendlens.cockpit.view",
+        "controlId": "navContainer",
         "controlAggregation": "pages",
-        "async":       true
+        "async": true
       },
       "routes": [
-        { "name": "dashboard",   "pattern": "",            "target": "dashboard"   },
-        { "name": "polist",      "pattern": "po-list",     "target": "polist"      },
-        { "name": "alerts",      "pattern": "alerts",      "target": "alerts"      },
-        { "name": "risk",        "pattern": "risk",        "target": "risk"        }
+        { "name": "dashboard",  "pattern": "",         "target": "dashboard"  },
+        { "name": "polist",     "pattern": "po-list",  "target": "polist"     },
+        { "name": "alerts",     "pattern": "alerts",   "target": "alerts"     },
+        { "name": "risk",       "pattern": "risk",     "target": "risk"       }
       ],
       "targets": {
-        "dashboard":  { "viewName": "Dashboard",   "viewLevel": 1 },
-        "polist":     { "viewName": "POList",      "viewLevel": 1 },
-        "alerts":     { "viewName": "Alerts",      "viewLevel": 1 },
-        "risk":       { "viewName": "RiskMonitor", "viewLevel": 1 }
+        "dashboard": { "viewName": "Dashboard",   "viewLevel": 1 },
+        "polist":    { "viewName": "POList",      "viewLevel": 1 },
+        "alerts":    { "viewName": "Alerts",      "viewLevel": 1 },
+        "risk":      { "viewName": "RiskMonitor", "viewLevel": 1 }
       }
     }
   }

@@ -1,216 +1,228 @@
 sap.ui.define([
   'sap/ui/core/mvc/Controller',
+  'sap/ui/model/json/JSONModel',
+  'sap/m/GenericTile',
+  'sap/m/TileContent',
+  'sap/m/NumericContent',
+  'sap/ui/core/library',
   'spendlens/cockpit/lib/ApiClient',
-  'spendlens/cockpit/lib/Formatters',
-], function (Controller, Api, Fmt) {
+  'spendlens/cockpit/lib/Formatters'
+], function (Controller, JSONModel, GenericTile, TileContent, NumericContent, coreLib, Api, Fmt) {
   'use strict';
 
-  function daysBetween(dateStr, today) {
+  const ValueColor = coreLib.ValueColor;
+
+  function daysOld(dateStr) {
+    if (!dateStr) return '';
     const d = new Date(dateStr);
-    if (isNaN(d)) return null;
-    return Math.round((today - d) / 86400000);
+    if (isNaN(d)) return '';
+    return Math.round((Date.now() - d) / 86400000) + 'd old';
   }
 
   return Controller.extend('spendlens.cockpit.controller.RiskMonitor', {
 
+    fmt: {
+      date: v => Fmt.date(v)
+    },
+
     onInit() {
-      const bus = sap.ui.getCore().getEventBus();
-      bus.subscribe('spendlens', 'filtersChanged', this._onFiltersChanged, this);
+      this.getView().setModel(new JSONModel({
+        overdue: [], overdueCount: '—',
+        release: [], releaseCount: '—',
+        unack:   [], unackCount:   '—',
+        cashDiscount: [], discountCount: '—',
+        compliance:   [], complianceCount: '—'
+      }));
 
-      this.getOwnerComponent().getRouter().attachRouteMatched(evt => {
-        if (evt.getParameter('name') === 'risk') this._load();
-      }, this);
+      this.getOwnerComponent().getRouter()
+        .attachRouteMatched(evt => {
+          if (evt.getParameter('name') === 'risk') this._load();
+        }, this);
 
-      this.getView().addEventDelegate({ onAfterRendering: () => this._load() });
+      sap.ui.getCore().getEventBus()
+        .subscribe('spendlens', 'filtersChanged', this._load, this);
     },
 
     onExit() {
-      sap.ui.getCore().getEventBus().unsubscribe('spendlens', 'filtersChanged', this._onFiltersChanged, this);
+      sap.ui.getCore().getEventBus()
+        .unsubscribe('spendlens', 'filtersChanged', this._load, this);
     },
 
-    _onFiltersChanged() { this._load(); },
+    onRefresh() { this._load(); },
 
-    _params() {
-      const state = this.getOwnerComponent().getModel('state');
+    _state() { return this.getOwnerComponent().getModel('state'); },
+
+    _dateParams() {
+      const s = this._state();
       return {
-        dateFrom:  state.getProperty('/dateFrom'),
-        dateTo:    state.getProperty('/dateTo'),
-        dateField: state.getProperty('/dateField'),
+        dateFrom:  s.getProperty('/dateFrom'),
+        dateTo:    s.getProperty('/dateTo'),
+        dateField: s.getProperty('/dateField')
       };
     },
 
     async _load() {
       await Promise.all([
+        this._loadKpis(),
         this._loadOverdue(),
         this._loadReleaseBacklog(),
         this._loadUnacknowledged(),
         this._loadCashDiscount(),
-        this._loadCompliance(),
+        this._loadCompliance()
       ]);
     },
 
-    async _loadOverdue() {
-      const today  = new Date(); today.setHours(0,0,0,0);
-      const todayS = today.toISOString().split('T')[0];
-      const { dateFrom, dateField } = this._params();
+    async _loadKpis() {
+      const box = this.byId('riskKpiBox');
+      if (!box) return;
+      const s = this._state();
+      try {
+        const raw = await Api.kpiSummary({
+          dateFrom:  s.getProperty('/dateFrom'),
+          dateTo:    s.getProperty('/dateTo'),
+          dateField: s.getProperty('/dateField'),
+          filters:   JSON.stringify(s.getProperty('/filters') || {})
+        });
+        const kpi = raw?.value ?? raw ?? {};
+        const cur = kpi.currency || 'EUR';
+        box.destroyItems();
+        this._tile(box, 'Overdue POs',       Fmt.number(kpi.overduePOCount),         Fmt.compact(kpi.overduePOValue, cur),        'sap-icon://alert',            ValueColor.Error);
+        this._tile(box, 'Pending Release',   Fmt.compact(kpi.pendingReleaseValue, cur), `${Fmt.number(kpi.pendingReleaseCount)} POs`, 'sap-icon://pending',        ValueColor.Critical);
+        this._tile(box, 'Unacknowledged',    Fmt.number(kpi.unacknowledgedPOCount),  '',                                          'sap-icon://notification-2',   ValueColor.Critical);
+        this._tile(box, 'Outstanding Inv.',  Fmt.compact(kpi.outstandingInvoiceValue, cur), '',                                   'sap-icon://document',         ValueColor.Critical);
+      } catch (e) { console.warn('Risk KPI:', e.message); }
+    },
 
+    _tile(box, header, value, footer, icon, valueColor) {
+      const t = new GenericTile({
+        header, headerImage: icon, frameType: 'TwoByOne',
+        tileContent: [new TileContent({
+          footer,
+          content: new NumericContent({ value: String(value || '—'), valueColor, withMargin: false, scale: '' })
+        })]
+      });
+      t.addStyleClass('sl-kpi-tile');
+      box.addItem(t);
+    },
+
+    _set(path, rows, countKey) {
+      const m = this.getView().getModel();
+      m.setProperty(path, rows);
+      m.setProperty(countKey, rows.length >= 20 ? '20+' : String(rows.length));
+    },
+
+    async _loadOverdue() {
+      const { dateFrom, dateTo, dateField } = this._dateParams();
+      const list = this.byId('overdueList');
+      if (list) list.setBusy(true);
       try {
         const raw = await Api.purchaseOrderItems({
-          $filter:  `${dateField} ge ${dateFrom} and GoodsReceiptLatestCreationDate lt ${todayS} and IsCompletelyDelivered eq false`,
-          $top:     20,
-          $orderby: 'GoodsReceiptLatestCreationDate asc',
-          $select:  'PurchaseOrder,PurchaseOrderItem,Plant,Supplier,NetAmount,DocumentCurrency,GoodsReceiptLatestCreationDate',
+          $filter:  `${dateField} ge ${dateFrom} and ${dateField} le ${dateTo} and IsCompletelyDelivered eq false`,
+          $top: 20, $orderby: 'NetAmount desc',
+          $select: 'PurchaseOrder,PurchaseOrderItem,Plant,Supplier,NetAmount,DocumentCurrency,CreationDate,CompanyCode'
         });
-        const rows = raw?.value ?? [];
-        const el   = document.getElementById('overdueCount');
-        if (el) el.textContent = rows.length >= 20 ? '20+' : String(rows.length);
-
-        this._renderRiskList('overdueList', rows, r => ({
-          title:  `${r.PurchaseOrder} / ${r.PurchaseOrderItem}`,
-          detail: `Plant: ${r.Plant || '—'} · Supplier: ${r.Supplier || '—'}`,
-          amount: Fmt.compact(r.NetAmount, r.DocumentCurrency),
-          badge:  r.GoodsReceiptLatestCreationDate ? `${daysBetween(r.GoodsReceiptLatestCreationDate, today)}d overdue` : '',
+        const rows = (raw?.value ?? raw ?? []).map(r => ({
+          ...r,
+          _subtitle: `Item ${r.PurchaseOrderItem}  ·  ${r.Supplier || '—'}  ·  Plant ${r.Plant || '—'}`,
+          _badge:    'Not Delivered',
+          _amount:   Fmt.compact(r.NetAmount, r.DocumentCurrency)
         }));
-      } catch (e) {
-        this._renderError('overdueList', e);
-      }
+        this._set('/overdue', rows, '/overdueCount');
+      } catch (e) { console.warn('Overdue:', e.message); }
+      finally { if (list) list.setBusy(false); }
     },
 
     async _loadReleaseBacklog() {
-      const today  = new Date(); today.setHours(0,0,0,0);
-      const { dateFrom, dateTo, dateField } = this._params();
+      const { dateFrom, dateTo, dateField } = this._dateParams();
+      const list = this.byId('releaseList');
+      if (list) list.setBusy(true);
       try {
         const raw = await Api.purchaseOrderItems({
           $filter:  `${dateField} ge ${dateFrom} and ${dateField} le ${dateTo} and ReleaseIsNotCompleted eq true`,
-          $top:     20,
-          $orderby: `${dateField} asc`,
-          $select:  'PurchaseOrder,PurchaseOrderItem,CompanyCode,NetAmount,DocumentCurrency,CreationDate',
+          $top: 20, $orderby: `${dateField} asc`,
+          $select: 'PurchaseOrder,PurchaseOrderItem,CompanyCode,PurchasingOrganization,NetAmount,DocumentCurrency,CreationDate'
         });
-        const rows = raw?.value ?? [];
-        const el   = document.getElementById('releaseCount');
-        if (el) el.textContent = rows.length >= 20 ? '20+' : String(rows.length);
-
-        this._renderRiskList('releaseList', rows, r => ({
-          title:  `${r.PurchaseOrder} / ${r.PurchaseOrderItem}`,
-          detail: `Co. Code: ${r.CompanyCode || '—'}`,
-          amount: Fmt.compact(r.NetAmount, r.DocumentCurrency),
-          badge:  r.CreationDate ? `${daysBetween(r.CreationDate, today)}d old` : '',
+        const rows = (raw?.value ?? raw ?? []).map(r => ({
+          ...r,
+          _subtitle: `${r.CompanyCode || '—'}  ·  ${r.PurchasingOrganization || '—'}`,
+          _badge:    daysOld(r.CreationDate),
+          _amount:   Fmt.compact(r.NetAmount, r.DocumentCurrency)
         }));
-      } catch (e) {
-        this._renderError('releaseList', e);
-      }
+        this._set('/release', rows, '/releaseCount');
+      } catch (e) { console.warn('Release:', e.message); }
+      finally { if (list) list.setBusy(false); }
     },
 
     async _loadUnacknowledged() {
-      const { dateFrom, dateTo, dateField } = this._params();
+      const { dateFrom, dateTo, dateField } = this._dateParams();
+      const list = this.byId('unackList');
+      if (list) list.setBusy(true);
       try {
         const raw = await Api.purchaseOrderItems({
           $filter:  `${dateField} ge ${dateFrom} and ${dateField} le ${dateTo} and IsOrderAcknRqd eq true`,
-          $top:     20,
-          $orderby: `${dateField} asc`,
-          $select:  'PurchaseOrder,PurchaseOrderItem,Supplier,NetAmount,DocumentCurrency,CreationDate',
+          $top: 20, $orderby: `${dateField} asc`,
+          $select: 'PurchaseOrder,PurchaseOrderItem,Supplier,Plant,NetAmount,DocumentCurrency,CreationDate'
         });
-        const rows = raw?.value ?? [];
-        const el   = document.getElementById('unackCount');
-        if (el) el.textContent = rows.length >= 20 ? '20+' : String(rows.length);
-
-        this._renderRiskList('unackList', rows, r => ({
-          title:  `${r.PurchaseOrder} / ${r.PurchaseOrderItem}`,
-          detail: `Supplier: ${r.Supplier || '—'}`,
-          amount: Fmt.compact(r.NetAmount, r.DocumentCurrency),
-          badge:  '',
+        const rows = (raw?.value ?? raw ?? []).map(r => ({
+          ...r,
+          _subtitle: `${r.Supplier || '—'}  ·  Plant ${r.Plant || '—'}`,
+          _badge:    daysOld(r.CreationDate),
+          _amount:   Fmt.compact(r.NetAmount, r.DocumentCurrency)
         }));
-      } catch (e) {
-        this._renderError('unackList', e);
-      }
+        this._set('/unack', rows, '/unackCount');
+      } catch (e) { console.warn('Unack:', e.message); }
+      finally { if (list) list.setBusy(false); }
     },
 
     async _loadCashDiscount() {
-      const { dateFrom, dateTo, dateField } = this._params();
+      const { dateFrom, dateTo, dateField } = this._dateParams();
+      const list = this.byId('discountList');
+      if (list) list.setBusy(true);
       try {
         const raw = await Api.purchaseOrderItems({
           $filter:  `${dateField} ge ${dateFrom} and ${dateField} le ${dateTo} and CashDiscount1Percent gt 0 and IsFinallyInvoiced eq false`,
-          $top:     20,
-          $orderby: 'NetAmount desc',
-          $select:  'PurchaseOrder,PurchaseOrderItem,Supplier,NetAmount,DocumentCurrency,CashDiscount1Percent,CashDiscount1Days',
+          $top: 20, $orderby: 'NetAmount desc',
+          $select: 'PurchaseOrder,PurchaseOrderItem,Supplier,NetAmount,DocumentCurrency,CashDiscount1Percent,CashDiscount1Days'
         });
-        const rows = raw?.value ?? [];
-        const el   = document.getElementById('discountCount');
-        if (el) el.textContent = rows.length >= 20 ? '20+' : String(rows.length);
-
-        this._renderRiskList('discountList', rows, r => {
-          const saving = (Number(r.NetAmount) * Number(r.CashDiscount1Percent) / 100);
+        const rows = (raw?.value ?? raw ?? []).map(r => {
+          const saving = Number(r.NetAmount) * Number(r.CashDiscount1Percent) / 100;
           return {
-            title:  `${r.PurchaseOrder} / ${r.PurchaseOrderItem}`,
-            detail: `Supplier: ${r.Supplier || '—'} · ${r.CashDiscount1Percent}% discount`,
-            amount: Fmt.compact(saving, r.DocumentCurrency),
-            badge:  r.CashDiscount1Days ? `${r.CashDiscount1Days}d deadline` : '',
+            ...r,
+            _subtitle: `${r.Supplier || '—'}  ·  ${r.CashDiscount1Percent}% discount`,
+            _badge:    r.CashDiscount1Days ? `${r.CashDiscount1Days}d deadline` : '',
+            _amount:   Fmt.compact(saving, r.DocumentCurrency)
           };
         });
-      } catch (e) {
-        this._renderError('discountList', e);
-      }
+        this._set('/cashDiscount', rows, '/discountCount');
+      } catch (e) { console.warn('CashDiscount:', e.message); }
+      finally { if (list) list.setBusy(false); }
     },
 
     async _loadCompliance() {
-      const { dateFrom, dateTo, dateField } = this._params();
-      const complianceFilter = `${dateField} ge ${dateFrom} and ${dateField} le ${dateTo} and (PurgSafetyDataSheetStatus ne 'N' or PurgProductMarketabilityStatus ne 'N' or PurgProdCmplncDngrsGoodsStatus ne 'N')`;
+      const { dateFrom, dateTo, dateField } = this._dateParams();
+      const list = this.byId('complianceList');
+      if (list) list.setBusy(true);
       try {
         const raw = await Api.purchaseOrderItems({
-          $filter:  complianceFilter,
-          $top:     20,
-          $orderby: 'NetAmount desc',
-          $select:  'PurchaseOrder,PurchaseOrderItem,Supplier,MaterialGroup,NetAmount,DocumentCurrency,PurgSafetyDataSheetStatus,PurgProductMarketabilityStatus,PurgProdCmplncDngrsGoodsStatus',
+          $filter:  `${dateField} ge ${dateFrom} and ${dateField} le ${dateTo} and (PurgSafetyDataSheetStatus ne 'N' or PurgProductMarketabilityStatus ne 'N' or PurgProdCmplncDngrsGoodsStatus ne 'N')`,
+          $top: 20, $orderby: 'NetAmount desc',
+          $select: 'PurchaseOrder,PurchaseOrderItem,Supplier,MaterialGroup,NetAmount,DocumentCurrency,PurgSafetyDataSheetStatus,PurgProductMarketabilityStatus,PurgProdCmplncDngrsGoodsStatus'
         });
-        const rows = raw?.value ?? [];
-        const el   = document.getElementById('complianceCount');
-        if (el) el.textContent = rows.length >= 20 ? '20+' : String(rows.length);
-
-        this._renderRiskList('complianceList', rows, r => {
+        const rows = (raw?.value ?? raw ?? []).map(r => {
           const flags = [];
-          if (r.PurgSafetyDataSheetStatus && r.PurgSafetyDataSheetStatus !== 'N') flags.push('SDS');
-          if (r.PurgProductMarketabilityStatus && r.PurgProductMarketabilityStatus !== 'N') flags.push('Marketability');
-          if (r.PurgProdCmplncDngrsGoodsStatus && r.PurgProdCmplncDngrsGoodsStatus !== 'N') flags.push('Dangerous Goods');
+          if (r.PurgSafetyDataSheetStatus        && r.PurgSafetyDataSheetStatus        !== 'N') flags.push('SDS');
+          if (r.PurgProductMarketabilityStatus    && r.PurgProductMarketabilityStatus    !== 'N') flags.push('Marketability');
+          if (r.PurgProdCmplncDngrsGoodsStatus    && r.PurgProdCmplncDngrsGoodsStatus    !== 'N') flags.push('Dangerous Goods');
           return {
-            title:  `${r.PurchaseOrder} / ${r.PurchaseOrderItem}`,
-            detail: `Supplier: ${r.Supplier || '—'} · MatGrp: ${r.MaterialGroup || '—'}`,
-            amount: Fmt.compact(r.NetAmount, r.DocumentCurrency),
-            badge:  flags.join(', '),
+            ...r,
+            _subtitle: `${r.Supplier || '—'}  ·  MatGrp ${r.MaterialGroup || '—'}`,
+            _badge:    flags.join(', '),
+            _amount:   Fmt.compact(r.NetAmount, r.DocumentCurrency)
           };
         });
-      } catch (e) {
-        this._renderError('complianceList', e);
-      }
-    },
-
-    _renderRiskList(containerId, rows, mapper) {
-      const wrap = document.getElementById(containerId);
-      if (!wrap) return;
-      if (!rows.length) {
-        wrap.innerHTML = '<div style="padding:20px 20px;color:#667085;font-size:13px;text-align:center;">✓ No items</div>';
-        return;
-      }
-      wrap.innerHTML = '';
-      rows.forEach(r => {
-        const mapped = mapper(r);
-        const row = document.createElement('div');
-        row.className = 'sl-risk-row';
-        row.innerHTML = `
-          <div style="flex:1;">
-            <div class="sl-risk-po">${mapped.title}</div>
-            <div class="sl-risk-detail">${mapped.detail}</div>
-          </div>
-          <div>
-            <div class="sl-risk-amount">${mapped.amount}</div>
-            ${mapped.badge ? `<div class="sl-risk-days">${mapped.badge}</div>` : ''}
-          </div>`;
-        wrap.appendChild(row);
-      });
-    },
-
-    _renderError(containerId, e) {
-      const wrap = document.getElementById(containerId);
-      if (wrap) wrap.innerHTML = `<div style="padding:16px 20px;color:#e53e3e;font-size:12px;">Error: ${e.message}</div>`;
-    },
+        this._set('/compliance', rows, '/complianceCount');
+      } catch (e) { console.warn('Compliance:', e.message); }
+      finally { if (list) list.setBusy(false); }
+    }
   });
 });

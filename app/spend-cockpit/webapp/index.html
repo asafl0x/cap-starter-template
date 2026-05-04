@@ -4,78 +4,27 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SpendLens · Procurement Intelligence</title>
-  <link rel="stylesheet" href="css/app.css" />
-  <link rel="stylesheet" href="css/dashboard.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script id="sap-ui-bootstrap"
-    src="https://ui5.sap.com/1.120.17/resources/sap-ui-core.js"
+    src="https://sapui5.hana.ondemand.com/resources/sap-ui-core.js"
     data-sap-ui-theme="sap_horizon"
-    data-sap-ui-libs="sap.m,sap.ui.core,sap.ui.layout,sap.f,sap.ui.table,sap.ui.unified"
+    data-sap-ui-libs="sap.m,sap.ui.core,sap.ui.layout,sap.f,sap.tnt,sap.ui.table,sap.ui.unified"
     data-sap-ui-resourceroots='{"spendlens.cockpit": "./"}'
     data-sap-ui-compatVersion="edge"
     data-sap-ui-async="true"
     data-sap-ui-frameOptions="allow">
   </script>
+
   <script>
     sap.ui.getCore().attachInit(function () {
-      sap.ui.require(['sap/ui/core/ComponentContainer'], function (ComponentContainer) {
-        new ComponentContainer({ height: '100%', name: 'spendlens.cockpit', settings: { id: 'cockpit' } })
-          .placeAt('sl-content');
+      sap.ui.require(['sap/ui/core/ComponentContainer'], function (CC) {
+        new CC({ height: '100%', name: 'spendlens.cockpit', settings: { id: 'cockpit' } })
+          .placeAt('content');
       });
     });
   </script>
 </head>
-<body class="sapUiBody">
-
-  <div class="sl-shell">
-
-    <!-- ── Sidebar ── -->
-    <div class="sl-sidebar" id="sl-sidebar">
-      <div class="sl-brand">
-        <div class="sl-brand-logo">
-          <div class="sl-brand-icon">A</div>
-          <div>
-            <div class="sl-brand-name">SpendLens</div>
-            <div class="sl-brand-tag">Procurement Intelligence</div>
-          </div>
-        </div>
-      </div>
-
-      <nav class="sl-nav">
-        <div class="sl-nav-section">Analytics</div>
-        <div class="sl-nav-item" data-route="dashboard" tabindex="0" role="button">
-          <span class="sl-nav-icon">📊</span> Dashboard
-        </div>
-        <div class="sl-nav-item" data-route="polist" tabindex="0" role="button">
-          <span class="sl-nav-icon">📋</span> PO Explorer
-        </div>
-
-        <div class="sl-nav-section">Control</div>
-        <div class="sl-nav-item" data-route="risk" tabindex="0" role="button">
-          <span class="sl-nav-icon">⚠️</span> Risk Monitor
-        </div>
-        <div class="sl-nav-item" data-route="alerts" tabindex="0" role="button">
-          <span class="sl-nav-icon">🔔</span> Alerts
-          <span id="alertBadge" class="sl-nav-badge" style="display:none">0</span>
-        </div>
-      </nav>
-
-      <div class="sl-sidebar-footer">
-        <div class="sl-settings-link" id="navSettings" tabindex="0" role="button">
-          <span>⚙️</span> Connection Setup
-        </div>
-      </div>
-    </div>
-
-    <!-- ── Content ── -->
-    <div class="sl-main">
-      <!-- Global filter bar (populated by App.controller.js) -->
-      <div class="sl-filterbar" id="globalFilterBar">
-        <span class="sl-filterbar-label">Period:</span>
-      </div>
-      <!-- SAPUI5 NavContainer mounts here -->
-      <div id="sl-content" style="flex:1;overflow:auto;position:relative;"></div>
-    </div>
-  </div>
-
+<body class="sapUiBody" style="height:100%;margin:0;">
+  <div id="content" style="height:100%;"></div>
 </body>
 </html>

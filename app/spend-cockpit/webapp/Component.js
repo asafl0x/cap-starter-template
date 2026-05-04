@@ -1,7 +1,7 @@
 sap.ui.define([
   'sap/ui/core/UIComponent',
   'sap/ui/model/json/JSONModel',
-  'spendlens/cockpit/lib/DateHelper',
+  'spendlens/cockpit/lib/DateHelper'
 ], function (UIComponent, JSONModel, DateHelper) {
   'use strict';
 
@@ -11,36 +11,25 @@ sap.ui.define([
     init() {
       UIComponent.prototype.init.apply(this, arguments);
 
-      // Global state model — shared across all views
+      // Global state model – date range, org filters, alert count
       const { dateFrom, dateTo } = DateHelper.resolve('ROLLING90D');
-      const state = new JSONModel({
-        datePreset:   'ROLLING90D',
+      this.setModel(new JSONModel({
+        datePreset:      'ROLLING90D',
         dateFrom,
         dateTo,
-        dateField:    'CreationDate',
-        filters:      '{}',
-        alertCount:   0,
-        isBusy:       false,
-        // Org filter state
-        companyCode:      '',
-        purchasingOrg:    '',
-        purchasingGroup:  '',
-        plant:            '',
-        supplier:         '',
-        materialGroup:    '',
-      });
-      state.setSizeLimit(100000);
-      this.setModel(state, 'state');
+        dateField:       'CreationDate',
+        filters:         {},
+        alertCount:      0,
+        isFilterExpanded: false
+      }), 'state');
 
       this.getRouter().initialize();
-
-      // Poll alert count every 60 seconds
       this._pollAlerts();
-      this._alertTimer = setInterval(() => this._pollAlerts(), 60000);
+      this._pollInterval = setInterval(() => this._pollAlerts(), 60000);
     },
 
     destroy() {
-      if (this._alertTimer) clearInterval(this._alertTimer);
+      clearInterval(this._pollInterval);
       UIComponent.prototype.destroy.apply(this, arguments);
     },
 
@@ -49,9 +38,10 @@ sap.ui.define([
         const res = await fetch('/spend/AlertCount()');
         if (res.ok) {
           const json = await res.json();
-          this.getModel('state').setProperty('/alertCount', json?.value ?? json ?? 0);
+          const cnt  = json?.value ?? json ?? 0;
+          this.getModel('state').setProperty('/alertCount', cnt);
         }
       } catch { /* silent */ }
-    },
+    }
   });
 });

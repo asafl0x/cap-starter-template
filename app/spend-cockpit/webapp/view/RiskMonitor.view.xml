@@ -2,72 +2,186 @@
   controllerName="spendlens.cockpit.controller.RiskMonitor"
   xmlns:mvc="sap.ui.core.mvc"
   xmlns="sap.m"
-  xmlns:html="http://www.w3.org/1999/xhtml"
+  xmlns:core="sap.ui.core"
   displayBlock="true">
 
-  <html:div class="sl-page">
+  <Page id="riskPage" showHeader="false" enableScrolling="true" backgroundDesign="Transparent"
+    class="sl-page">
 
-    <html:div class="sl-page-header">
-      <html:h1 class="sl-page-title">Risk Monitor</html:h1>
-      <html:p class="sl-page-subtitle">Overdue deliveries, release backlog, cash discount expiry, and compliance flags</html:p>
-    </html:div>
+    <customHeader>
+      <Bar>
+        <contentLeft>
+          <Title text="Risk Monitor" level="H2" class="sl-page-title" />
+        </contentLeft>
+        <contentRight>
+          <Button text="Refresh" icon="sap-icon://refresh" press=".onRefresh" />
+        </contentRight>
+      </Bar>
+    </customHeader>
 
-    <!-- Summary KPIs -->
-    <html:div class="sl-kpi-grid" id="riskKpiGrid" style="margin-bottom:24px;"></html:div>
+    <content>
 
-    <html:div class="sl-risk-grid">
+      <!-- Risk KPI tiles injected by controller -->
+      <FlexBox id="riskKpiBox" wrap="Wrap" class="sl-kpi-box sl-mb-16" />
 
-      <!-- Overdue POs -->
-      <html:div class="sl-risk-card">
-        <html:div class="sl-risk-header">
-          <html:span style="font-size:20px;">🚨</html:span>
-          <html:div class="sl-risk-title">Overdue POs</html:div>
-          <html:div class="sl-risk-count" id="overdueCount">—</html:div>
-        </html:div>
-        <html:div id="overdueList" class="sl-risk-list"></html:div>
-      </html:div>
+      <!-- Overdue / Undelivered POs -->
+      <Panel expandable="false" class="sl-list-panel">
+        <headerToolbar>
+          <Toolbar style="Clear">
+            <Title text="Overdue / Undelivered POs" level="H5" />
+            <ToolbarSpacer />
+            <ObjectStatus id="overdueStatus" text="{/overdueCount}" state="Error" />
+          </Toolbar>
+        </headerToolbar>
+        <content>
+          <List id="overdueList"
+            noDataText="No undelivered POs found for the selected period."
+            mode="None" showSeparators="Inner" items="{/overdue}">
+            <CustomListItem type="Inactive">
+              <content>
+                <HBox alignItems="Center" class="sl-risk-row-ui5">
+                  <VBox class="sl-flex-1">
+                    <ObjectIdentifier title="{PurchaseOrder}" text="{_subtitle}" />
+                    <HBox class="sl-alert-meta sl-mt-2">
+                      <Text text="Created: " />
+                      <Text text="{path:'CreationDate', formatter:'.fmt.date'}" />
+                    </HBox>
+                  </VBox>
+                  <ObjectStatus text="{_badge}" state="Error" class="sl-mr-8" />
+                  <Text text="{_amount}" class="sl-amount-text" />
+                </HBox>
+              </content>
+            </CustomListItem>
+          </List>
+        </content>
+      </Panel>
 
-      <!-- Release Backlog -->
-      <html:div class="sl-risk-card">
-        <html:div class="sl-risk-header">
-          <html:span style="font-size:20px;">⏳</html:span>
-          <html:div class="sl-risk-title">Release Backlog</html:div>
-          <html:div class="sl-risk-count" id="releaseCount" style="color:#f5a623;">—</html:div>
-        </html:div>
-        <html:div id="releaseList" class="sl-risk-list"></html:div>
-      </html:div>
+      <!-- Pending Release Backlog -->
+      <Panel expandable="false" class="sl-list-panel">
+        <headerToolbar>
+          <Toolbar style="Clear">
+            <Title text="Pending Release Backlog" level="H5" />
+            <ToolbarSpacer />
+            <ObjectStatus id="releaseStatus" text="{/releaseCount}" state="Warning" />
+          </Toolbar>
+        </headerToolbar>
+        <content>
+          <List id="releaseList"
+            noDataText="No POs pending release."
+            mode="None" showSeparators="Inner" items="{/release}">
+            <CustomListItem type="Inactive">
+              <content>
+                <HBox alignItems="Center" class="sl-risk-row-ui5">
+                  <VBox class="sl-flex-1">
+                    <ObjectIdentifier title="{PurchaseOrder}" text="{_subtitle}" />
+                    <HBox class="sl-alert-meta sl-mt-2">
+                      <Text text="Created: " />
+                      <Text text="{path:'CreationDate', formatter:'.fmt.date'}" />
+                    </HBox>
+                  </VBox>
+                  <ObjectStatus text="{_badge}" state="Warning" class="sl-mr-8" />
+                  <Text text="{_amount}" class="sl-amount-text" />
+                </HBox>
+              </content>
+            </CustomListItem>
+          </List>
+        </content>
+      </Panel>
 
       <!-- Unacknowledged POs -->
-      <html:div class="sl-risk-card">
-        <html:div class="sl-risk-header">
-          <html:span style="font-size:20px;">📬</html:span>
-          <html:div class="sl-risk-title">Unacknowledged POs</html:div>
-          <html:div class="sl-risk-count" id="unackCount" style="color:#f5a623;">—</html:div>
-        </html:div>
-        <html:div id="unackList" class="sl-risk-list"></html:div>
-      </html:div>
+      <Panel expandable="false" class="sl-list-panel">
+        <headerToolbar>
+          <Toolbar style="Clear">
+            <Title text="Unacknowledged Purchase Orders" level="H5" />
+            <ToolbarSpacer />
+            <ObjectStatus id="unackStatus" text="{/unackCount}" state="Warning" />
+          </Toolbar>
+        </headerToolbar>
+        <content>
+          <List id="unackList"
+            noDataText="All POs acknowledged."
+            mode="None" showSeparators="Inner" items="{/unack}">
+            <CustomListItem type="Inactive">
+              <content>
+                <HBox alignItems="Center" class="sl-risk-row-ui5">
+                  <VBox class="sl-flex-1">
+                    <ObjectIdentifier title="{PurchaseOrder}" text="{_subtitle}" />
+                    <HBox class="sl-alert-meta sl-mt-2">
+                      <Text text="Created: " />
+                      <Text text="{path:'CreationDate', formatter:'.fmt.date'}" />
+                    </HBox>
+                  </VBox>
+                  <ObjectStatus text="Unacknowledged" state="Warning" class="sl-mr-8" />
+                  <Text text="{_amount}" class="sl-amount-text" />
+                </HBox>
+              </content>
+            </CustomListItem>
+          </List>
+        </content>
+      </Panel>
 
-      <!-- Cash Discount Opportunity -->
-      <html:div class="sl-risk-card">
-        <html:div class="sl-risk-header">
-          <html:span style="font-size:20px;">💸</html:span>
-          <html:div class="sl-risk-title">Cash Discount Opportunities</html:div>
-          <html:div class="sl-risk-count" id="discountCount" style="color:#0cce6b;">—</html:div>
-        </html:div>
-        <html:div id="discountList" class="sl-risk-list"></html:div>
-      </html:div>
+      <!-- Cash Discount Opportunities -->
+      <Panel expandable="false" class="sl-list-panel">
+        <headerToolbar>
+          <Toolbar style="Clear">
+            <Title text="Cash Discount Opportunities" level="H5" />
+            <ToolbarSpacer />
+            <ObjectStatus id="discountStatus" text="{/discountCount}" state="Success" />
+          </Toolbar>
+        </headerToolbar>
+        <content>
+          <List id="discountList"
+            noDataText="No open cash discount positions."
+            mode="None" showSeparators="Inner" items="{/cashDiscount}">
+            <CustomListItem type="Inactive">
+              <content>
+                <HBox alignItems="Center" class="sl-risk-row-ui5">
+                  <VBox class="sl-flex-1">
+                    <ObjectIdentifier title="{PurchaseOrder}" text="{_subtitle}" />
+                    <HBox class="sl-alert-meta sl-mt-2">
+                      <Text text="{_badge}" />
+                    </HBox>
+                  </VBox>
+                  <ObjectStatus text="Potential Saving" state="Success" class="sl-mr-8" />
+                  <Text text="{_amount}" class="sl-amount-text" />
+                </HBox>
+              </content>
+            </CustomListItem>
+          </List>
+        </content>
+      </Panel>
 
-    </html:div>
+      <!-- Compliance Flags -->
+      <Panel expandable="false" class="sl-list-panel">
+        <headerToolbar>
+          <Toolbar style="Clear">
+            <Title text="Compliance Flags" level="H5" />
+            <ToolbarSpacer />
+            <ObjectStatus id="complianceStatus" text="{/complianceCount}" state="Error" />
+          </Toolbar>
+        </headerToolbar>
+        <content>
+          <List id="complianceList"
+            noDataText="No compliance issues detected."
+            mode="None" showSeparators="Inner" items="{/compliance}">
+            <CustomListItem type="Inactive">
+              <content>
+                <HBox alignItems="Center" class="sl-risk-row-ui5">
+                  <VBox class="sl-flex-1">
+                    <ObjectIdentifier title="{PurchaseOrder}" text="{_subtitle}" />
+                    <HBox class="sl-alert-meta sl-mt-2">
+                      <Text text="{_badge}" />
+                    </HBox>
+                  </VBox>
+                  <ObjectStatus text="Compliance Issue" state="Error" class="sl-mr-8" />
+                  <Text text="{_amount}" class="sl-amount-text" />
+                </HBox>
+              </content>
+            </CustomListItem>
+          </List>
+        </content>
+      </Panel>
 
-    <!-- Compliance flags (full-width) -->
-    <html:div class="sl-risk-card" style="margin-bottom:24px;">
-      <html:div class="sl-risk-header">
-        <html:span style="font-size:20px;">🛡️</html:span>
-        <html:div class="sl-risk-title">Compliance Flags</html:div>
-        <html:div class="sl-risk-count" id="complianceCount" style="color:#e53e3e;">—</html:div>
-      </html:div>
-      <html:div id="complianceList" class="sl-risk-list"></html:div>
-    </html:div>
-
-  </html:div>
+    </content>
+  </Page>
 </mvc:View>
