@@ -1,0 +1,73 @@
+<mvc:View
+  controllerName="spendlens.cockpit.controller.RiskMonitor"
+  xmlns:mvc="sap.ui.core.mvc"
+  xmlns="sap.m"
+  xmlns:html="http://www.w3.org/1999/xhtml"
+  displayBlock="true">
+
+  <html:div class="sl-page">
+
+    <html:div class="sl-page-header">
+      <html:h1 class="sl-page-title">Risk Monitor</html:h1>
+      <html:p class="sl-page-subtitle">Overdue deliveries, release backlog, cash discount expiry, and compliance flags</html:p>
+    </html:div>
+
+    <!-- Summary KPIs -->
+    <html:div class="sl-kpi-grid" id="riskKpiGrid" style="margin-bottom:24px;"></html:div>
+
+    <html:div class="sl-risk-grid">
+
+      <!-- Overdue POs -->
+      <html:div class="sl-risk-card">
+        <html:div class="sl-risk-header">
+          <html:span style="font-size:20px;">🚨</html:span>
+          <html:div class="sl-risk-title">Overdue POs</html:div>
+          <html:div class="sl-risk-count" id="overdueCount">—</html:div>
+        </html:div>
+        <html:div id="overdueList" class="sl-risk-list"></html:div>
+      </html:div>
+
+      <!-- Release Backlog -->
+      <html:div class="sl-risk-card">
+        <html:div class="sl-risk-header">
+          <html:span style="font-size:20px;">⏳</html:span>
+          <html:div class="sl-risk-title">Release Backlog</html:div>
+          <html:div class="sl-risk-count" id="releaseCount" style="color:#f5a623;">—</html:div>
+        </html:div>
+        <html:div id="releaseList" class="sl-risk-list"></html:div>
+      </html:div>
+
+      <!-- Unacknowledged POs -->
+      <html:div class="sl-risk-card">
+        <html:div class="sl-risk-header">
+          <html:span style="font-size:20px;">📬</html:span>
+          <html:div class="sl-risk-title">Unacknowledged POs</html:div>
+          <html:div class="sl-risk-count" id="unackCount" style="color:#f5a623;">—</html:div>
+        </html:div>
+        <html:div id="unackList" class="sl-risk-list"></html:div>
+      </html:div>
+
+      <!-- Cash Discount Opportunity -->
+      <html:div class="sl-risk-card">
+        <html:div class="sl-risk-header">
+          <html:span style="font-size:20px;">💸</html:span>
+          <html:div class="sl-risk-title">Cash Discount Opportunities</html:div>
+          <html:div class="sl-risk-count" id="discountCount" style="color:#0cce6b;">—</html:div>
+        </html:div>
+        <html:div id="discountList" class="sl-risk-list"></html:div>
+      </html:div>
+
+    </html:div>
+
+    <!-- Compliance flags (full-width) -->
+    <html:div class="sl-risk-card" style="margin-bottom:24px;">
+      <html:div class="sl-risk-header">
+        <html:span style="font-size:20px;">🛡️</html:span>
+        <html:div class="sl-risk-title">Compliance Flags</html:div>
+        <html:div class="sl-risk-count" id="complianceCount" style="color:#e53e3e;">—</html:div>
+      </html:div>
+      <html:div id="complianceList" class="sl-risk-list"></html:div>
+    </html:div>
+
+  </html:div>
+</mvc:View>

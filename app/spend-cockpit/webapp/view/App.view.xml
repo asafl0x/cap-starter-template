@@ -1,0 +1,7 @@
+<mvc:View
+  controllerName="spendlens.cockpit.controller.App"
+  xmlns:mvc="sap.ui.core.mvc"
+  xmlns="sap.m"
+  displayBlock="true">
+  <NavContainer id="navContainer" height="100%" />
+</mvc:View>

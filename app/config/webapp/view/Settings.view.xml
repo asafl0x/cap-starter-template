@@ -1,0 +1,76 @@
+<mvc:View
+  xmlns:mvc="sap.ui.core.mvc"
+  xmlns="sap.m"
+  xmlns:core="sap.ui.core"
+  xmlns:layout="sap.ui.layout"
+  controllerName="spendlens.config.controller.Settings"
+  displayBlock="true">
+
+  <Page id="page" showHeader="false" class="sapUiNoContentPadding">
+
+    <customHeader>
+      <!-- intentionally empty — hero is in content -->
+    </customHeader>
+
+    <content>
+
+      <!-- ── Hero ──────────────────────────────────────────── -->
+      <core:HTML id="hero" content="
+        &lt;div class='sl-hero'&gt;
+          &lt;div class='sl-logo-mark'&gt;
+            &lt;svg viewBox='0 0 24 24'&gt;
+              &lt;path d='M3 3h18v2H3zm0 4h12v2H3zm0 4h18v2H3zm0 4h8v2H3zm0 4h14v2H3z'/&gt;
+            &lt;/svg&gt;
+          &lt;/div&gt;
+          &lt;div class='sl-hero-text'&gt;
+            &lt;h1 class='sl-hero-title'&gt;SpendLens&lt;/h1&gt;
+            &lt;p class='sl-hero-sub'&gt;Connection &amp;amp; Authentication Setup&lt;/p&gt;
+          &lt;/div&gt;
+          &lt;div class='sl-status-badge' id='sl-status-badge-dom'&gt;
+            &lt;span class='sl-status-dot' id='sl-dot'&gt;&lt;/span&gt;
+            &lt;span class='sl-status-label' id='sl-status-label'&gt;Not tested&lt;/span&gt;
+          &lt;/div&gt;
+        &lt;/div&gt;
+      "/>
+
+      <!-- ── Message strip ──────────────────────────────────── -->
+      <MessageStrip
+        id="msgStrip"
+        showCloseButton="true"
+        showIcon="true"
+        visible="false"
+        class="sapUiSmallMarginBeginEnd sapUiSmallMarginTop"/>
+
+      <!-- ── Card grid (rendered by controller into #sl-card-grid) ──────── -->
+      <core:HTML id="cardGrid" content="&lt;div class='sl-card-grid' id='sl-card-grid'&gt;&lt;/div&gt;"/>
+
+    </content>
+
+    <!-- ── Footer ────────────────────────────────────────── -->
+    <footer>
+      <OverflowToolbar id="footer">
+        <Button
+          id="btnSave"
+          text="Save Configuration"
+          type="Emphasized"
+          icon="sap-icon://save"
+          press="onSave"
+          class="sl-btn-primary"/>
+        <Button
+          id="btnTest"
+          text="Test Connection"
+          icon="sap-icon://connected"
+          press="onTest"
+          class="sl-btn-secondary"/>
+        <ToolbarSpacer/>
+        <Text id="lastSavedText" text="" class="sl-last-saved"/>
+        <Button
+          text="Open Dashboard"
+          icon="sap-icon://home"
+          type="Ghost"
+          press="onOpenDashboard"/>
+      </OverflowToolbar>
+    </footer>
+
+  </Page>
+</mvc:View>

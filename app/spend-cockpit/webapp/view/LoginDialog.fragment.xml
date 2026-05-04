@@ -1,0 +1,11 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+  <Dialog id="loginDialog" title="Login" draggable="true" resizable="true">
+    <VBox>
+      <Input id="usernameInput" placeholder="Username"/>
+      <Input id="passwordInput" type="Password" placeholder="Password"/>
+    </VBox>
+    <beginButton>
+      <Button text="Login" press="onLoginPress"/>
+    </beginButton>
+  </Dialog>
+</core:FragmentDefinition>

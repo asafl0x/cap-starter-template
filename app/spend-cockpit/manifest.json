@@ -1,0 +1,108 @@
+{
+  "_version": "1.65.0",
+  "sap.app": {
+    "id": "com.asapio.spendlens",
+    "type": "application",
+    "title": "SpendLens",
+    "description": "Procurement Spend Intelligence",
+    "applicationVersion": { "version": "1.0.0" },
+    "dataSources": {
+      "SpendService": {
+        "uri": "/spend/",
+        "type": "OData",
+        "settings": { "odataVersion": "4.0" }
+      },
+      "AlertService": {
+        "uri": "/alerts/",
+        "type": "OData",
+        "settings": { "odataVersion": "4.0" }
+      }
+    }
+  },
+  "sap.ui": {
+    "technology": "UI5",
+    "fullWidth": true
+  },
+  "sap.ui5": {
+    "rootView": {
+      "viewName": "sap.fe.templates.RootContainer.view.Fcl",
+      "type": "XML",
+      "async": true,
+      "id": "appRootView"
+    },
+    "dependencies": {
+      "minUI5Version": "1.120.0",
+      "libs": {
+        "sap.m":            {},
+        "sap.ui.core":      {},
+        "sap.fe.templates": {},
+        "sap.suite.ui.microchart": {}
+      }
+    },
+    "contentDensities": { "compact": true, "cozy": true },
+    "routing": {
+      "config": {
+        "routerClass": "sap.fe.core.AppRouter",
+        "viewType": "XML",
+        "async": true
+      },
+      "routes": [
+        {
+          "name":    "SpendOverview",
+          "pattern": "",
+          "target":  "SpendOverview"
+        },
+        {
+          "name":    "POList",
+          "pattern": "POList",
+          "target":  "POList"
+        },
+        {
+          "name":    "AlertList",
+          "pattern": "alerts",
+          "target":  "AlertList"
+        }
+      ],
+      "targets": {
+        "SpendOverview": {
+          "type": "Component",
+          "id":   "SpendOverview",
+          "name": "sap.fe.templates.AnalyticalListPage",
+          "options": {
+            "settings": {
+              "entitySet":   "PurchaseOrderItems",
+              "navigation":  {},
+              "filterBar":   { "initialLayout": "compact" },
+              "controlConfiguration": {
+                "PurchaseOrderItems/@com.sap.vocabularies.UI.v1.Chart": {
+                  "chartSettings": { "chartType": "bar" }
+                }
+              }
+            }
+          }
+        },
+        "POList": {
+          "type": "Component",
+          "id":   "POList",
+          "name": "sap.fe.templates.ListReport",
+          "options": {
+            "settings": {
+              "entitySet":  "PurchaseOrderItems",
+              "navigation": {}
+            }
+          }
+        },
+        "AlertList": {
+          "type": "Component",
+          "id":   "AlertList",
+          "name": "sap.fe.templates.ListReport",
+          "options": {
+            "settings": {
+              "entitySet":  "Alerts"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,95 @@
+<mvc:View
+  controllerName="spendlens.cockpit.controller.POList"
+  xmlns:mvc="sap.ui.core.mvc"
+  xmlns="sap.m"
+  xmlns:html="http://www.w3.org/1999/xhtml"
+  displayBlock="true">
+
+  <html:div class="sl-page">
+
+    <html:div class="sl-page-header">
+      <html:h1 class="sl-page-title">PO Explorer</html:h1>
+      <html:p class="sl-page-subtitle">Browse, filter and export purchase order line items</html:p>
+    </html:div>
+
+    <!-- Filter / toolbar -->
+    <html:div class="sl-table-card">
+      <html:div class="sl-table-toolbar" id="poToolbar">
+        <html:span class="sl-table-title">Purchase Order Items</html:span>
+        <html:span class="sl-table-count" id="poCount">—</html:span>
+        <!-- Filter inputs injected by controller -->
+        <html:button id="btnRefresh"
+          style="margin-left:auto;padding:6px 14px;border:1px solid #d0d5dd;border-radius:6px;background:#fff;font-size:13px;cursor:pointer;">
+          ↺ Refresh
+        </html:button>
+        <html:button id="btnExport"
+          style="padding:6px 14px;border:1px solid #0070f3;border-radius:6px;background:#0070f3;color:#fff;font-size:13px;cursor:pointer;font-weight:600;">
+          ⬇ Export CSV
+        </html:button>
+      </html:div>
+
+      <!-- Inline org filters -->
+      <html:div id="poFilters" style="display:flex;gap:10px;padding:10px 20px;flex-wrap:wrap;border-bottom:1px solid #eaecf0;background:#fafafa;">
+        <!-- Injected by controller -->
+      </html:div>
+
+      <!-- Compliance filter row -->
+      <html:div style="padding:8px 20px;border-bottom:1px solid #eaecf0;display:flex;gap:16px;align-items:center;background:#fafafa;">
+        <html:label style="font-size:12px;color:#667085;display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <html:input type="checkbox" id="chkPendingRelease"/> Pending Release only
+        </html:label>
+        <html:label style="font-size:12px;color:#667085;display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <html:input type="checkbox" id="chkNotDelivered"/> Not fully delivered
+        </html:label>
+        <html:label style="font-size:12px;color:#667085;display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <html:input type="checkbox" id="chkOpenInvoice"/> Open invoice expected
+        </html:label>
+      </html:div>
+
+      <!-- Table rendered by controller -->
+      <html:div id="poTableWrap" style="overflow-x:auto;">
+        <html:table id="poTable" style="width:100%;border-collapse:collapse;font-size:13px;">
+          <html:thead>
+            <html:tr style="background:#f9fafb;border-bottom:1px solid #eaecf0;">
+              <html:th style="padding:10px 16px;text-align:left;font-size:11px;font-weight:600;color:#667085;letter-spacing:0.5px;white-space:nowrap;">PO #</html:th>
+              <html:th style="padding:10px 8px;text-align:left;font-size:11px;font-weight:600;color:#667085;">Item</html:th>
+              <html:th style="padding:10px 8px;text-align:left;font-size:11px;font-weight:600;color:#667085;">Company</html:th>
+              <html:th style="padding:10px 8px;text-align:left;font-size:11px;font-weight:600;color:#667085;">Plant</html:th>
+              <html:th style="padding:10px 8px;text-align:left;font-size:11px;font-weight:600;color:#667085;">Supplier</html:th>
+              <html:th style="padding:10px 8px;text-align:left;font-size:11px;font-weight:600;color:#667085;">Mat. Group</html:th>
+              <html:th style="padding:10px 8px;text-align:right;font-size:11px;font-weight:600;color:#667085;">Net Amount</html:th>
+              <html:th style="padding:10px 8px;text-align:left;font-size:11px;font-weight:600;color:#667085;">Currency</html:th>
+              <html:th style="padding:10px 8px;text-align:center;font-size:11px;font-weight:600;color:#667085;">Release</html:th>
+              <html:th style="padding:10px 8px;text-align:center;font-size:11px;font-weight:600;color:#667085;">Delivered</html:th>
+              <html:th style="padding:10px 8px;text-align:left;font-size:11px;font-weight:600;color:#667085;">Created</html:th>
+            </html:tr>
+          </html:thead>
+          <html:tbody id="poTableBody">
+            <html:tr>
+              <html:td colspan="11" style="text-align:center;padding:32px;color:#667085;">Loading…</html:td>
+            </html:tr>
+          </html:tbody>
+        </html:table>
+      </html:div>
+
+      <!-- Pagination -->
+      <html:div id="poPagination" style="display:flex;align-items:center;gap:12px;padding:12px 20px;border-top:1px solid #eaecf0;background:#fafafa;">
+        <html:button id="btnPrev"
+          style="padding:5px 12px;border:1px solid #d0d5dd;border-radius:6px;background:#fff;font-size:13px;cursor:pointer;">
+          ← Prev
+        </html:button>
+        <html:span id="pageInfo" style="font-size:13px;color:#667085;">Page 1</html:span>
+        <html:button id="btnNext"
+          style="padding:5px 12px;border:1px solid #d0d5dd;border-radius:6px;background:#fff;font-size:13px;cursor:pointer;">
+          Next →
+        </html:button>
+        <html:select id="pageSizeSelect" style="border:1px solid #d0d5dd;border-radius:6px;padding:4px 8px;font-size:12px;background:#fff;margin-left:auto;">
+          <html:option value="50">50 / page</html:option>
+          <html:option value="100">100 / page</html:option>
+          <html:option value="200">200 / page</html:option>
+        </html:select>
+      </html:div>
+    </html:div>
+
+  </html:div>
+</mvc:View>

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SpendLens · Connection Setup</title>
+  <link rel="stylesheet" href="css/settings.css"/>
+  <script id="sap-ui-bootstrap"
+    src="https://ui5.sap.com/1.120.17/resources/sap-ui-core.js"
+    data-sap-ui-theme="sap_horizon"
+    data-sap-ui-libs="sap.m,sap.ui.core,sap.ui.layout,sap.f"
+    data-sap-ui-resourceroots='{"spendlens.config": "./"}'
+    data-sap-ui-compatVersion="edge"
+    data-sap-ui-async="true"
+    data-sap-ui-frameOptions="allow">
+  </script>
+  <script>
+    sap.ui.getCore().attachInit(function () {
+      sap.ui.require(["sap/ui/core/ComponentContainer"], function (ComponentContainer) {
+        new ComponentContainer({ height: "100%", name: "spendlens.config", settings: { id: "cfg" } })
+          .placeAt("content");
+      });
+    });
+  </script>
+</head>
+<body class="sapUiBody">
+  <div id="content" style="height:100vh;width:100%;"></div>
+</body>
+</html>
+  <div id="content" style="height:100vh;width:100vw;"></div>
+</body>
+</html>

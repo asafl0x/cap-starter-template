@@ -1,0 +1,33 @@
+{
+  "_version": "1.65.0",
+  "sap.app": {
+    "id": "spendlens.config",
+    "type": "application",
+    "title": "SpendLens · Connection Setup",
+    "applicationVersion": { "version": "1.0.0" },
+    "dataSources": {
+      "ConfigService": {
+        "uri": "/config/",
+        "type": "OData",
+        "settings": { "odataVersion": "4.0", "localUri": "localService/metadata.xml" }
+      }
+    }
+  },
+  "sap.ui": { "technology": "UI5", "fullWidth": true },
+  "sap.ui5": {
+    "rootView": { "viewName": "spendlens.config.view.Settings", "type": "XML", "async": true, "id": "app" },
+    "dependencies": {
+      "minUI5Version": "1.120.0",
+      "libs": { "sap.m": {}, "sap.ui.core": {}, "sap.ui.layout": {}, "sap.f": {} }
+    },
+    "contentDensities": { "compact": true, "cozy": true },
+    "models": {
+      "ui": { "type": "sap/ui/model/json/JSONModel" }
+    },
+    "routing": {
+      "config": { "routerClass": "sap.m.routing.Router", "viewType": "XML", "async": true },
+      "routes": [{ "name": "settings", "pattern": "", "target": "settings" }],
+      "targets": { "settings": { "viewName": "Settings", "viewId": "settings" } }
+    }
+  }
+}

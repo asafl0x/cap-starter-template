@@ -1,0 +1,127 @@
+<mvc:View
+  controllerName="spendlens.cockpit.controller.Alerts"
+  xmlns:mvc="sap.ui.core.mvc"
+  xmlns="sap.m"
+  xmlns:html="http://www.w3.org/1999/xhtml"
+  displayBlock="true">
+
+  <html:div class="sl-page">
+
+    <html:div class="sl-page-header" style="display:flex;align-items:flex-start;justify-content:space-between;">
+      <html:div>
+        <html:h1 class="sl-page-title">Spend Alerts</html:h1>
+        <html:p class="sl-page-subtitle">Threshold-based notifications for spend anomalies</html:p>
+      </html:div>
+      <html:div style="display:flex;gap:10px;margin-top:4px;">
+        <html:button id="btnEvaluate"
+          style="padding:8px 16px;border:1px solid #0070f3;border-radius:8px;background:#0070f3;color:#fff;font-size:13px;cursor:pointer;font-weight:600;">
+          ▶ Evaluate Now
+        </html:button>
+        <html:button id="btnNewAlert"
+          style="padding:8px 16px;border:1px solid #0070f3;border-radius:8px;background:#fff;color:#0070f3;font-size:13px;cursor:pointer;font-weight:600;">
+          + New Alert
+        </html:button>
+      </html:div>
+    </html:div>
+
+    <!-- Alert cards grid -->
+    <html:div id="alertGrid" class="sl-alert-grid">
+      <!-- Cards injected by controller -->
+    </html:div>
+
+    <!-- New alert form (hidden by default) -->
+    <html:div id="alertFormWrap" style="display:none;background:#fff;border-radius:12px;padding:24px;box-shadow:0 2px 12px rgba(0,0,0,0.08);border:1px solid #eaecf0;margin-bottom:24px;">
+      <html:h3 style="margin:0 0 16px;font-size:15px;font-weight:700;color:#101828;">New Spend Alert</html:h3>
+      <html:div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+
+        <html:label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:#344054;">
+          Alert Name
+          <html:input id="alertName" type="text" placeholder="e.g. Plant 0603 > 1M EUR"
+            style="border:1px solid #d0d5dd;border-radius:8px;padding:8px 12px;font-size:14px;" />
+        </html:label>
+
+        <html:label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:#344054;">
+          Metric
+          <html:select id="alertMetric" style="border:1px solid #d0d5dd;border-radius:8px;padding:8px 12px;font-size:14px;background:#fff;">
+            <html:option value="totalSpend">Total Spend</html:option>
+            <html:option value="openPOValue">Open PO Value</html:option>
+            <html:option value="pendingRelease">Pending Release Value</html:option>
+            <html:option value="overdueCount">Overdue PO Count</html:option>
+          </html:select>
+        </html:label>
+
+        <html:label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:#344054;">
+          Threshold (EUR / count)
+          <html:input id="alertThreshold" type="number" placeholder="1000000"
+            style="border:1px solid #d0d5dd;border-radius:8px;padding:8px 12px;font-size:14px;" />
+        </html:label>
+
+        <html:label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:#344054;">
+          Operator
+          <html:select id="alertOperator" style="border:1px solid #d0d5dd;border-radius:8px;padding:8px 12px;font-size:14px;background:#fff;">
+            <html:option value="gt">Greater than (&gt;)</html:option>
+            <html:option value="lt">Less than (&lt;)</html:option>
+            <html:option value="gte">Greater or equal (≥)</html:option>
+          </html:select>
+        </html:label>
+
+        <html:label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:#344054;">
+          Scope: Dimension
+          <html:select id="alertDimension" style="border:1px solid #d0d5dd;border-radius:8px;padding:8px 12px;font-size:14px;background:#fff;">
+            <html:option value="">All (no scope)</html:option>
+            <html:option value="CompanyCode">Company Code</html:option>
+            <html:option value="Plant">Plant</html:option>
+            <html:option value="PurchasingOrganization">Purch. Org</html:option>
+            <html:option value="PurchasingGroup">Purch. Group</html:option>
+            <html:option value="Supplier">Supplier</html:option>
+            <html:option value="MaterialGroup">Material Group</html:option>
+          </html:select>
+        </html:label>
+
+        <html:label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:#344054;">
+          Scope: Value
+          <html:input id="alertDimValue" type="text" placeholder="e.g. 0603"
+            style="border:1px solid #d0d5dd;border-radius:8px;padding:8px 12px;font-size:14px;" />
+        </html:label>
+
+        <html:label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:#344054;">
+          Date Period
+          <html:select id="alertPeriod" style="border:1px solid #d0d5dd;border-radius:8px;padding:8px 12px;font-size:14px;background:#fff;">
+            <html:option value="ROLLING90D">Last 90 Days</html:option>
+            <html:option value="MTD">Month to Date</html:option>
+            <html:option value="QTD">Quarter to Date</html:option>
+            <html:option value="YTD">Year to Date</html:option>
+          </html:select>
+        </html:label>
+
+        <html:label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:#344054;">
+          Email Notification
+          <html:input id="alertEmail" type="email" placeholder="user@example.com (optional)"
+            style="border:1px solid #d0d5dd;border-radius:8px;padding:8px 12px;font-size:14px;" />
+        </html:label>
+
+      </html:div>
+      <html:div style="display:flex;gap:10px;margin-top:20px;">
+        <html:button id="btnSaveAlert"
+          style="padding:8px 20px;border:none;border-radius:8px;background:#0070f3;color:#fff;font-size:14px;cursor:pointer;font-weight:600;">
+          Save Alert
+        </html:button>
+        <html:button id="btnCancelAlert"
+          style="padding:8px 20px;border:1px solid #d0d5dd;border-radius:8px;background:#fff;font-size:14px;cursor:pointer;">
+          Cancel
+        </html:button>
+      </html:div>
+    </html:div>
+
+    <!-- Alert history -->
+    <html:div style="background:#fff;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,0.08);border:1px solid #eaecf0;overflow:hidden;">
+      <html:div style="padding:16px 20px;border-bottom:1px solid #eaecf0;font-size:14px;font-weight:700;color:#101828;">
+        Recent Trigger History
+      </html:div>
+      <html:div id="alertHistory" style="padding:0;">
+        <!-- Rows injected by controller -->
+      </html:div>
+    </html:div>
+
+  </html:div>
+</mvc:View>

@@ -1,0 +1,52 @@
+<mvc:View
+  controllerName="spendlens.cockpit.controller.Dashboard"
+  xmlns:mvc="sap.ui.core.mvc"
+  xmlns="sap.m"
+  xmlns:layout="sap.ui.layout"
+  displayBlock="true">
+
+  <VBox class="sl-dashboard-root">
+    <!-- Header -->
+    <HBox class="sl-dashboard-header" justifyContent="SpaceBetween" alignItems="Center">
+      <Text text="Spend Overview" class="sl-dashboard-title"/>
+      <!-- Global Filters -->
+      <HBox class="sl-dashboard-filters">
+        <Button text="Diverse Suppliers"/>
+        <Button text="All Suppliers"/>
+        <Button text="Directs"/>
+        <Button text="Indirects"/>
+        <Button text="Addressable"/>
+        <Button text="Non-Addressable"/>
+        <Button text="PO Data"/>
+        <Button text="Non-PO Data"/>
+        <Button text="Contracted"/>
+        <Button text="Non-Contracted"/>
+        <Button text="2018"/>
+        <Button text="2019"/>
+        <Slider min="2018" max="2019" width="200px"/>
+      </HBox>
+    </HBox>
+
+    <!-- KPI Row -->
+    <HBox class="sl-dashboard-kpi-row" justifyContent="SpaceBetween" alignItems="Center">
+      <VBox class="sl-kpi-card"><Text text="Spend"/><Text text="{kpi>/spend}"/></VBox>
+      <VBox class="sl-kpi-card"><Text text="Suppliers"/><Text text="{kpi>/suppliers}"/></VBox>
+      <VBox class="sl-kpi-card"><Text text="Transactions"/><Text text="{kpi>/transactions}"/></VBox>
+      <VBox class="sl-kpi-card"><Text text="PO Count"/><Text text="{kpi>/poCount}"/></VBox>
+      <VBox class="sl-kpi-card"><Text text="PR Count"/><Text text="{kpi>/prCount}"/></VBox>
+      <VBox class="sl-kpi-card"><Text text="Invoice Count"/><Text text="{kpi>/invoiceCount}"/></VBox>
+    </HBox>
+
+    <!-- Main Grid (Charts) -->
+    <layout:Grid defaultSpan="L4 M6 S12" class="sl-dashboard-grid">
+      <layout:content>
+        <VBox class="sl-chart-card"><Text text="Spend by Category Level 1 (Treemap)"/></VBox>
+        <VBox class="sl-chart-card"><Text text="Spend Trend (Line Chart)"/></VBox>
+        <VBox class="sl-chart-card"><Text text="Pareto Analysis (Combo Chart)"/></VBox>
+        <VBox class="sl-chart-card"><Text text="Spend by Region (Bar Chart)"/></VBox>
+        <VBox class="sl-chart-card"><Text text="Spend by Supplier (Column Chart)"/></VBox>
+        <VBox class="sl-chart-card"><Text text="Spend by Contract (Donut Chart)"/></VBox>
+      </layout:content>
+    </layout:Grid>
+  </VBox>
+</mvc:View>

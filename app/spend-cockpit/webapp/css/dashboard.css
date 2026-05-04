@@ -1,0 +1,9 @@
+.sl-dashboard-root { background: #f7f8fa; min-height: 100vh; }
+.sl-dashboard-header { background: #2D2952; color: #fff; padding: 24px 32px; border-radius: 0 0 16px 16px; }
+.sl-dashboard-title { font-size: 2rem; font-weight: bold; letter-spacing: 0.5px; }
+.sl-dashboard-filters > .sapMBtn { margin-right: 8px; }
+.sl-dashboard-kpi-row { margin: 32px 0 24px 0; padding: 0 32px; }
+.sl-kpi-card { background: #fff; border-radius: 12px; box-shadow: 0 2px 8px #0001; padding: 20px 32px; min-width: 140px; align-items: center; }
+.sl-kpi-card .sapMText:last-child { font-size: 1.5rem; font-weight: bold; color: #2D2952; }
+.sl-dashboard-grid { padding: 0 32px 32px 32px; }
+.sl-chart-card { background: #fff; border-radius: 12px; box-shadow: 0 2px 8px #0001; padding: 24px; margin-bottom: 24px; min-height: 320px; }
