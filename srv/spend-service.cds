@@ -1,6 +1,4 @@
 using { API_PURCHASEORDER_2 as PO } from './external/API_PURCHASEORDER_2';
-using { SpendAlert, SpendAlertHistory } from '../db/schema';
-
 /**
  * SpendLens read-only service.
  * All monetary KPIs are sourced from S/4HANA via the S4D_PP destination.

@@ -282,11 +282,11 @@
       this._navToDrilldown('', '', 'All PO Types');
     },
 
-    _navToDrilldown(dim, val, label) {
+    _navToDrilldown(dim, val, label, dateOverride) {
       const state  = this.getOwnerComponent().getModel('state');
       const router = this.getOwnerComponent().getRouter();
       const af     = state.getProperty('/activeFilters') || {};
-      const search = this.byId('searchField')?.getValue() || '';
+      const search = this.byId('dashSearchField')?.getValue() || '';
       // Overlay the clicked dimension value on top of active filters
       const merged = Object.assign({}, af);
       if (dim && val) merged[dim] = [val];
@@ -295,8 +295,8 @@
           dim:       dim || '',
           val:       val || '',
           label:     encodeURIComponent(label || (dim && val ? `${dim}: ${val}` : 'All POs')),
-          dateFrom:  state.getProperty('/dateFrom'),
-          dateTo:    state.getProperty('/dateTo'),
+          dateFrom:  dateOverride?.dateFrom || state.getProperty('/dateFrom'),
+          dateTo:    dateOverride?.dateTo || state.getProperty('/dateTo'),
           dateField: state.getProperty('/dateField'),
           filters:   encodeURIComponent(JSON.stringify(merged)),
           search:    encodeURIComponent(search)
@@ -309,7 +309,7 @@
     _params() {
       const s  = this.getOwnerComponent().getModel('state');
       const af = s.getProperty('/activeFilters') || {};
-      const search = this.byId('searchField')?.getValue() || '';
+      const search = this.byId('dashSearchField')?.getValue() || '';
       // Build filters JSON — only include non-empty arrays
       const f  = {};
       Object.entries(af).forEach(([k, v]) => { if (v && v.length) f[k] = v; });
@@ -505,31 +505,102 @@
           series[k][r.label] = r.netAmount;
         });
         labels = [...new Set(rows.map(r => r.label))];
+        const totals = Object.entries(series).map(([k, data]) => ({
+          key: k,
+          total: labels.reduce((sum, l) => sum + Number(data[l] || 0), 0)
+        })).sort((a, b) => b.total - a.total);
+        const topKeys = totals.slice(0, 3).map(t => t.key);
+        const otherKeys = totals.slice(3).map(t => t.key);
+
         let i  = 0;
-        datasets = Object.entries(series).map(([k, data]) => ({
-          label: k, data: labels.map(l => data[l] ?? 0),
-          borderColor: PALETTE[i % PALETTE.length],
-          backgroundColor: PALETTE[i++ % PALETTE.length] + '22',
-          borderWidth: 2, tension: 0.35, fill: false, pointRadius: 3
-        }));
+        datasets = topKeys.map(k => {
+          const data = series[k] || {};
+          return {
+            label: k,
+            data: labels.map(l => data[l] ?? 0),
+            borderColor: PALETTE[i % PALETTE.length],
+            backgroundColor: PALETTE[i++ % PALETTE.length] + '33',
+            borderWidth: 2,
+            tension: 0.35,
+            fill: false,
+            pointRadius: 2,
+            pointHoverRadius: 5,
+            pointHitRadius: 16
+          };
+        });
+
+        if (otherKeys.length) {
+          datasets.push({
+            label: 'Others',
+            data: labels.map(l => otherKeys.reduce((sum, k) => sum + Number(series[k]?.[l] || 0), 0)),
+            borderColor: '#7f8c9b',
+            backgroundColor: 'rgba(127,140,155,0.20)',
+            borderDash: [6, 4],
+            borderWidth: 2,
+            tension: 0.35,
+            fill: false,
+            pointRadius: 1,
+            pointHoverRadius: 4,
+            pointHitRadius: 14
+          });
+        }
       } else {
         labels   = rows.map(r => r.label);
+        const ctx = canvas.getContext('2d');
+        const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height || 320);
+        gradient.addColorStop(0, 'rgba(0,112,243,0.30)');
+        gradient.addColorStop(1, 'rgba(0,112,243,0.02)');
         datasets = [{ label: 'Net Spend', data: rows.map(r => r.netAmount),
-          borderColor: '#0070f3', backgroundColor: 'rgba(0,112,243,0.1)',
-          borderWidth: 2, tension: 0.35, fill: true, pointRadius: 3 }];
+          borderColor: '#0a6ed1', backgroundColor: gradient,
+          borderWidth: 3, tension: 0.3, fill: true, pointRadius: 2,
+          pointHoverRadius: 6, pointBackgroundColor: '#0a6ed1', pointHitRadius: 16 }];
       }
+      const monthLookup = new Map(rows.map(r => [r.label, { year: r.year, month: r.month }]));
+      const currency = rows[0]?.currency || 'EUR';
       this._charts['trendChart'] = new Chart(canvas, {
         type: 'line', data: { labels, datasets },
         options: {
           ...this._baseOptions(),
+          interaction: { mode: 'index', intersect: false },
           onClick: (_e, els) => {
             if (!els.length) return;
-            const label = labels[els[0].index];
-            this._navToDrilldown('', '', `Trend: ${label}`);
+            const hit = els[0];
+            const label = labels[hit.index];
+            const month = monthLookup.get(label);
+            const selectedGroup = groupBy ? (datasets[hit.datasetIndex]?.label || '') : '';
+            const range = month ? this._monthRange(month.year, month.month) : null;
+            this._navToDrilldown(
+              groupBy || '',
+              selectedGroup || '',
+              groupBy && selectedGroup ? `Trend: ${label} (${selectedGroup})` : `Trend: ${label}`,
+              range || undefined
+            );
           },
           plugins: {
-            legend: { display: !!groupBy },
-            tooltip: { callbacks: { label: ctx => ` ${Fmt.compact(ctx.parsed?.y ?? 0, 'EUR')}` } }
+            legend: { display: !!groupBy, position: 'bottom' },
+            tooltip: {
+              callbacks: {
+                label: ctx => {
+                  const val = Number(ctx.parsed?.y ?? 0);
+                  const prev = ctx.dataIndex > 0 ? Number(ctx.dataset.data[ctx.dataIndex - 1] || 0) : null;
+                  const delta = prev != null ? val - prev : null;
+                  const deltaTxt = delta != null
+                    ? ` | MoM ${delta >= 0 ? '+' : ''}${Fmt.compact(delta, currency)}`
+                    : '';
+                  return ` ${Fmt.compact(val, currency)}${deltaTxt}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              ticks: { font: { size: 11 }, maxRotation: 0, minRotation: 0 },
+              grid: { color: 'rgba(120,130,145,0.08)' }
+            },
+            y: {
+              ticks: { font: { size: 11 }, callback: v => Fmt.compact(v, currency) },
+              grid: { color: 'rgba(120,130,145,0.14)' }
+            }
           }
         }
       });
@@ -553,13 +624,16 @@
       if (typeof Chart === 'undefined') return;
       const canvas = document.getElementById('dimChart');
       if (!canvas) return;
+      const currency = rows[0]?.currency || 'EUR';
+      const colors = rows.map((_, idx) => idx < 3 ? '#0a6ed1' : (idx < 7 ? '#5b9fe2' : '#b7d4f3'));
       this._charts['dimChart'] = new Chart(canvas, {
         type: 'bar',
         data: {
           labels:   rows.map(r => r.dimensionValue || '(blank)'),
           datasets: [{ label: 'Net Spend', data: rows.map(r => r.netAmount),
-            backgroundColor: PALETTE.map(c => c + 'cc'),
-            borderColor: PALETTE, borderWidth: 1, borderRadius: 4 }]
+            backgroundColor: colors,
+            borderColor: colors, borderWidth: 1, borderRadius: 6,
+            barPercentage: 0.75, categoryPercentage: 0.9 }]
         },
         options: {
           ...this._baseOptions(), indexAxis: 'y',
@@ -569,13 +643,30 @@
             if (val) this._navToDrilldown(dim, val, `${dim}: ${val}`);
           },
           plugins: { legend: { display: false },
-            tooltip: { callbacks: { label: ctx => ` ${Fmt.compact(ctx.parsed?.x ?? 0, 'EUR')}` } } },
+            tooltip: { callbacks: { label: ctx => ` ${Fmt.compact(ctx.parsed?.x ?? 0, currency)}` } } },
           scales: {
-            x: { ticks: { font: { size: 11 }, callback: v => Fmt.compact(v, 'EUR') } },
-            y: { ticks: { font: { size: 11 } } }
+            x: {
+              ticks: { font: { size: 11 }, callback: v => Fmt.compact(v, currency) },
+              grid: { color: 'rgba(120,130,145,0.14)' }
+            },
+            y: {
+              ticks: {
+                font: { size: 11 },
+                callback: (_v, idx) => `${idx + 1}. ${rows[idx]?.dimensionValue || '(blank)'}`
+              },
+              grid: { display: false }
+            }
           }
         }
       });
+    },
+
+    _monthRange(year, month) {
+      if (!year || !month) return null;
+      const from = new Date(year, month - 1, 1);
+      const to = new Date(year, month, 0);
+      const fmt = d => d.toISOString().split('T')[0];
+      return { dateFrom: fmt(from), dateTo: fmt(to) };
     },
 
     // ── Supplier list ──────────────────────────────────────────────

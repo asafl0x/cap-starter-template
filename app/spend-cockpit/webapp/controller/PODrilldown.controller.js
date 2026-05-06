@@ -57,7 +57,7 @@
       const titleEl = this.byId('drillTitle');
       if (titleEl) titleEl.setText(`PO Items — ${label}`);
       
-      const searchEl = this.byId('searchField');
+      const searchEl = this.byId('drillSearchField');
       if (searchEl && search) searchEl.setValue(search);
       else if (searchEl) searchEl.setValue('');
 
@@ -112,6 +112,7 @@
       try {
         const raw   = await Api.purchaseOrderItems({
           $filter,
+          $search:  search || undefined,
           $select:  SELECT,
           $orderby: 'PurchaseOrder desc,PurchaseOrderItem asc',
           $top:     PAGE_SIZE,
@@ -206,7 +207,7 @@
       }
 
       // Sync Search
-      const searchEl = this.byId('searchField');
+      const searchEl = this.byId('drillSearchField');
       if (searchEl) {
         this._queryParams.search = searchEl.getValue() || '';
       }

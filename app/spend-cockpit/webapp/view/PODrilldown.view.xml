@@ -3,6 +3,7 @@
   xmlns:mvc="sap.ui.core.mvc"
   xmlns="sap.m"
   xmlns:t="sap.ui.table"
+  xmlns:rm="sap.ui.table.rowmodes"
   xmlns:core="sap.ui.core"
   displayBlock="true">
 
@@ -21,7 +22,7 @@
           <Title id="drillTitle" text="PO Items" level="H3" />
         </contentMiddle>
         <contentRight>
-          <SearchField id="searchField" placeholder="Search PO or Supplier" width="200px" />
+          <SearchField id="drillSearchField" placeholder="Search PO or Supplier" width="200px" search=".onRefresh" />
           <Button icon="sap-icon://refresh" text="Refresh" press=".onRefresh" type="Transparent" />
           <Button icon="sap-icon://download" text="Export CSV" press=".onExport"
             type="Transparent" />
@@ -46,11 +47,14 @@
     </subHeader>
 
     <content>
-      <t:Table id="poTable" visibleRowCount="20" selectionMode="None"
+      <t:Table id="poTable" selectionMode="None"
         alternateRowColors="true" enableColumnReordering="true"
         rows="{drilldown>/items}"
         noData="No purchase order items found for the selected filters."
         class="sl-po-table">
+        <t:rowMode>
+          <rm:Auto minRowCount="12" maxRowCount="28" />
+        </t:rowMode>
 
         <t:columns>
 

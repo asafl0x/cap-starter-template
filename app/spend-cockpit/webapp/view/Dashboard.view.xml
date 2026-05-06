@@ -65,7 +65,7 @@
             </fb:FilterGroupItem>
             <fb:FilterGroupItem groupName="G1" name="Search" label="Search" visibleInFilterBar="true">
               <fb:control>
-                <SearchField id="searchField" placeholder="PO, Requisitioner, Descriptions..." search=".onApplyFilters" />
+                <SearchField id="dashSearchField" placeholder="PO, Requisitioner, Descriptions..." search=".onApplyFilters" />
               </fb:control>
             </fb:FilterGroupItem>
             <fb:FilterGroupItem groupName="G2" name="CoCode" label="Company Code" visibleInFilterBar="true">
