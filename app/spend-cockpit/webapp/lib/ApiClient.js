@@ -93,6 +93,11 @@ sap.ui.define([], function () {
     return _get(`${BASE_SPEND}/PurchaseOrderItems?${q}`);
   }
 
+  function purchaseOrders({ $filter, $top, $skip, $orderby, $select } = {}) {
+    const q = _qs({ $filter, $top, $skip, $orderby, $select });
+    return _get(`${BASE_SPEND}/PurchaseOrders?${q}`);
+  }
+
   // ─── Alert Service ──────────────────────────────────────────────────────────
 
   function getAlerts() {
@@ -140,7 +145,7 @@ sap.ui.define([], function () {
 
   return {
     kpiSummary, spendByDimension, spendTrend, topSuppliers, alertCount,
-    exportPOItems, purchaseOrderItems,
+    exportPOItems, purchaseOrderItems, purchaseOrders,
     getAlerts, createAlert, updateAlert, deleteAlert, evaluateAlerts, getAlertHistory, dismissAlert,
     getConfig, saveConfig, testConnection,
   };

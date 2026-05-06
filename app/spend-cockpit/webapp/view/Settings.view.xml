@@ -2,20 +2,15 @@
   xmlns:mvc="sap.ui.core.mvc"
   xmlns="sap.m"
   xmlns:core="sap.ui.core"
-  xmlns:layout="sap.ui.layout"
-  controllerName="spendlens.config.controller.Settings"
+  controllerName="spendlens.cockpit.controller.Settings"
   displayBlock="true">
 
-  <Page id="page" showHeader="false" class="sapUiNoContentPadding">
-
-    <customHeader>
-      <!-- intentionally empty — hero is in content -->
-    </customHeader>
+  <Page id="settingsPage" showHeader="false" class="sapUiNoContentPadding">
 
     <content>
 
-      <!-- ── Hero ──────────────────────────────────────────── -->
-      <core:HTML id="hero" content="
+      <!-- ── Hero ─────────────────────────────────────────── -->
+      <core:HTML id="hero" sanitizeContent="false" content="
         &lt;div class='sl-hero'&gt;
           &lt;div class='sl-logo-mark'&gt;
             &lt;svg viewBox='0 0 24 24'&gt;
@@ -33,7 +28,7 @@
         &lt;/div&gt;
       "/>
 
-      <!-- ── Message strip ──────────────────────────────────── -->
+      <!-- ── Message strip ─────────────────────────────────── -->
       <MessageStrip
         id="msgStrip"
         showCloseButton="true"
@@ -41,8 +36,9 @@
         visible="false"
         class="sapUiSmallMarginBeginEnd sapUiSmallMarginTop"/>
 
-      <!-- ── Card grid (rendered by controller into #sl-card-grid) ──────── -->
-      <core:HTML id="cardGrid" content="&lt;div class='sl-card-grid' id='sl-card-grid'&gt;&lt;/div&gt;"/>
+      <!-- ── Card grid (rendered by controller into #sl-card-grid) ── -->
+      <core:HTML id="cardGrid" sanitizeContent="false"
+        content="&lt;div class='sl-card-grid' id='sl-card-grid'&gt;&lt;/div&gt;"/>
 
     </content>
 
@@ -54,21 +50,14 @@
           text="Save Configuration"
           type="Emphasized"
           icon="sap-icon://save"
-          press="onSave"
-          class="sl-btn-primary"/>
+          press="onSave"/>
         <Button
           id="btnTest"
           text="Test Connection"
           icon="sap-icon://connected"
-          press="onTest"
-          class="sl-btn-secondary"/>
+          press="onTest"/>
         <ToolbarSpacer/>
-        <Text id="lastSavedText" text="" class="sl-last-saved"/>
-        <Button
-          text="Open Dashboard"
-          icon="sap-icon://home"
-          type="Ghost"
-          press="onOpenDashboard"/>
+        <Text id="lastSavedText" text=""/>
       </OverflowToolbar>
     </footer>
 

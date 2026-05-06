@@ -93,12 +93,12 @@
                 text="{parts: [{path:'NetAmount'},{path:'DocumentCurrency'}], formatter:'.fmt.currencyPair'}" />
             </t:template>
           </t:Column>
-          <t:Column width="90px" hAlign="Center">
-            <Label text="Release" />
+          <t:Column width="100px" hAlign="Center">
+            <Label text="Invoiced" />
             <t:template>
               <ObjectStatus
-                text="{= ${ReleaseIsNotCompleted} ? 'Pending' : 'Released'}"
-                state="{= ${ReleaseIsNotCompleted} ? 'Warning' : 'Success'}" />
+                text="{= ${IsFinallyInvoiced} ? 'Final' : 'Open'}"
+                state="{= ${IsFinallyInvoiced} ? 'Success' : 'Warning'}" />
             </t:template>
           </t:Column>
           <t:Column width="90px" hAlign="Center">
@@ -112,7 +112,7 @@
           <t:Column width="100px">
             <Label text="Created" />
             <t:template>
-              <Text text="{path:'CreationDate', formatter:'.fmt.date'}" />
+              <Text text="{path:'GoodsReceiptLatestCreationDate', formatter:'.fmt.date'}" />
             </t:template>
           </t:Column>
         </t:columns>

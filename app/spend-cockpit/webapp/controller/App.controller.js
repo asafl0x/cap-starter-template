@@ -40,10 +40,6 @@ sap.ui.define([
 
     onNavItemSelect(evt) {
       const key = evt.getParameter('item').getKey();
-      if (key === 'settings') {
-        window.location.href = '/config/index.html';
-        return;
-      }
       this.getOwnerComponent().getRouter().navTo(key);
     },
 

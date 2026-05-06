@@ -8,6 +8,52 @@
   --sl-navy-light:  #13213d;
   --sl-navy-hover:  #1a2e52;
   --sl-accent:      #0070f3;
+
+/* ─── sap.tnt ToolPage / SideNavigation overrides ──────────────── */
+html, body, #content { height: 100%; margin: 0; padding: 0; }
+
+/* ToolPage full height */
+.sapTntToolPage,
+.sapTntToolPageWrapper { height: 100vh !important; }
+
+/* Dark navy sidebar */
+.sapTntSideNavigation,
+.sapTntSideNavigationOverlay { background: var(--sl-navy) !important; }
+.sapTntNavLI { background: var(--sl-navy) !important; }
+.sapTntNavLIItem > a, .sapTntNavLIItem > span { color: #8899b4 !important; }
+.sapTntNavLIItemSelected > a,
+.sapTntNavLIItemSelected > span { color: #0070f3 !important; background: rgba(0,112,243,0.12) !important; border-radius: 8px; }
+.sapTntNavLIItem:hover > a,
+.sapTntNavLIItem:hover > span { background: #1a2e52 !important; border-radius: 8px; }
+
+/* Dark header */
+.sapTntToolHeader { background: var(--sl-navy) !important; border-bottom: 1px solid rgba(255,255,255,0.06) !important; }
+.sapTntToolHeader .sapMTitle,
+.sapTntToolHeader .sapMLabel { color: #e8edf5 !important; }
+.sapTntToolHeaderButton .sapMBtnIcon { color: #e8edf5 !important; }
+.sl-brand-title.sapMTitle { color: #e8edf5 !important; font-weight: 700 !important; }
+
+/* Alert button badge */
+.sl-alert-btn.sapMBtnEmphasized { background: var(--sl-danger) !important; border-color: var(--sl-danger) !important; }
+.sl-hdr-label.sapMLabel { color: #8899b4 !important; font-size: 12px !important; }
+
+/* KPI tile box */
+.sl-kpi-box.sapMFlexBox { padding: 0 24px 16px; flex-wrap: wrap; gap: 12px; }
+.sl-kpi-tile.sapMGT { min-width: 180px; max-width: 220px; }
+
+/* Chart panels */
+.sl-chart-panel.sapMPanel { margin: 0 24px 20px !important; border-radius: 12px; overflow: hidden; }
+.sl-chart-panel .sapMPanelHdr { background: #fff; }
+.sl-chart-row.sapUiHLayout { margin: 0 24px 20px; }
+.sl-half { flex: 1; min-width: 300px; }
+
+/* Dashboard page padding */
+.sl-page.sapMPage > .sapMPageEnableScrolling { padding: 0 !important; }
+.sl-page-header.sapMFlexBox { padding: 24px 24px 8px; }
+.sl-mb-16 { margin-bottom: 16px; padding: 0 24px; }
+
+/* Breadcrumb drill-down */
+.sl-mb-16.sapMBreadcrumbs { display: block !important; }
   --sl-accent-glow: rgba(0,112,243,0.25);
   --sl-success:     #0cce6b;
   --sl-warning:     #f5a623;
@@ -591,6 +637,166 @@ html, body { height: 100%; margin: 0; padding: 0; }
 .sl-filter-sub.sapMBar { flex-wrap: wrap; gap: 6px; padding: 6px 12px; height: auto; min-height: 44px; }
 .sl-filter-sub .sapMBarLeft,
 .sl-filter-sub .sapMBarRight { gap: 6px; flex-wrap: wrap; }
+
+/* ═══════════════════════════════════════════════════════════════
+   Settings / Connection Setup view
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ── Hero ─────────────────────────────────────────────── */
+.sl-hero {
+  background: linear-gradient(135deg, #0a1628 0%, #0f2d5e 55%, #1a4a8a 100%);
+  padding: 2.5rem 3rem 2rem;
+  display: flex; align-items: center; gap: 1.5rem;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+.sl-logo-mark {
+  width: 52px; height: 52px;
+  background: linear-gradient(135deg, #1e88e5, #42a5f5);
+  border-radius: 14px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 4px 20px rgba(30,136,229,0.45);
+}
+.sl-logo-mark svg { width: 28px; height: 28px; fill: #fff; }
+.sl-hero-text { flex: 1; }
+.sl-hero-title { font-size: 1.75rem; font-weight: 700; color: #fff; letter-spacing: -0.3px; margin: 0 0 0.2rem; }
+.sl-hero-sub   { font-size: 0.9rem; color: rgba(255,255,255,0.55); margin: 0; }
+.sl-status-badge {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: rgba(255,255,255,0.07);
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 100px;
+  padding: 0.4rem 1rem;
+  cursor: default;
+  transition: background 0.2s;
+}
+.sl-status-badge:hover { background: rgba(255,255,255,0.12); }
+.sl-status-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #666; flex-shrink: 0; transition: background 0.4s;
+}
+.sl-status-dot.ok      { background: #4caf50; box-shadow: 0 0 0 3px rgba(76,175,80,0.25); }
+.sl-status-dot.error   { background: #f44336; box-shadow: 0 0 0 3px rgba(244,67,54,0.25); }
+.sl-status-dot.testing { background: #1e88e5; animation: sl-pulse 1s ease-in-out infinite; }
+.sl-status-label { font-size: 0.8rem; color: rgba(255,255,255,0.7); white-space: nowrap; }
+@keyframes sl-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%       { opacity: 0.5; transform: scale(1.4); }
+}
+
+/* ── Card grid ────────────────────────────────────────── */
+.sl-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 1.5rem;
+  padding: 2rem 2.5rem;
+  max-width: 1400px;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+.sl-card {
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+  transition: box-shadow 0.25s, transform 0.25s;
+  overflow: hidden;
+}
+.sl-card:hover { box-shadow: 0 8px 28px rgba(0,0,0,0.10), 0 2px 6px rgba(0,0,0,0.06); transform: translateY(-2px); }
+.sl-card-header {
+  display: flex; align-items: center; gap: 0.75rem;
+  padding: 1.25rem 1.5rem 1rem;
+  border-bottom: 1px solid #f0f0f0;
+}
+.sl-card-icon {
+  width: 36px; height: 36px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.sl-card-icon.blue   { background: #e3f2fd; color: #1e88e5; }
+.sl-card-icon.purple { background: #f3e5f5; color: #8e24aa; }
+.sl-card-icon.green  { background: #e8f5e9; color: #43a047; }
+.sl-card-icon svg    { width: 18px; height: 18px; }
+.sl-card-title    { font-size: 0.95rem; font-weight: 600; color: #1a1f36; margin: 0 0 0.1rem; }
+.sl-card-subtitle { font-size: 0.78rem; color: #6b7280; margin: 0; }
+.sl-card-body { padding: 1.25rem 1.5rem 1.5rem; }
+
+/* ── Form fields ──────────────────────────────────────── */
+.sl-field { margin-bottom: 1.1rem; }
+.sl-field:last-child { margin-bottom: 0; }
+.sl-label {
+  display: block; font-size: 0.78rem; font-weight: 600;
+  color: #374151; margin-bottom: 0.35rem; letter-spacing: 0.02em; text-transform: uppercase;
+}
+.sl-required { color: #e53935; margin-left: 2px; }
+.sl-hint { font-size: 0.72rem; color: #9ca3af; margin-top: 0.25rem; }
+.sl-card .sapMInputBase {
+  border-radius: 8px !important; border: 1.5px solid #e5e7eb !important;
+  transition: border-color 0.15s, box-shadow 0.15s !important;
+}
+.sl-card .sapMInputBase:focus-within {
+  border-color: #1e88e5 !important;
+  box-shadow: 0 0 0 3px rgba(30,136,229,0.15) !important;
+}
+
+/* ── Auth mode radio tiles ────────────────────────────── */
+.sl-auth-tiles { display: grid; grid-template-columns: 1fr; gap: 0.6rem; margin-bottom: 1.25rem; }
+.sl-auth-tile {
+  display: flex; align-items: flex-start; gap: 0.85rem;
+  border: 2px solid #e5e7eb; border-radius: 12px; padding: 0.9rem 1rem;
+  cursor: pointer; transition: border-color 0.18s, background 0.18s; position: relative;
+}
+.sl-auth-tile:hover    { border-color: #93c5fd; background: #f0f7ff; }
+.sl-auth-tile.selected { border-color: #1e88e5; background: #e3f2fd; }
+.sl-auth-tile input[type="radio"] { position: absolute; opacity: 0; pointer-events: none; }
+.sl-auth-tile-icon {
+  width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; font-size: 1rem;
+}
+.sl-auth-tile-icon.basic     { background: #fff3e0; }
+.sl-auth-tile-icon.principal { background: #e8f5e9; }
+.sl-auth-tile-icon.service   { background: #fce4ec; }
+.sl-auth-tile-text { flex: 1; }
+.sl-auth-tile-name { font-size: 0.875rem; font-weight: 600; color: #1a1f36; margin: 0 0 0.1rem; }
+.sl-auth-tile-desc { font-size: 0.75rem; color: #6b7280; margin: 0; line-height: 1.4; }
+.sl-auth-checkmark {
+  width: 18px; height: 18px; border-radius: 50%; border: 2px solid #d1d5db;
+  flex-shrink: 0; margin-top: 0.15rem; transition: background 0.15s, border-color 0.15s;
+  display: flex; align-items: center; justify-content: center;
+}
+.sl-auth-tile.selected .sl-auth-checkmark { background: #1e88e5; border-color: #1e88e5; }
+.sl-auth-tile.selected .sl-auth-checkmark::after {
+  content: ''; width: 6px; height: 6px; border-radius: 50%; background: #fff;
+}
+
+/* ── Credential panel & test result ──────────────────── */
+.sl-cred-panel {
+  background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 10px;
+  padding: 1rem 1.1rem; animation: sl-fadeIn 0.2s ease;
+}
+.sl-cred-panel.hidden { display: none; }
+@keyframes sl-fadeIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.sl-test-result {
+  border-radius: 10px; padding: 1rem 1.1rem;
+  display: flex; align-items: flex-start; gap: 0.75rem;
+  font-size: 0.85rem; line-height: 1.5; animation: sl-fadeIn 0.25s ease;
+}
+.sl-test-result.untested { background: #f9fafb; border: 1px dashed #d1d5db; color: #9ca3af; }
+.sl-test-result.ok       { background: #f0fdf4; border: 1px solid #86efac; color: #166534; }
+.sl-test-result.error    { background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b; }
+.sl-test-result.testing  { background: #eff6ff; border: 1px solid #93c5fd; color: #1e40af; }
+.sl-test-icon  { font-size: 1.2rem; flex-shrink: 0; margin-top: 0.05rem; }
+.sl-test-title { font-weight: 600; margin-bottom: 0.15rem; }
+.sl-test-msg   { color: inherit; opacity: 0.85; }
+.sl-test-meta  { font-size: 0.72rem; opacity: 0.65; margin-top: 0.3rem; }
+.sl-info-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 0.55rem 0; border-bottom: 1px solid #f3f4f6; font-size: 0.82rem;
+}
+.sl-info-row:last-child { border-bottom: none; }
+.sl-info-key   { color: #6b7280; font-weight: 500; }
+.sl-info-value { color: #1a1f36; font-weight: 600; font-family: 'SF Mono','Fira Code',monospace; font-size: 0.78rem; }
 
 /* Row count + page label text */
 .sl-row-count.sapMText  { font-size: 12px; color: #667085; }

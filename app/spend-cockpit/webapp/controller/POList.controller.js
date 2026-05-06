@@ -63,7 +63,7 @@ sap.ui.define([
       const s         = this.getOwnerComponent().getModel('state');
       const dateFrom  = s.getProperty('/dateFrom');
       const dateTo    = s.getProperty('/dateTo');
-      const dateField = s.getProperty('/dateField');
+      const dateField = 'GoodsReceiptLatestCreationDate';
       const parts     = [];
 
       if (dateFrom) parts.push(`${dateField} ge ${dateFrom}`);
@@ -82,7 +82,7 @@ sap.ui.define([
         if (v) parts.push(`${field} eq '${v.replace(/'/g, "''")}'`);
       });
 
-      if (this.byId('chkRelease')?.getSelected())  parts.push('ReleaseIsNotCompleted eq true');
+      // Release status is header-level and not available on PurchaseOrderItems.
       if (this.byId('chkDelivery')?.getSelected()) parts.push('IsCompletelyDelivered eq false');
       if (this.byId('chkInvoice')?.getSelected())  parts.push('InvoiceIsExpected eq true and IsFinallyInvoiced eq false');
 
@@ -101,8 +101,8 @@ sap.ui.define([
           $filter:  this._buildFilter(),
           $top:     this._pageSize,
           $skip:    this._skip,
-          $orderby: `${s.getProperty('/dateField')} desc`,
-          $select:  'PurchaseOrder,PurchaseOrderItem,CompanyCode,Plant,PurchasingOrganization,PurchasingGroup,Supplier,MaterialGroup,NetAmount,DocumentCurrency,CreationDate,ReleaseIsNotCompleted,IsCompletelyDelivered,IsFinallyInvoiced'
+          $orderby: 'GoodsReceiptLatestCreationDate desc',
+          $select:  'PurchaseOrder,PurchaseOrderItem,CompanyCode,Plant,MaterialGroup,NetAmount,DocumentCurrency,GoodsReceiptLatestCreationDate,IsCompletelyDelivered,IsFinallyInvoiced'
         });
 
         const rows = raw?.value ?? raw ?? [];

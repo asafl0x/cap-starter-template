@@ -1,43 +1,60 @@
 sap.ui.define([
   "sap/ui/core/mvc/Controller",
-  "sap/ui/model/json/JSONModel",
-  "sap/m/MessageToast"
-], function (Controller, JSONModel, MessageToast) {
+  "sap/ui/model/json/JSONModel"
+], function (Controller, JSONModel) {
   "use strict";
 
   // ─── Auth mode definitions ──────────────────────────────────────────────────
   const AUTH_MODES = [
     {
-      key:   "basic",
-      name:  "Basic Authentication",
-      desc:  "Each user logs in with their own SAP username & password. No credentials stored in the app.",
-      icon:  "👤",
-      cls:   "basic",
+      key:      "basic",
+      name:     "Basic Authentication",
+      desc:     "Each user logs in with their own SAP username & password. No credentials stored in the app.",
+      icon:     "👤",
+      cls:      "basic",
       hasCreds: false
     },
     {
-      key:   "principal",
-      name:  "Principal Propagation",
-      desc:  "Single sign-on via SAP BTP. The BTP destination must be configured for principal propagation.",
-      icon:  "🔑",
-      cls:   "principal",
+      key:      "principal",
+      name:     "Principal Propagation",
+      desc:     "Single sign-on via SAP BTP. The BTP destination must be configured for principal propagation.",
+      icon:     "🔑",
+      cls:      "principal",
       hasCreds: false
     },
     {
-      key:   "service",
-      name:  "Service / Technical User",
-      desc:  "A shared SAP technical user connects on behalf of all app users. Credentials stored in the app config.",
-      icon:  "⚙️",
-      cls:   "service",
+      key:      "service",
+      name:     "Service / Technical User",
+      desc:     "A shared SAP technical user connects on behalf of all app users. Credentials stored in the app config.",
+      icon:     "⚙️",
+      cls:      "service",
       hasCreds: true
     }
   ];
 
-  return Controller.extend("spendlens.config.controller.Settings", {
+  return Controller.extend("spendlens.cockpit.controller.Settings", {
 
     // ── Lifecycle ─────────────────────────────────────────────────────────────
     onInit: function () {
-      this._model = this.getOwnerComponent().getModel("ui");
+      this._model = new JSONModel({
+        authMode:        "basic",
+        destinationName: "S4D",
+        directUrl:       "",
+        odataPath:       "/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001",
+        serviceUsername: "",
+        servicePassword: "",
+        testStatus:      "untested",
+        testMessage:     "",
+        testDuration:    0
+      });
+      this.getView().setModel(this._model, "cfg");
+
+      // Delay DOM rendering until the view is fully visible
+      const router = this.getOwnerComponent().getRouter();
+      router.getRoute("settings").attachPatternMatched(this._onRouteMatched, this);
+    },
+
+    _onRouteMatched: function () {
       this._renderCards();
       this._loadConfig();
     },
@@ -45,12 +62,12 @@ sap.ui.define([
     // ── Card rendering (pure DOM — no Fiori Elements) ──────────────────────
     _renderCards: function () {
       const grid = document.getElementById("sl-card-grid");
-      if (!grid) { setTimeout(() => this._renderCards(), 100); return; }
+      if (!grid) { setTimeout(() => this._renderCards(), 80); return; }
 
       grid.innerHTML = `
-        ${this._cardHtml("connection", "blue", this._iconPlug(), "System Connection", "S/4HANA destination & endpoint", this._connectionBody())}
-        ${this._cardHtml("auth",       "purple", this._iconLock(), "Authentication",    "How users connect to S/4HANA",    this._authBody())}
-        ${this._cardHtml("status",     "green",  this._iconCheck(), "Connection Status", "Live system health & test result", this._statusBody())}
+        ${this._cardHtml("connection", "blue",   this._iconPlug(),  "System Connection",  "S/4HANA destination & endpoint",   this._connectionBody())}
+        ${this._cardHtml("auth",       "purple",  this._iconLock(),  "Authentication",     "How users connect to S/4HANA",     this._authBody())}
+        ${this._cardHtml("status",     "green",   this._iconCheck(), "Connection Status",  "Live system health & test result",  this._statusBody())}
       `;
 
       this._bindAuthTiles();
@@ -76,8 +93,8 @@ sap.ui.define([
       return `
         <div class="sl-field">
           <label class="sl-label">Destination Name <span class="sl-required">*</span></label>
-          <input id="sl-destinationName" class="sapMInputBase" type="text" value="S4D_PP"
-            placeholder="e.g. S4D_PP" style="width:100%;height:36px;padding:0 10px;box-sizing:border-box"/>
+          <input id="sl-destinationName" class="sapMInputBase" type="text" value="S4D"
+            placeholder="e.g. S4D" style="width:100%;height:36px;padding:0 10px;box-sizing:border-box"/>
           <div class="sl-hint">BTP Destination name as configured in the BTP Cockpit or default-env.json</div>
         </div>
         <div class="sl-field">
@@ -91,7 +108,7 @@ sap.ui.define([
           <input id="sl-odataPath" class="sapMInputBase" type="text"
             value="/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001"
             style="width:100%;height:36px;padding:0 10px;box-sizing:border-box;font-family:monospace;font-size:0.78rem"/>
-          <div class="sl-hint">Default path for API_PURCHASEORDER_2 (OData v4). Change only if your system uses a non-standard path.</div>
+          <div class="sl-hint">Default path for API_PURCHASEORDER_2 (OData v4).</div>
         </div>`;
     },
 
@@ -140,26 +157,11 @@ sap.ui.define([
           </div>
         </div>
         <div style="margin-top:1.25rem">
-          <div class="sl-info-row">
-            <span class="sl-info-key">Destination</span>
-            <span class="sl-info-value" id="sl-info-dest">—</span>
-          </div>
-          <div class="sl-info-row">
-            <span class="sl-info-key">Auth Mode</span>
-            <span class="sl-info-value" id="sl-info-auth">—</span>
-          </div>
-          <div class="sl-info-row">
-            <span class="sl-info-key">Last Tested</span>
-            <span class="sl-info-value" id="sl-info-tested">Never</span>
-          </div>
-          <div class="sl-info-row">
-            <span class="sl-info-key">Response Time</span>
-            <span class="sl-info-value" id="sl-info-ms">—</span>
-          </div>
-          <div class="sl-info-row">
-            <span class="sl-info-key">System Info</span>
-            <span class="sl-info-value" id="sl-info-sys" style="font-size:0.7rem;max-width:200px;text-overflow:ellipsis;overflow:hidden">—</span>
-          </div>
+          <div class="sl-info-row"><span class="sl-info-key">Destination</span><span class="sl-info-value" id="sl-info-dest">—</span></div>
+          <div class="sl-info-row"><span class="sl-info-key">Auth Mode</span><span class="sl-info-value" id="sl-info-auth">—</span></div>
+          <div class="sl-info-row"><span class="sl-info-key">Last Tested</span><span class="sl-info-value" id="sl-info-tested">Never</span></div>
+          <div class="sl-info-row"><span class="sl-info-key">Response Time</span><span class="sl-info-value" id="sl-info-ms">—</span></div>
+          <div class="sl-info-row"><span class="sl-info-key">System Info</span><span class="sl-info-value" id="sl-info-sys" style="font-size:0.7rem;max-width:200px;text-overflow:ellipsis;overflow:hidden">—</span></div>
         </div>`;
     },
 
@@ -190,7 +192,6 @@ sap.ui.define([
         const el = document.getElementById(id);
         if (el) {
           el.addEventListener("input", () => this._model.setProperty(prop, el.value));
-          // Sync from model → DOM on load
           const v = this._model.getProperty(prop);
           if (v) el.value = v;
         }
@@ -206,7 +207,6 @@ sap.ui.define([
       const cred = document.getElementById("sl-cred-panel");
       const info = document.getElementById("sl-auth-info");
       if (!cred || !info) return;
-
       if (mode === "service") {
         cred.classList.remove("hidden");
         info.style.display = "none";
@@ -217,7 +217,6 @@ sap.ui.define([
           ? "Users authenticate with their own SAP credentials at login. No passwords stored in this app."
           : "No credentials required. The BTP destination handles authentication via SSO (SAML / OAuth).";
       }
-      // update status card info row
       const authEl = document.getElementById("sl-info-auth");
       if (authEl) authEl.textContent = { basic: "Basic Auth", principal: "Principal Propagation", service: "Service User" }[mode] || mode;
     },
@@ -227,25 +226,18 @@ sap.ui.define([
     _loadConfig: async function () {
       try {
         const res = await fetch("/config/Config('main')", { headers: { Accept: "application/json" } });
-        if (!res.ok) return; // 404 on first run — defaults already set
+        if (!res.ok) return;
         const data = await res.json();
 
-        this._model.setProperty("/destinationName", data.destinationName || "S4D_PP");
+        this._model.setProperty("/destinationName", data.destinationName || "S4D");
         this._model.setProperty("/directUrl",       data.directUrl       || "");
-        this._model.setProperty("/odataPath",        data.odataPath       || "");
-        this._model.setProperty("/authMode",         data.authMode        || "basic");
-        this._model.setProperty("/testStatus",       data.lastTestStatus  || "untested");
-        this._model.setProperty("/testMessage",      data.lastTestMessage || "");
-        this._model.setProperty("/testDuration",     data.lastTestDurationMs || 0);
+        this._model.setProperty("/odataPath",       data.odataPath       || "");
+        this._model.setProperty("/authMode",        data.authMode        || "basic");
 
-        // Sync DOM fields
         this._syncDomFromModel();
-
-        // Restore auth mode tile selection
         this._selectAuthTile(data.authMode || "basic");
         this._updatePasswordToggle(data.authMode || "basic");
 
-        // Show last test status in status card
         if (data.lastTestStatus && data.lastTestStatus !== "untested") {
           this._renderTestResult(data.lastTestStatus, data.lastTestMessage, data.lastTestDurationMs, "", data.lastTestedAt);
         }
@@ -258,14 +250,13 @@ sap.ui.define([
       const set = (id, prop) => {
         const el = document.getElementById(id);
         const v  = this._model.getProperty(prop);
-        if (el && v) el.value = v;
+        if (el && v !== undefined) el.value = v;
       };
       set("sl-destinationName", "/destinationName");
       set("sl-directUrl",       "/directUrl");
       set("sl-odataPath",       "/odataPath");
-
       const destEl = document.getElementById("sl-info-dest");
-      if (destEl) destEl.textContent = this._model.getProperty("/destinationName") || "S4D_PP";
+      if (destEl) destEl.textContent = this._model.getProperty("/destinationName") || "S4D";
     },
 
     _selectAuthTile: function (key) {
@@ -281,9 +272,8 @@ sap.ui.define([
 
     onSave: async function () {
       const strip = this.byId("msgStrip");
-
       const body = {
-        destinationName: document.getElementById("sl-destinationName")?.value || "S4D_PP",
+        destinationName: document.getElementById("sl-destinationName")?.value || "S4D",
         directUrl:       document.getElementById("sl-directUrl")?.value || "",
         odataPath:       document.getElementById("sl-odataPath")?.value || "",
         authMode:        this._model.getProperty("/authMode"),
@@ -302,28 +292,20 @@ sap.ui.define([
 
       try {
         this.byId("btnSave").setBusy(true);
-
-        // PATCH or POST (upsert via PUT to singleton key)
         const res = await fetch("/config/Config('main')", {
-          method: "PUT",
+          method:  "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
+          body:    JSON.stringify(body),
         });
-
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
           throw new Error(err?.error?.message || `HTTP ${res.status}`);
         }
-
         this._showMsg(strip, "success", "Configuration saved successfully.");
-        const now = new Date();
-        this.byId("lastSavedText").setText(`Saved ${now.toLocaleTimeString()}`);
-
-        // Update info card
+        this.byId("lastSavedText").setText(`Saved ${new Date().toLocaleTimeString()}`);
         const destEl = document.getElementById("sl-info-dest");
         if (destEl) destEl.textContent = body.destinationName;
         this._updatePasswordToggle(body.authMode);
-
       } catch (e) {
         this._showMsg(strip, "error", `Save failed: ${e.message}`);
       } finally {
@@ -353,12 +335,10 @@ sap.ui.define([
           headers: { "Content-Type": "application/json" },
           body:    JSON.stringify(body),
         });
-        const data = await res.json();
+        const data   = await res.json();
         const result = data?.value || data;
-
         this._setStatusDot(result.status, result.status === "ok" ? "Connected" : "Connection failed");
         this._renderTestResult(result.status, result.message, result.durationMs, result.systemInfo, new Date().toISOString());
-
       } catch (e) {
         this._setStatusDot("error", "Error");
         this._renderTestResult("error", e.message, 0, "");
@@ -370,32 +350,28 @@ sap.ui.define([
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     _setStatusDot: function (status, label) {
-      const dot   = document.getElementById("sl-dot");
-      const lbl   = document.getElementById("sl-status-label");
-      if (dot)  { dot.className = `sl-status-dot ${status}`; }
-      if (lbl)  { lbl.textContent = label; }
+      const dot = document.getElementById("sl-dot");
+      const lbl = document.getElementById("sl-status-label");
+      if (dot) dot.className = `sl-status-dot ${status}`;
+      if (lbl) lbl.textContent = label;
     },
 
     _renderTestResult: function (status, message, durationMs, systemInfo, testedAt) {
       const el = document.getElementById("sl-test-result");
       if (!el) return;
-
-      const icons   = { untested: "🔌", testing: "⏳", ok: "✅", error: "❌" };
-      const titles  = { untested: "Not tested", testing: "Testing…", ok: "Connection successful", error: "Connection failed" };
-
+      const icons  = { untested: "🔌", testing: "⏳", ok: "✅", error: "❌" };
+      const titles = { untested: "Not tested", testing: "Testing…", ok: "Connection successful", error: "Connection failed" };
       el.className = `sl-test-result ${status}`;
       el.innerHTML = `
         <div class="sl-test-icon">${icons[status] || "❓"}</div>
         <div>
           <div class="sl-test-title">${titles[status] || status}</div>
           <div class="sl-test-msg">${message || ""}</div>
-          ${systemInfo ? `<div class="sl-test-meta">${systemInfo}</div>` : ""}
-          ${durationMs ? `<div class="sl-test-meta">Response time: ${durationMs} ms</div>` : ""}
+          ${systemInfo  ? `<div class="sl-test-meta">${systemInfo}</div>` : ""}
+          ${durationMs  ? `<div class="sl-test-meta">Response time: ${durationMs} ms</div>` : ""}
         </div>`;
-
-      // Update info rows
       const fmt = ts => ts ? new Date(ts).toLocaleString() : "Never";
-      const s   = id => { const e = document.getElementById(id); return e; };
+      const s   = id => document.getElementById(id);
       if (s("sl-info-tested")) s("sl-info-tested").textContent = fmt(testedAt);
       if (s("sl-info-ms"))     s("sl-info-ms").textContent     = durationMs ? `${durationMs} ms` : "—";
       if (s("sl-info-sys"))    s("sl-info-sys").textContent    = systemInfo || "—";
@@ -405,10 +381,6 @@ sap.ui.define([
       strip.setType({ success: "Success", error: "Error", warning: "Warning", info: "Information" }[type] || "Information");
       strip.setText(text);
       strip.setVisible(true);
-    },
-
-    onOpenDashboard: function () {
-      window.location.href = "/app/spendlens/";
     },
 
     // ── SVG icons (inline) ───────────────────────────────────────────────────

@@ -54,6 +54,38 @@ module.exports = class SpendService extends cds.ApplicationService {
   /** Forward READ requests directly to S/4HANA via CAP remote service. */
   async _delegateToS4(req) {
     const svc = await cds.connect.to('API_PURCHASEORDER_2');
+    const isItemsRead = req.target?.name?.endsWith('PurchaseOrderItems');
+
+    if (isItemsRead) {
+      const safeDefaultSelect = [
+        'PurchaseOrder', 'PurchaseOrderItem', 'CompanyCode', 'Plant',
+        'MaterialGroup', 'NetAmount', 'DocumentCurrency',
+        'GoodsReceiptLatestCreationDate', 'IsCompletelyDelivered',
+        'IsFinallyInvoiced', 'IsOrderAcknRqd', 'InvoiceIsExpected',
+        'PurgSafetyDataSheetStatus', 'PurgProductMarketabilityStatus',
+        'PurgProdCmplncDngrsGoodsStatus'
+      ];
+
+      const options = { ...(req._queryOptions || {}) };
+      if (options.$select) {
+        const selected = options.$select
+          .split(',')
+          .map(s => s.trim())
+          .filter(Boolean)
+          .filter(s => s !== 'Supplier');
+        options.$select = selected.length ? selected.join(',') : safeDefaultSelect.join(',');
+      } else {
+        options.$select = safeDefaultSelect.join(',');
+      }
+
+      const qs = Object.entries(options)
+        .filter(([, v]) => v !== undefined && v !== '')
+        .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+        .join('&');
+
+      return svc.send({ method: 'GET', path: `/PurchaseOrderItem${qs ? `?${qs}` : ''}` });
+    }
+
     return svc.run(req.query);
   }
 
@@ -69,12 +101,24 @@ module.exports = class SpendService extends cds.ApplicationService {
     if (authMode !== 'service') return null;
     const scopes = req.user?.attr?.scopes || [];
     if (!scopes.length) return null;
+    const allowedDims = new Set([
+      'CompanyCode',
+      'Plant',
+      'Supplier',
+      'PurchasingOrganization',
+      'PurchasingGroup',
+      'PurchaseOrderType'
+    ]);
     // Group scopes by dimension → single IN filter per dimension
     const byDim = {};
     for (const s of scopes) {
-      (byDim[s.dimension] = byDim[s.dimension] || []).push(s.value);
+      if (!s || typeof s !== 'object') continue;
+      const dim = typeof s.dimension === 'string' ? s.dimension.trim() : '';
+      const val = s.value == null ? '' : String(s.value).trim();
+      if (!dim || !val || !allowedDims.has(dim)) continue;
+      (byDim[dim] = byDim[dim] || []).push(val);
     }
-    return byDim; // { CompanyCode: ['1000','2000'], Plant: ['0001'] }
+    return Object.keys(byDim).length ? byDim : null; // { CompanyCode: ['1000','2000'], Plant: ['0001'] }
   }
 
   // ─── Cache helpers ─────────────────────────────────────────────────────────
@@ -102,8 +146,14 @@ module.exports = class SpendService extends cds.ApplicationService {
   /** Convert date range + optional extra filters to OData $filter string. */
   _buildFilter({ dateFrom, dateTo, dateField = 'CreationDate', extraFilters = {}, scopeFilter = null }) {
     const parts = [];
-    if (dateFrom) parts.push(`${dateField} ge ${dateFrom}`);
-    if (dateTo)   parts.push(`${dateField} le ${dateTo}`);
+    if (dateFrom) {
+      const fromVal = this._normalizeDateLiteral(dateField, dateFrom, 'from');
+      parts.push(`${dateField} ge ${fromVal}`);
+    }
+    if (dateTo) {
+      const toVal = this._normalizeDateLiteral(dateField, dateTo, 'to');
+      parts.push(`${dateField} le ${toVal}`);
+    }
     for (const [k, v] of Object.entries(extraFilters)) {
       if (Array.isArray(v)) {
         parts.push(`${k} in (${v.map(x => `'${x}'`).join(',')})`);
@@ -119,16 +169,35 @@ module.exports = class SpendService extends cds.ApplicationService {
     return parts.join(' and ');
   }
 
-  /** Execute a raw OData v4 GET against S/4HANA via the registered destination. */
+  /** Execute a query against S/4 via CQN to avoid batched GET/CSRF edge cases. */
   async _odata4Get(entitySet, params) {
     const svc = await cds.connect.to('API_PURCHASEORDER_2');
-    const qs = Object.entries(params)
-      .filter(([, v]) => v !== undefined && v !== '')
-      .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
-      .join('&');
-    const url = `/${entitySet}?${qs}`;
-    // Use CAP's send() which handles auth header injection per destination config
-    return svc.send({ method: 'GET', path: url });
+    let q = SELECT.from(entitySet);
+
+    if (params.$select) {
+      q = q.columns(String(params.$select).split(',').map(s => s.trim()).filter(Boolean));
+    }
+    if (params.$filter) {
+      q = q.where(params.$filter);
+    }
+
+    const top = Number(params.$top || 0);
+    const skip = Number(params.$skip || 0);
+    if (top > 0) {
+      q = q.limit(top, skip > 0 ? skip : 0);
+    }
+
+    const rows = await svc.run(q);
+    return { value: Array.isArray(rows) ? rows : [] };
+  }
+
+  async _safeOdata4Get(entitySet, params) {
+    try {
+      return await this._odata4Get(entitySet, params);
+    } catch (e) {
+      cds.log('spend-service').warn(`Remote query failed for ${entitySet}: ${e.message || e}`);
+      return { value: [] };
+    }
   }
 
   // ─── Function implementations ──────────────────────────────────────────────
@@ -136,72 +205,79 @@ module.exports = class SpendService extends cds.ApplicationService {
   async _kpiSummary(req) {
     const { dateFrom, dateTo, dateField = 'CreationDate', filters = '{}' } = req.data;
     const extra = this._parseFilters(filters);
-    const scope = this._buildScopeFilter(req);
+    const scope = await this._buildScopeFilter(req);
     const cacheKey = await this._cacheKey('kpi', { dateFrom, dateTo, dateField, extra }, req);
 
     const cached = kpiCache.get(cacheKey);
     if (cached && !req.headers?.['x-spend-refresh']) return cached;
 
-    const filter = this._buildFilter({ dateFrom, dateTo, dateField, extraFilters: extra, scopeFilter: scope });
+    const headerFilter = this._buildFilter({ dateFrom, dateTo, dateField, extraFilters: extra, scopeFilter: scope });
 
-    // All KPI values via a single $apply aggregate on PurchaseOrderItem for amounts
-    const itemApply = this._buildApply({
-      aggregations: [
-        { field: 'NetAmount',    func: 'sum',           alias: 'totalNet'    },
-        { field: 'GrossAmount',  func: 'sum',           alias: 'totalGross'  },
-        { field: 'PurchaseOrder', func: 'countdistinct', alias: 'poCount'    },
-      ]
+    const headerRows = await this._fetchAllOdata('PurchaseOrder', {
+      $filter: headerFilter,
+      $select: 'PurchaseOrder,CreationDate,LastChangeDateTime,ReleaseIsNotCompleted,DocumentCurrency,DownPaymentAmount,CashDiscount1Percent'
     });
+    const poSet = new Set(headerRows.map(h => h.PurchaseOrder).filter(Boolean));
+    const itemRows = await this._fetchItemsByPurchaseOrders(poSet,
+      'PurchaseOrder,NetAmount,GrossAmount,DocumentCurrency,InvoiceIsExpected,IsFinallyInvoiced,IsCompletelyDelivered,IsOrderAcknRqd,GoodsReceiptLatestCreationDate'
+    );
+    cds.log('spend-service').info(`KPI aggregation rows: headers=${headerRows.length}, poSet=${poSet.size}, items=${itemRows.length}`);
 
-    // Open POs (not completely invoiced and not deleted)
-    const openFilter   = filter ? `${filter} and IsFinallyInvoiced eq false` : 'IsFinallyInvoiced eq false';
-    // Pending release — header-level query
-    const releaseFilter = this._buildFilter({ dateFrom, dateTo, dateField, extraFilters: { ...extra, ReleaseIsNotCompleted: 'true' }, scopeFilter: scope });
-    const releaseApply  = this._buildApply({ aggregations: [{ field: 'NetAmount', func: 'sum', alias: 'total' }, { field: 'PurchaseOrder', func: 'countdistinct', alias: 'cnt' }] });
-    // Outstanding invoices
-    const invoiceFilter = filter ? `${filter} and InvoiceIsExpected eq true and IsFinallyInvoiced eq false` : 'InvoiceIsExpected eq true and IsFinallyInvoiced eq false';
-    // Overdue — scheduled delivery date has passed
-    const today         = new Date().toISOString().split('T')[0];
-    const overdueFilter = filter ? `${filter} and GoodsReceiptLatestCreationDate lt ${today} and IsCompletelyDelivered eq false` : `GoodsReceiptLatestCreationDate lt ${today} and IsCompletelyDelivered eq false`;
-    // Unacknowledged
-    const unackFilter   = filter ? `${filter} and IsOrderAcknRqd eq true` : 'IsOrderAcknRqd eq true';
+    const poTotals = new Map();
+    const poOpen = new Set();
+    const poOutstanding = new Set();
+    const poUnack = new Set();
+    const poOverdue = new Set();
+    let totalNet = 0;
+    let openValue = 0;
+    let outstandingValue = 0;
+    let overdueValue = 0;
+    const today = new Date().toISOString().split('T')[0];
 
-    const [
-      totalRes,
-      openRes,
-      releaseRes,
-      invoiceRes,
-      overdueRes,
-      unackRes
-    ] = await Promise.all([
-      this._odata4Get('PurchaseOrderItem', { $apply: itemApply, $filter: filter }),
-      this._odata4Get('PurchaseOrderItem', { $apply: this._buildApply({ aggregations: [{ field: 'NetAmount', func: 'sum', alias: 'total' }] }), $filter: openFilter }),
-      this._odata4Get('PurchaseOrder',     { $apply: releaseApply, $filter: releaseFilter }),
-      this._odata4Get('PurchaseOrderItem', { $apply: this._buildApply({ aggregations: [{ field: 'NetAmount', func: 'sum', alias: 'total' }, { field: 'PurchaseOrder', func: 'countdistinct', alias: 'cnt' }] }), $filter: invoiceFilter }),
-      this._odata4Get('PurchaseOrderItem', { $apply: this._buildApply({ aggregations: [{ field: 'NetAmount', func: 'sum', alias: 'total' }, { field: 'PurchaseOrder', func: 'countdistinct', alias: 'cnt' }] }), $filter: overdueFilter }),
-      this._odata4Get('PurchaseOrderItem', { $apply: this._buildApply({ aggregations: [{ field: 'PurchaseOrder', func: 'countdistinct', alias: 'cnt' }] }), $filter: unackFilter }),
-    ]);
+    for (const r of itemRows) {
+      const po = r.PurchaseOrder;
+      const net = Number(r.NetAmount || 0);
+      totalNet += net;
+      poTotals.set(po, (poTotals.get(po) || 0) + net);
+      if (!r.IsFinallyInvoiced) {
+        openValue += net;
+        poOpen.add(po);
+      }
+      if (r.InvoiceIsExpected && !r.IsFinallyInvoiced) {
+        outstandingValue += net;
+        poOutstanding.add(po);
+      }
+      if (r.IsOrderAcknRqd) poUnack.add(po);
+      if (r.GoodsReceiptLatestCreationDate && r.GoodsReceiptLatestCreationDate < today && !r.IsCompletelyDelivered) {
+        poOverdue.add(po);
+        overdueValue += net;
+      }
+    }
 
-    // Cash discount opportunity: sum of (NetAmount * CashDiscount1Percent / 100) for POs with discount
-    const discountFilter = filter ? `${filter} and CashDiscount1Percent gt 0` : 'CashDiscount1Percent gt 0';
-    const discountRes = await this._odata4Get('PurchaseOrder', {
-      $filter: discountFilter,
-      $select: 'DownPaymentAmount,CashDiscount1Percent,DownPaymentPercentageOfTotAmt',
-    });
+    const pendingReleaseSet = new Set(headerRows.filter(r => r.ReleaseIsNotCompleted).map(r => r.PurchaseOrder));
+    let pendingReleaseValue = 0;
+    for (const po of pendingReleaseSet) pendingReleaseValue += poTotals.get(po) || 0;
+
+    const cashDiscountOpportunity = headerRows.reduce((sum, r) => {
+      if (!(Number(r.CashDiscount1Percent || 0) > 0)) return sum;
+      const base = Number(r.DownPaymentAmount || 0);
+      const pct = Number(r.CashDiscount1Percent || 0);
+      return sum + (base * pct / 100);
+    }, 0);
 
     const result = {
-      totalNetAmount:          this._pick(totalRes,    'totalNet',  0),
-      openPOValue:             this._pick(openRes,     'total',     0),
-      pendingReleaseValue:     this._pick(releaseRes,  'total',     0),
-      pendingReleaseCount:     this._pick(releaseRes,  'cnt',       0),
-      outstandingInvoiceValue: this._pick(invoiceRes,  'total',     0),
-      cashDiscountOpportunity: this._calcCashDiscount(discountRes),
+      totalNetAmount:          totalNet,
+      openPOValue:             openValue,
+      pendingReleaseValue:     pendingReleaseValue,
+      pendingReleaseCount:     pendingReleaseSet.size,
+      outstandingInvoiceValue: outstandingValue,
+      cashDiscountOpportunity,
       downPaymentExposure:     0,
-      overduePOCount:          this._pick(overdueRes,  'cnt',       0),
-      overduePOValue:          this._pick(overdueRes,  'total',     0),
-      unacknowledgedPOCount:   this._pick(unackRes,    'cnt',       0),
-      totalPOCount:            this._pick(totalRes,    'poCount',   0),
-      currency:                extra.DocumentCurrency || 'EUR',
+      overduePOCount:          poOverdue.size,
+      overduePOValue:          overdueValue,
+      unacknowledgedPOCount:   poUnack.size,
+      totalPOCount:            new Set(itemRows.map(r => r.PurchaseOrder)).size,
+      currency:                extra.DocumentCurrency || headerRows[0]?.DocumentCurrency || itemRows[0]?.DocumentCurrency || 'EUR',
     };
 
     kpiCache.set(cacheKey, result);
@@ -211,40 +287,59 @@ module.exports = class SpendService extends cds.ApplicationService {
   async _spendByDimension(req) {
     const { dimension, dateFrom, dateTo, dateField = 'CreationDate', filters = '{}' } = req.data;
     const extra = this._parseFilters(filters);
-    const scope = this._buildScopeFilter(req);
+    const scope = await this._buildScopeFilter(req);
     const cacheKey = await this._cacheKey('spendByDim', { dimension, dateFrom, dateTo, dateField, extra }, req);
 
     const cached = kpiCache.get(cacheKey);
     if (cached && !req.headers?.['x-spend-refresh']) return cached;
 
-    // Determine entity: header-level dims on PurchaseOrder, item-level on PurchaseOrderItem
+    const dim = dimension || 'CompanyCode';
     const headerDims = new Set(['CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'Supplier', 'PurchaseOrderType']);
-    const entitySet  = headerDims.has(dimension) ? 'PurchaseOrder' : 'PurchaseOrderItem';
-    const amountField = entitySet === 'PurchaseOrder' ? 'PurchaseOrderItem/NetAmount' : 'NetAmount';
-
-    const filter = this._buildFilter({ dateFrom, dateTo, dateField, extraFilters: extra, scopeFilter: scope });
-    const apply  = this._buildApply({
-      groupBy:      [dimension],
-      aggregations: [
-        { field: amountField,    func: 'sum',           alias: 'netAmount' },
-        { field: 'PurchaseOrder', func: 'countdistinct', alias: 'poCount'  },
-      ],
+    let rows = [];
+    const headerFilter = this._buildFilter({ dateFrom, dateTo, dateField, extraFilters: extra, scopeFilter: scope });
+    const headerRows = await this._fetchAllOdata('PurchaseOrder', {
+      $filter: headerFilter,
+      $select: `PurchaseOrder,CompanyCode,PurchasingOrganization,PurchasingGroup,Supplier,PurchaseOrderType,DocumentCurrency`
     });
+    const poSet = new Set(headerRows.map(h => h.PurchaseOrder).filter(Boolean));
+    const items = await this._fetchItemsByPurchaseOrders(poSet, `PurchaseOrder,${headerDims.has(dim) ? '' : `${dim},`}NetAmount,DocumentCurrency`.replace(',,', ','));
 
-    const raw = await this._odata4Get(entitySet, {
-      $apply:   apply,
-      $filter:  filter,
-      $orderby: 'netAmount desc',
-      $top:     50,
-    });
-
-    const rows = (raw?.value || []).map(r => ({
-      dimensionValue: r[dimension]   || '',
-      dimensionLabel: r[dimension]   || '',
-      netAmount:      r.netAmount    || 0,
-      poCount:        r.poCount      || 0,
-      currency:       extra.DocumentCurrency || 'EUR',
-    }));
+    if (headerDims.has(dim)) {
+      const po2dim = new Map(headerRows.map(h => [h.PurchaseOrder, h[dim] || '']));
+      const agg = new Map();
+      for (const it of items) {
+        const dimVal = po2dim.get(it.PurchaseOrder);
+        if (dimVal == null) continue;
+        const key = dimVal || '';
+        const cur = agg.get(key) || { netAmount: 0, pos: new Set(), currency: it.DocumentCurrency || 'EUR' };
+        cur.netAmount += Number(it.NetAmount || 0);
+        cur.pos.add(it.PurchaseOrder);
+        agg.set(key, cur);
+      }
+      rows = [...agg.entries()].map(([dimensionValue, v]) => ({
+        dimensionValue,
+        dimensionLabel: dimensionValue,
+        netAmount: v.netAmount,
+        poCount: v.pos.size,
+        currency: extra.DocumentCurrency || v.currency || 'EUR'
+      })).sort((a, b) => b.netAmount - a.netAmount).slice(0, 50);
+    } else {
+      const agg = new Map();
+      for (const it of items) {
+        const key = it[dim] || '';
+        const cur = agg.get(key) || { netAmount: 0, pos: new Set(), currency: it.DocumentCurrency || 'EUR' };
+        cur.netAmount += Number(it.NetAmount || 0);
+        cur.pos.add(it.PurchaseOrder);
+        agg.set(key, cur);
+      }
+      rows = [...agg.entries()].map(([dimensionValue, v]) => ({
+        dimensionValue,
+        dimensionLabel: dimensionValue,
+        netAmount: v.netAmount,
+        poCount: v.pos.size,
+        currency: extra.DocumentCurrency || v.currency || 'EUR'
+      })).sort((a, b) => b.netAmount - a.netAmount).slice(0, 50);
+    }
 
     kpiCache.set(cacheKey, rows);
     return rows;
@@ -252,44 +347,49 @@ module.exports = class SpendService extends cds.ApplicationService {
 
   async _spendTrend(req) {
     const { dateFrom, dateTo, dateField = 'CreationDate', groupBy = '' } = req.data;
-    const scope = this._buildScopeFilter(req);
+    const scope = await this._buildScopeFilter(req);
     const cacheKey = await this._cacheKey('trend', { dateFrom, dateTo, dateField, groupBy }, req);
 
     const cached = kpiCache.get(cacheKey);
     if (cached && !req.headers?.['x-spend-refresh']) return cached;
 
-    const filter  = this._buildFilter({ dateFrom, dateTo, dateField, scopeFilter: scope });
-    const grpDims = [`year(${dateField})`, `month(${dateField})`];
-    if (groupBy) grpDims.push(groupBy);
+    const headerFilter = this._buildFilter({ dateFrom, dateTo, dateField, scopeFilter: scope });
 
-    const apply = this._buildApply({
-      groupBy:      grpDims,
-      aggregations: [
-        { field: 'NetAmount',    func: 'sum',           alias: 'netAmount' },
-        { field: 'PurchaseOrder', func: 'countdistinct', alias: 'poCount'  },
-      ],
+    const headers = await this._fetchAllOdata('PurchaseOrder', {
+      $filter: headerFilter,
+      $select: `PurchaseOrder,CreationDate,LastChangeDateTime${groupBy ? `,${groupBy}` : ''}`
     });
-
-    const raw = await this._odata4Get('PurchaseOrderItem', {
-      $apply:   apply,
-      $filter:  filter,
-      $orderby: `year(${dateField}) asc,month(${dateField}) asc`,
-    });
-
+    const poSet = new Set(headers.map(h => h.PurchaseOrder).filter(Boolean));
+    const items = await this._fetchItemsByPurchaseOrders(poSet, 'PurchaseOrder,NetAmount,DocumentCurrency');
+    const po2group = new Map(headers.map(h => [h.PurchaseOrder, groupBy ? (h[groupBy] || '') : '']));
+    const po2date = new Map(headers.map(h => [h.PurchaseOrder, this._headerDateValue(h, dateField)]));
+    const agg = new Map();
     const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    const rows = (raw?.value || []).map(r => {
-      const y = r[`year_${dateField}`]  ?? r['year']  ?? 0;
-      const m = r[`month_${dateField}`] ?? r['month'] ?? 0;
-      return {
-        year:         y,
-        month:        m,
-        label:        `${months[m - 1] || '?'} ${y}`,
-        netAmount:    r.netAmount   || 0,
-        poCount:      r.poCount     || 0,
-        currency:     'EUR',
-        groupByValue: groupBy ? (r[groupBy] || '') : '',
-      };
-    });
+
+    for (const it of items) {
+      const d = po2date.get(it.PurchaseOrder);
+      if (!d) continue;
+      const y = Number(String(d).slice(0, 4));
+      const m = Number(String(d).slice(5, 7));
+      const gb = groupBy ? (po2group.get(it.PurchaseOrder) || '') : '';
+      const key = `${y}-${m}-${gb}`;
+      const cur = agg.get(key) || { year: y, month: m, netAmount: 0, pos: new Set(), groupByValue: gb, currency: it.DocumentCurrency || 'EUR' };
+      cur.netAmount += Number(it.NetAmount || 0);
+      cur.pos.add(it.PurchaseOrder);
+      agg.set(key, cur);
+    }
+
+    const rows = [...agg.values()]
+      .sort((a, b) => (a.year - b.year) || (a.month - b.month))
+      .map(v => ({
+        year: v.year,
+        month: v.month,
+        label: `${months[v.month - 1] || '?'} ${v.year}`,
+        netAmount: v.netAmount,
+        poCount: v.pos.size,
+        currency: v.currency,
+        groupByValue: v.groupByValue,
+      }));
 
     kpiCache.set(cacheKey, rows);
     return rows;
@@ -298,38 +398,37 @@ module.exports = class SpendService extends cds.ApplicationService {
   async _topSuppliers(req) {
     const { dateFrom, dateTo, dateField = 'CreationDate', top = 10, filters = '{}' } = req.data;
     const extra = this._parseFilters(filters);
-    const scope = this._buildScopeFilter(req);
+    const scope = await this._buildScopeFilter(req);
     const cacheKey = await this._cacheKey('topSuppliers', { dateFrom, dateTo, dateField, top, extra }, req);
 
     const cached = kpiCache.get(cacheKey);
     if (cached && !req.headers?.['x-spend-refresh']) return cached;
 
-    const filter = this._buildFilter({ dateFrom, dateTo, dateField, extraFilters: extra, scopeFilter: scope });
-    const apply  = this._buildApply({
-      groupBy:      ['Supplier'],
-      aggregations: [
-        { field: 'NetAmount',    func: 'sum',           alias: 'netAmount' },
-        { field: 'PurchaseOrder', func: 'countdistinct', alias: 'poCount'  },
-      ],
-    });
+    const headerFilter = this._buildFilter({ dateFrom, dateTo, dateField, extraFilters: extra, scopeFilter: scope });
+    const headers = await this._fetchAllOdata('PurchaseOrder', { $filter: headerFilter, $select: 'PurchaseOrder,Supplier' });
+    const poSet = new Set(headers.map(h => h.PurchaseOrder).filter(Boolean));
+    const items = await this._fetchItemsByPurchaseOrders(poSet, 'PurchaseOrder,NetAmount,DocumentCurrency');
 
-    const raw = await this._odata4Get('PurchaseOrderItem', {
-      $apply:   apply,
-      $filter:  filter,
-      $orderby: 'netAmount desc',
-      $top:     top,
-    });
+    const po2sup = new Map(headers.map(h => [h.PurchaseOrder, h.Supplier || '']));
+    const agg = new Map();
+    for (const it of items) {
+      const supplier = po2sup.get(it.PurchaseOrder);
+      if (!supplier) continue;
+      const cur = agg.get(supplier) || { supplier, netAmount: 0, pos: new Set(), currency: it.DocumentCurrency || 'EUR' };
+      cur.netAmount += Number(it.NetAmount || 0);
+      cur.pos.add(it.PurchaseOrder);
+      agg.set(supplier, cur);
+    }
 
-    const rows  = raw?.value || [];
-    const total = rows.reduce((s, r) => s + (r.netAmount || 0), 0);
-
+    const rows = [...agg.values()].sort((a, b) => b.netAmount - a.netAmount).slice(0, top);
+    const total = rows.reduce((s, r) => s + r.netAmount, 0);
     const result = rows.map(r => ({
-      supplier:     r.Supplier   || '',
-      supplierName: r.Supplier   || '', // name lookup not available in PO API without BP API
-      netAmount:    r.netAmount  || 0,
-      poCount:      r.poCount    || 0,
+      supplier: r.supplier,
+      supplierName: r.supplier,
+      netAmount: r.netAmount,
+      poCount: r.pos.size,
       sharePercent: total > 0 ? Math.round((r.netAmount / total) * 10000) / 100 : 0,
-      currency:     extra.DocumentCurrency || 'EUR',
+      currency: extra.DocumentCurrency || r.currency || 'EUR',
     }));
 
     kpiCache.set(cacheKey, result);
@@ -340,13 +439,14 @@ module.exports = class SpendService extends cds.ApplicationService {
     const { dateFrom, dateTo, dateField = 'CreationDate', filters = '{}', maxRows = 5000 } = req.data;
     const extra = this._parseFilters(filters);
     const scope = await this._buildScopeFilter(req);
-    const filter = this._buildFilter({ dateFrom, dateTo, dateField, extraFilters: extra, scopeFilter: scope });
+    const effectiveDateField = this._resolveItemDateField(dateField);
+    const filter = this._buildFilter({ dateFrom, dateTo, dateField: effectiveDateField, extraFilters: extra, scopeFilter: scope });
 
-    const raw = await this._odata4Get('PurchaseOrderItem', {
+    const raw = await this._safeOdata4Get('PurchaseOrderItem', {
       $filter:  filter,
-      $select:  'PurchaseOrder,PurchaseOrderItem,CompanyCode,Plant,PurchasingOrganization,PurchasingGroup,Supplier,MaterialGroup,PurchaseOrderType,NetPriceAmount,NetPriceQuantity,DocumentCurrency,OrderQuantity,PurchaseOrderQuantityUnit,NetAmount,GrossAmount,CreationDate,LastChangeDateTime,IsCompletelyDelivered,IsFinallyInvoiced,ReleaseIsNotCompleted',
+      $select:  'PurchaseOrder,PurchaseOrderItem,CompanyCode,Plant,Supplier,MaterialGroup,PurchaseOrderType,DocumentCurrency,OrderQuantity,NetAmount,GrossAmount,GoodsReceiptLatestCreationDate,IsCompletelyDelivered,IsFinallyInvoiced',
       $top:     Math.min(maxRows, 10000),
-      $orderby: `${dateField} desc`,
+      $orderby: `${effectiveDateField} desc`,
     });
 
     const rows = raw?.value || [];
@@ -370,11 +470,11 @@ module.exports = class SpendService extends cds.ApplicationService {
         r.PurchaseOrder, r.PurchaseOrderItem, r.CompanyCode, r.Plant,
         r.PurchasingOrganization, r.PurchasingGroup, r.Supplier, r.MaterialGroup,
         r.PurchaseOrderType, r.NetAmount, r.DocumentCurrency, r.OrderQuantity,
-        r.PurchaseOrderQuantityUnit, r.GrossAmount, r.CreationDate,
-        r.LastChangeDateTime?.split('T')[0] || '',
+        '', r.GrossAmount, r.GoodsReceiptLatestCreationDate,
+        '',
         r.IsCompletelyDelivered ? 'Yes' : 'No',
         r.IsFinallyInvoiced     ? 'Yes' : 'No',
-        r.ReleaseIsNotCompleted ? 'Yes' : 'No',
+        '',
       ].map(escape).join(','));
     }
 
@@ -411,5 +511,50 @@ module.exports = class SpendService extends cds.ApplicationService {
       const pct  = Number(r.CashDiscount1Percent || 0);
       return sum + (net * pct / 100);
     }, 0);
+  }
+
+  _resolveItemDateField(dateField) {
+    const allowed = new Set(['GoodsReceiptLatestCreationDate']);
+    return allowed.has(dateField) ? dateField : 'GoodsReceiptLatestCreationDate';
+  }
+
+  _normalizeDateLiteral(dateField, value, edge) {
+    // S/4 requires full timestamp literals for DateTimeOffset fields.
+    if (dateField === 'LastChangeDateTime' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      return edge === 'to' ? `${value}T23:59:59Z` : `${value}T00:00:00Z`;
+    }
+    return value;
+  }
+
+  async _fetchAllOdata(entitySet, params = {}, maxRows = 5000, pageSize = 1000) {
+    const all = [];
+    let skip = 0;
+    while (all.length < maxRows) {
+      const batchSize = Math.min(pageSize, maxRows - all.length);
+      const res = await this._safeOdata4Get(entitySet, { ...params, $top: batchSize, $skip: skip });
+      const rows = Array.isArray(res)
+        ? res
+        : (res?.value || res?.d?.results || []);
+      all.push(...rows);
+      if (rows.length < batchSize) break;
+      skip += rows.length;
+    }
+    return all;
+  }
+
+  async _fetchItemsByPurchaseOrders(poSet, select, maxRows = 10000) {
+    const poLookup = new Set([...poSet].filter(Boolean));
+    if (!poLookup.size) return [];
+
+    // Avoid remote batch/CSRF issues from huge PO OR-filters: fetch item pages and constrain locally.
+    const rows = await this._fetchAllOdata('PurchaseOrderItem', { $select: select }, maxRows, 1000);
+    return rows.filter(r => poLookup.has(r.PurchaseOrder));
+  }
+
+  _headerDateValue(header, dateField) {
+    if (dateField === 'LastChangeDateTime' && header.LastChangeDateTime) {
+      return String(header.LastChangeDateTime).slice(0, 10);
+    }
+    return header.CreationDate || String(header.LastChangeDateTime || '').slice(0, 10);
   }
 };

@@ -2,6 +2,7 @@
 const cds  = require('@sap/cds');
 const http = require('node:http');
 const https = require('node:https');
+const { executeHttpRequest } = require('@sap-cloud-sdk/http-client');
 
 const DEFAULT_CONFIG = {
   configKey:       'main',
@@ -39,38 +40,36 @@ module.exports = class ConfigService extends cds.ApplicationService {
   }
 
   async _testConnection(req) {
-    const { destinationName, directUrl, authMode, serviceUsername, servicePassword } = req.data;
+    const savedConfig = await SELECT.one.from(cds.db.entities.AppConfig).where({ configKey: 'main' });
+    const {
+      destinationName = savedConfig?.destinationName || 'S4D',
+      directUrl = savedConfig?.directUrl || '',
+      odataPath = savedConfig?.odataPath || DEFAULT_CONFIG.odataPath,
+      authMode = savedConfig?.authMode || 'basic',
+      serviceUsername = savedConfig?.serviceUsername || '',
+      servicePassword = savedConfig?.servicePassword || '',
+    } = req.data || {};
     const start = Date.now();
 
-    // Determine base URL to probe
-    let baseUrl = directUrl?.trim();
-
-    // If no direct URL, try to resolve from default-env / BTP destination
-    if (!baseUrl) {
-      try {
-        const svc = await cds.connect.to('API_PURCHASEORDER_2');
-        baseUrl = svc.options?.credentials?.url || svc.options?.url;
-      } catch {
-        // Fall through — will error below
-      }
-    }
-
-    if (!baseUrl) {
-      return {
-        status:     'error',
-        message:    'No URL available. Set a Direct URL or configure the S4D_PP destination.',
-        durationMs: Date.now() - start,
-        systemInfo: '',
-      };
-    }
-
-    const metaPath = '/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001/$metadata';
-    const fullUrl  = `${baseUrl.replace(/\/$/, '')}${metaPath}`;
+    const normalizedPath = this._normalizeServicePath(odataPath);
 
     try {
-      const { status, body, durationMs } = await this._httpGet(fullUrl, {
-        authMode, serviceUsername, servicePassword,
-      });
+      let result;
+      if (directUrl?.trim()) {
+        const fullUrl = `${directUrl.trim().replace(/\/$/, '')}${normalizedPath}/$metadata`;
+        result = await this._httpGet(fullUrl, { authMode, serviceUsername, servicePassword });
+      } else if (destinationName?.trim()) {
+        result = await this._destinationGet(destinationName.trim(), `${normalizedPath}/$metadata`);
+      } else {
+        return {
+          status:     'error',
+          message:    'No destination or direct URL configured.',
+          durationMs: Date.now() - start,
+          systemInfo: '',
+        };
+      }
+
+      const { status, body, durationMs } = result;
 
       if (status === 200) {
         // Extract S/4HANA version hint from XML if present
@@ -136,5 +135,29 @@ module.exports = class ConfigService extends cds.ApplicationService {
       req.on('error',   err => reject(err));
       req.end();
     });
+  }
+
+  _normalizeServicePath(path) {
+    const raw = (path || DEFAULT_CONFIG.odataPath).trim();
+    const withLeadingSlash = raw.startsWith('/') ? raw : `/${raw}`;
+    return withLeadingSlash.replace(/\/$/, '');
+  }
+
+  async _destinationGet(destinationName, servicePath) {
+    const t0 = Date.now();
+    const response = await executeHttpRequest(
+      { destinationName },
+      {
+        method: 'GET',
+        url: servicePath,
+        headers: { Accept: 'application/xml,application/json' },
+      }
+    );
+
+    return {
+      status: response.status,
+      body: typeof response.data === 'string' ? response.data : JSON.stringify(response.data || {}),
+      durationMs: Date.now() - t0,
+    };
   }
 };

@@ -61,16 +61,18 @@
         "async": true
       },
       "routes": [
-        { "name": "dashboard",  "pattern": "",         "target": "dashboard"  },
-        { "name": "polist",     "pattern": "po-list",  "target": "polist"     },
-        { "name": "alerts",     "pattern": "alerts",   "target": "alerts"     },
-        { "name": "risk",       "pattern": "risk",     "target": "risk"       }
+        { "name": "dashboard",  "pattern": "",          "target": "dashboard"  },
+        { "name": "polist",     "pattern": "po-list",   "target": "polist"     },
+        { "name": "alerts",     "pattern": "alerts",    "target": "alerts"     },
+        { "name": "risk",       "pattern": "risk",      "target": "risk"       },
+        { "name": "settings",   "pattern": "settings",  "target": "settings"   }
       ],
       "targets": {
         "dashboard": { "viewName": "Dashboard",   "viewLevel": 1 },
         "polist":    { "viewName": "POList",      "viewLevel": 1 },
         "alerts":    { "viewName": "Alerts",      "viewLevel": 1 },
-        "risk":      { "viewName": "RiskMonitor", "viewLevel": 1 }
+        "risk":      { "viewName": "RiskMonitor", "viewLevel": 1 },
+        "settings":  { "viewName": "Settings",   "viewLevel": 1 }
       }
     }
   }

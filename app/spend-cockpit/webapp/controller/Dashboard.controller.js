@@ -28,6 +28,7 @@ sap.ui.define([
     onInit() {
       this._charts     = {};
       this._drillStack = [];
+      this._chartMissingShown = false;
 
       this.getOwnerComponent().getRouter()
         .attachRouteMatched(evt => {
@@ -158,6 +159,7 @@ sap.ui.define([
 
     _drawTrend(rows, groupBy) {
       this._destroyChart('trendChart');
+      if (typeof Chart === 'undefined') { this._handleChartUnavailable(); return; }
       const canvas = document.getElementById('trendChart');
       if (!canvas) return;
 
@@ -202,6 +204,7 @@ sap.ui.define([
 
     _drawDim(rows, dim) {
       this._destroyChart('dimChart');
+      if (typeof Chart === 'undefined') { this._handleChartUnavailable(); return; }
       const canvas = document.getElementById('dimChart');
       if (!canvas) return;
       this._charts['dimChart'] = new Chart(canvas, {
@@ -290,6 +293,7 @@ sap.ui.define([
 
     _drawDoughnut(id, rows) {
       this._destroyChart(id);
+      if (typeof Chart === 'undefined') { this._handleChartUnavailable(); return; }
       const canvas = document.getElementById(id);
       if (!canvas) return;
       this._charts[id] = new Chart(canvas, {
@@ -334,6 +338,12 @@ sap.ui.define([
 
     _destroyCharts() {
       Object.keys(this._charts).forEach(id => this._destroyChart(id));
+    },
+
+    _handleChartUnavailable() {
+      if (this._chartMissingShown) return;
+      this._chartMissingShown = true;
+      sap.m.MessageToast.show('Charts are unavailable (Chart.js not loaded). KPI/list data still works.');
     }
   });
 });

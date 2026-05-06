@@ -44,7 +44,7 @@
                     <ObjectIdentifier title="{PurchaseOrder}" text="{_subtitle}" />
                     <HBox class="sl-alert-meta sl-mt-2">
                       <Text text="Created: " />
-                      <Text text="{path:'CreationDate', formatter:'.fmt.date'}" />
+                      <Text text="{path:'GoodsReceiptLatestCreationDate', formatter:'.fmt.date'}" />
                     </HBox>
                   </VBox>
                   <ObjectStatus text="{_badge}" state="Error" class="sl-mr-8" />
@@ -76,7 +76,7 @@
                     <ObjectIdentifier title="{PurchaseOrder}" text="{_subtitle}" />
                     <HBox class="sl-alert-meta sl-mt-2">
                       <Text text="Created: " />
-                      <Text text="{path:'CreationDate', formatter:'.fmt.date'}" />
+                      <Text text="{path:'GoodsReceiptLatestCreationDate', formatter:'.fmt.date'}" />
                     </HBox>
                   </VBox>
                   <ObjectStatus text="{_badge}" state="Warning" class="sl-mr-8" />

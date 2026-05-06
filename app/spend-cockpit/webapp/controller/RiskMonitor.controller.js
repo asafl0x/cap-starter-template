@@ -61,6 +61,11 @@ sap.ui.define([
       };
     },
 
+    _itemDateField() {
+      // PurchaseOrderItem projection exposes GoodsReceiptLatestCreationDate as date dimension.
+      return 'GoodsReceiptLatestCreationDate';
+    },
+
     async _load() {
       await Promise.all([
         this._loadKpis(),
@@ -112,18 +117,19 @@ sap.ui.define([
     },
 
     async _loadOverdue() {
-      const { dateFrom, dateTo, dateField } = this._dateParams();
+      const { dateFrom, dateTo } = this._dateParams();
+      const dateField = this._itemDateField();
       const list = this.byId('overdueList');
       if (list) list.setBusy(true);
       try {
         const raw = await Api.purchaseOrderItems({
           $filter:  `${dateField} ge ${dateFrom} and ${dateField} le ${dateTo} and IsCompletelyDelivered eq false`,
           $top: 20, $orderby: 'NetAmount desc',
-          $select: 'PurchaseOrder,PurchaseOrderItem,Plant,Supplier,NetAmount,DocumentCurrency,CreationDate,CompanyCode'
+          $select: 'PurchaseOrder,PurchaseOrderItem,Plant,NetAmount,DocumentCurrency,GoodsReceiptLatestCreationDate,CompanyCode'
         });
         const rows = (raw?.value ?? raw ?? []).map(r => ({
           ...r,
-          _subtitle: `Item ${r.PurchaseOrderItem}  ·  ${r.Supplier || '—'}  ·  Plant ${r.Plant || '—'}`,
+          _subtitle: `Item ${r.PurchaseOrderItem}  ·  CoCd ${r.CompanyCode || '—'}  ·  Plant ${r.Plant || '—'}`,
           _badge:    'Not Delivered',
           _amount:   Fmt.compact(r.NetAmount, r.DocumentCurrency)
         }));
@@ -137,16 +143,16 @@ sap.ui.define([
       const list = this.byId('releaseList');
       if (list) list.setBusy(true);
       try {
-        const raw = await Api.purchaseOrderItems({
+        const raw = await Api.purchaseOrders({
           $filter:  `${dateField} ge ${dateFrom} and ${dateField} le ${dateTo} and ReleaseIsNotCompleted eq true`,
           $top: 20, $orderby: `${dateField} asc`,
-          $select: 'PurchaseOrder,PurchaseOrderItem,CompanyCode,PurchasingOrganization,NetAmount,DocumentCurrency,CreationDate'
+          $select: 'PurchaseOrder,CompanyCode,PurchasingOrganization,DocumentCurrency,CreationDate,ReleaseIsNotCompleted'
         });
         const rows = (raw?.value ?? raw ?? []).map(r => ({
           ...r,
           _subtitle: `${r.CompanyCode || '—'}  ·  ${r.PurchasingOrganization || '—'}`,
           _badge:    daysOld(r.CreationDate),
-          _amount:   Fmt.compact(r.NetAmount, r.DocumentCurrency)
+          _amount:   '—'
         }));
         this._set('/release', rows, '/releaseCount');
       } catch (e) { console.warn('Release:', e.message); }
@@ -154,19 +160,20 @@ sap.ui.define([
     },
 
     async _loadUnacknowledged() {
-      const { dateFrom, dateTo, dateField } = this._dateParams();
+      const { dateFrom, dateTo } = this._dateParams();
+      const dateField = this._itemDateField();
       const list = this.byId('unackList');
       if (list) list.setBusy(true);
       try {
         const raw = await Api.purchaseOrderItems({
           $filter:  `${dateField} ge ${dateFrom} and ${dateField} le ${dateTo} and IsOrderAcknRqd eq true`,
           $top: 20, $orderby: `${dateField} asc`,
-          $select: 'PurchaseOrder,PurchaseOrderItem,Supplier,Plant,NetAmount,DocumentCurrency,CreationDate'
+          $select: 'PurchaseOrder,PurchaseOrderItem,Plant,CompanyCode,NetAmount,DocumentCurrency,GoodsReceiptLatestCreationDate'
         });
         const rows = (raw?.value ?? raw ?? []).map(r => ({
           ...r,
-          _subtitle: `${r.Supplier || '—'}  ·  Plant ${r.Plant || '—'}`,
-          _badge:    daysOld(r.CreationDate),
+          _subtitle: `CoCd ${r.CompanyCode || '—'}  ·  Plant ${r.Plant || '—'}`,
+          _badge:    daysOld(r.GoodsReceiptLatestCreationDate),
           _amount:   Fmt.compact(r.NetAmount, r.DocumentCurrency)
         }));
         this._set('/unack', rows, '/unackCount');
@@ -179,13 +186,14 @@ sap.ui.define([
       const list = this.byId('discountList');
       if (list) list.setBusy(true);
       try {
-        const raw = await Api.purchaseOrderItems({
-          $filter:  `${dateField} ge ${dateFrom} and ${dateField} le ${dateTo} and CashDiscount1Percent gt 0 and IsFinallyInvoiced eq false`,
-          $top: 20, $orderby: 'NetAmount desc',
-          $select: 'PurchaseOrder,PurchaseOrderItem,Supplier,NetAmount,DocumentCurrency,CashDiscount1Percent,CashDiscount1Days'
+        const raw = await Api.purchaseOrders({
+          $filter:  `${dateField} ge ${dateFrom} and ${dateField} le ${dateTo} and CashDiscount1Percent gt 0`,
+          $top: 20, $orderby: `${dateField} desc`,
+          $select: 'PurchaseOrder,Supplier,DocumentCurrency,DownPaymentAmount,CashDiscount1Percent,CashDiscount1Days,CreationDate'
         });
         const rows = (raw?.value ?? raw ?? []).map(r => {
-          const saving = Number(r.NetAmount) * Number(r.CashDiscount1Percent) / 100;
+          const savingBase = Number(r.DownPaymentAmount) || 0;
+          const saving = savingBase * Number(r.CashDiscount1Percent) / 100;
           return {
             ...r,
             _subtitle: `${r.Supplier || '—'}  ·  ${r.CashDiscount1Percent}% discount`,
@@ -199,14 +207,15 @@ sap.ui.define([
     },
 
     async _loadCompliance() {
-      const { dateFrom, dateTo, dateField } = this._dateParams();
+      const { dateFrom, dateTo } = this._dateParams();
+      const dateField = this._itemDateField();
       const list = this.byId('complianceList');
       if (list) list.setBusy(true);
       try {
         const raw = await Api.purchaseOrderItems({
           $filter:  `${dateField} ge ${dateFrom} and ${dateField} le ${dateTo} and (PurgSafetyDataSheetStatus ne 'N' or PurgProductMarketabilityStatus ne 'N' or PurgProdCmplncDngrsGoodsStatus ne 'N')`,
           $top: 20, $orderby: 'NetAmount desc',
-          $select: 'PurchaseOrder,PurchaseOrderItem,Supplier,MaterialGroup,NetAmount,DocumentCurrency,PurgSafetyDataSheetStatus,PurgProductMarketabilityStatus,PurgProdCmplncDngrsGoodsStatus'
+          $select: 'PurchaseOrder,PurchaseOrderItem,MaterialGroup,CompanyCode,NetAmount,DocumentCurrency,PurgSafetyDataSheetStatus,PurgProductMarketabilityStatus,PurgProdCmplncDngrsGoodsStatus'
         });
         const rows = (raw?.value ?? raw ?? []).map(r => {
           const flags = [];
@@ -215,7 +224,7 @@ sap.ui.define([
           if (r.PurgProdCmplncDngrsGoodsStatus    && r.PurgProdCmplncDngrsGoodsStatus    !== 'N') flags.push('Dangerous Goods');
           return {
             ...r,
-            _subtitle: `${r.Supplier || '—'}  ·  MatGrp ${r.MaterialGroup || '—'}`,
+            _subtitle: `CoCd ${r.CompanyCode || '—'}  ·  MatGrp ${r.MaterialGroup || '—'}`,
             _badge:    flags.join(', '),
             _amount:   Fmt.compact(r.NetAmount, r.DocumentCurrency)
           };
