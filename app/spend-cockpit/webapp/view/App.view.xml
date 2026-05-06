@@ -15,55 +15,13 @@
         <Button icon="sap-icon://menu2" press=".onToggleSideNav"
           type="Transparent" class="sapTntToolHeaderButton" tooltip="Toggle Navigation" />
 
-        <Image src="sap-icon://accelerated" class="sl-brand-icon" />
-        <Title text="SpendLens" class="sl-brand-title" />
-
-        <ToolbarSeparator />
-
-        <!-- Date preset -->
-        <Label text="Period:" class="sl-hdr-label" />
-        <Select id="datePresetSelect" width="170px" change=".onDatePresetChange"
-          selectedKey="{state>/datePreset}">
-          <items>
-            <core:Item key="ROLLING90D" text="Last 90 Days" />
-            <core:Item key="MTD"        text="Month to Date" />
-            <core:Item key="LM"         text="Last Month" />
-            <core:Item key="QTD"        text="Quarter to Date" />
-            <core:Item key="LQ"         text="Last Quarter" />
-            <core:Item key="YTD"        text="Year to Date" />
-            <core:Item key="LY"         text="Last Year" />
-            <core:Item key="CUSTOM"     text="Custom Range…" />
-          </items>
-        </Select>
-
-        <!-- Custom date pickers (shown only for CUSTOM) -->
-        <DatePicker id="dpFrom" value="{state>/dateFrom}" displayFormat="dd.MM.yyyy"
-          valueFormat="yyyy-MM-dd" change=".onCustomDateChange"
-          visible="{= ${state>/datePreset} === 'CUSTOM' }" width="130px" />
-        <Text text="–" visible="{= ${state>/datePreset} === 'CUSTOM' }" class="sl-hdr-sep" />
-        <DatePicker id="dpTo" value="{state>/dateTo}" displayFormat="dd.MM.yyyy"
-          valueFormat="yyyy-MM-dd" change=".onCustomDateChange"
-          visible="{= ${state>/datePreset} === 'CUSTOM' }" width="130px" />
-
-        <ToolbarSeparator />
-
-        <!-- Date field -->
-        <Label text="By:" class="sl-hdr-label" />
-        <SegmentedButton id="dateFieldSeg" selectionChange=".onDateFieldChange"
-          selectedKey="{state>/dateField}" width="240px">
-          <items>
-            <SegmentedButtonItem key="CreationDate"       text="Creation Date" />
-            <SegmentedButtonItem key="LastChangeDateTime" text="Last Changed"  />
-          </items>
-        </SegmentedButton>
+        <Image src="css/asapio-logo.png" height="28px" class="sl-brand-logo" />
+        <Title text="ASAPIO Spend Lens" class="sl-brand-title" />
 
         <ToolbarSpacer />
 
-        <!-- Alert badge button -->
-        <Button id="alertBtn" icon="sap-icon://bell" type="Transparent"
-          press=".onAlertNavPress"
-          tooltip="Spend Alerts"
-          class="sl-alert-btn" />
+        <Button icon="sap-icon://action-settings" type="Transparent"
+          press=".onSettingsPress" tooltip="Connection Setup" />
 
       </tnt:ToolHeader>
     </tnt:header>
@@ -73,10 +31,12 @@
       <tnt:SideNavigation id="sideNav" itemSelect=".onNavItemSelect" width="240px">
 
         <tnt:NavigationList>
-          <tnt:NavigationListItem text="Dashboard"    key="dashboard" icon="sap-icon://home"        />
-          <tnt:NavigationListItem text="PO Explorer"  key="polist"    icon="sap-icon://table-view"  />
-          <tnt:NavigationListItem text="Risk Monitor" key="risk"      icon="sap-icon://warning2"    />
-          <tnt:NavigationListItem text="Alerts"       key="alerts"    icon="sap-icon://bell"        />
+          <tnt:NavigationListItem text="CPO Viewpoint" key="dashboard" icon="sap-icon://home" />
+          <tnt:NavigationListItem text="Drilldowns" icon="sap-icon://table-view" expanded="false">
+            <tnt:NavigationListItem text="Top Suppliers" key="nav-top-suppliers" />
+            <tnt:NavigationListItem text="Material Groups" key="nav-mat-group" />
+            <tnt:NavigationListItem text="All POs" key="nav-all-pos" />
+          </tnt:NavigationListItem>
         </tnt:NavigationList>
 
         <tnt:fixedItem>

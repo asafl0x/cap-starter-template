@@ -3,17 +3,12 @@
   "sap.app": {
     "id": "spendlens.cockpit",
     "type": "application",
-    "title": "{{appTitle}}",
-    "description": "{{appDescription}}",
-    "applicationVersion": { "version": "1.0.0" },
+    "title": "ASAPIO Spend Lens",
+    "description": "ASAPIO Spend Lens - CPO Viewpoint",
+    "applicationVersion": { "version": "2.0.0" },
     "dataSources": {
       "SpendService": {
         "uri": "/spend/",
-        "type": "OData",
-        "settings": { "odataVersion": "4.0" }
-      },
-      "AlertService": {
-        "uri": "/alerts/",
         "type": "OData",
         "settings": { "odataVersion": "4.0" }
       }
@@ -61,18 +56,14 @@
         "async": true
       },
       "routes": [
-        { "name": "dashboard",  "pattern": "",          "target": "dashboard"  },
-        { "name": "polist",     "pattern": "po-list",   "target": "polist"     },
-        { "name": "alerts",     "pattern": "alerts",    "target": "alerts"     },
-        { "name": "risk",       "pattern": "risk",      "target": "risk"       },
-        { "name": "settings",   "pattern": "settings",  "target": "settings"   }
+        { "name": "dashboard",   "pattern": "",                    "target": "dashboard"   },
+        { "name": "podrilldown", "pattern": "po-drilldown:?query:", "target": "podrilldown" },
+        { "name": "settings",    "pattern": "settings",            "target": "settings"    }
       ],
       "targets": {
-        "dashboard": { "viewName": "Dashboard",   "viewLevel": 1 },
-        "polist":    { "viewName": "POList",      "viewLevel": 1 },
-        "alerts":    { "viewName": "Alerts",      "viewLevel": 1 },
-        "risk":      { "viewName": "RiskMonitor", "viewLevel": 1 },
-        "settings":  { "viewName": "Settings",   "viewLevel": 1 }
+        "dashboard":   { "viewName": "Dashboard",    "viewLevel": 1 },
+        "podrilldown": { "viewName": "PODrilldown",  "viewLevel": 2 },
+        "settings":    { "viewName": "Settings",     "viewLevel": 1 }
       }
     }
   }

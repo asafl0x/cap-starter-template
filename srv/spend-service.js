@@ -26,7 +26,7 @@ async function getConfig() {
 module.exports = class SpendService extends cds.ApplicationService {
 
   async init() {
-    const { SpendByDimension, SpendTrend, TopSuppliers, KpiSummary, ExportPOItems, AlertCount } = this.operations;
+    const { SpendByDimension, SpendTrend, TopSuppliers, KpiSummary, ExportPOItems, AlertCount, FilterValues } = this.operations;
 
     this.on('READ', 'PurchaseOrders',     req => this._delegateToS4(req));
     this.on('READ', 'PurchaseOrderItems', req => this._delegateToS4(req));
@@ -38,6 +38,7 @@ module.exports = class SpendService extends cds.ApplicationService {
     this.on(KpiSummary,       req => this._kpiSummary(req));
     this.on(ExportPOItems,    req => this._exportPOItems(req));
     this.on(AlertCount,       req => this._alertCount(req));
+    this.on(FilterValues,     req => this._filterValues(req));
 
     await super.init();
   }
@@ -179,6 +180,9 @@ module.exports = class SpendService extends cds.ApplicationService {
     }
     if (params.$filter) {
       q = q.where(params.$filter);
+    }
+    if (params.$search) {
+      q.where(`(contains(Supplier,'${params.$search}') or contains(PurchaseOrder,'${params.$search}'))`);
     }
 
     const top = Number(params.$top || 0);
@@ -491,6 +495,47 @@ module.exports = class SpendService extends cds.ApplicationService {
     } catch {
       return 0;
     }
+  }
+
+  async _filterValues(req) {
+    const { dateFrom, dateTo, dateField = 'CreationDate' } = req.data;
+    const scope = await this._buildScopeFilter(req);
+    const cacheKey = await this._cacheKey('filterValues', { dateFrom, dateTo, dateField }, req);
+
+    const cached = kpiCache.get(cacheKey);
+    if (cached) return cached;
+
+    const headerFilter = this._buildFilter({ dateFrom, dateTo, dateField, scopeFilter: scope });
+
+    // Fetch headers for org-level fields + items for plant/materialGroup
+    const [headers, items] = await Promise.all([
+      this._fetchAllOdata('PurchaseOrder', {
+        $filter: headerFilter,
+        $select: 'PurchaseOrder,CompanyCode,PurchasingOrganization,PurchasingGroup,PurchaseOrderType,Supplier'
+      }),
+      this._fetchAllOdata('PurchaseOrderItem', {
+        $select: 'PurchaseOrder,Plant,MaterialGroup'
+      }, 10000)
+    ]);
+
+    // Restrict items to POs found in the header date range
+    const validPOs = new Set(headers.map(h => h.PurchaseOrder).filter(Boolean));
+    const filteredItems = items.filter(i => validPOs.has(i.PurchaseOrder));
+
+    const unique = arr => [...new Set(arr.filter(Boolean))].sort();
+
+    const result = {
+      companyCodes:       unique(headers.map(h => h.CompanyCode)),
+      purchasingOrgs:     unique(headers.map(h => h.PurchasingOrganization)),
+      purchasingGroups:   unique(headers.map(h => h.PurchasingGroup)),
+      purchaseOrderTypes: unique(headers.map(h => h.PurchaseOrderType)),
+      suppliers:          unique(headers.map(h => h.Supplier)),
+      plants:             unique(filteredItems.map(i => i.Plant)),
+      materialGroups:     unique(filteredItems.map(i => i.MaterialGroup)),
+    };
+
+    kpiCache.set(cacheKey, result);
+    return result;
   }
 
   // ─── Utilities ─────────────────────────────────────────────────────────────

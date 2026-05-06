@@ -1,111 +1,231 @@
-<mvc:View
+﻿<mvc:View
   controllerName="spendlens.cockpit.controller.Dashboard"
   xmlns:mvc="sap.ui.core.mvc"
   xmlns="sap.m"
+  xmlns:f="sap.f"
   xmlns:core="sap.ui.core"
   xmlns:l="sap.ui.layout"
   displayBlock="true">
 
-  <Page id="dashPage" showHeader="false" enableScrolling="true" backgroundDesign="Transparent"
-    class="sl-page">
+  <f:DynamicPage id="dashPage" headerExpanded="true" toggleHeaderOnTitleClick="false"
+    fitContent="false" backgroundDesign="Transparent" class="sl-dynpage">
 
-    <content>
+    <!-- ── Dynamic Page Title ──────────────────────────────────── -->
+    <f:title>
+      <f:DynamicPageTitle>
+        <f:heading>
+          <Title text="CPO Viewpoint" level="H2" />
+        </f:heading>
+        <f:snappedHeading>
+          <Title text="CPO Viewpoint" level="H3" />
+        </f:snappedHeading>
+        <f:content>
+          <Text id="dashSubtitle" text=" " class="sl-page-subtitle" />
+        </f:content>
+        <f:actions>
+          <Button icon="sap-icon://ppt-attachment" text="Export to PPTX" press=".onExportToPPTX" type="Transparent" tooltip="Export Dashboard to PowerPoint" />
+          <Button icon="sap-icon://refresh" text="Refresh" press=".onRefresh"
+            type="Transparent" tooltip="Reload data" />
+        </f:actions>
+      </f:DynamicPageTitle>
+    </f:title>
 
-      <!-- Page title -->
-      <VBox class="sl-page-header">
-        <Title text="Procurement Dashboard" level="H2" class="sl-page-title" />
-        <Text id="dashSubtitle" text="Loading…" class="sl-page-subtitle" />
-      </VBox>
+    <!-- ── Sticky Filter Bar ───────────────────────────────────── -->
+    <f:header>
+      <f:DynamicPageHeader pinnable="true">
+        <VBox class="sl-filter-bar">
 
-      <!-- Drill-down breadcrumb (hidden until drilling) -->
-      <Breadcrumbs id="drillCrumb" class="sl-mb-16" visible="false" />
-
-      <!-- KPI tiles (injected as GenericTiles by controller into this FlexBox) -->
-      <FlexBox id="kpiBox" wrap="Wrap" class="sl-kpi-box" />
-
-      <!-- Monthly trend chart -->
-      <Panel id="trendPanel" expandable="false" class="sl-chart-panel">
-        <headerToolbar>
-          <Toolbar>
-            <Title text="Monthly Spend Trend" level="H4" />
-            <ToolbarSpacer />
-            <Select id="trendGroupBy" change=".onTrendGroupByChange" width="180px">
-              <core:Item key=""                      text="Total" />
-              <core:Item key="CompanyCode"           text="By Company Code" />
-              <core:Item key="PurchasingOrganization" text="By Purch. Org" />
-              <core:Item key="PurchasingGroup"       text="By Purch. Group" />
-            </Select>
-          </Toolbar>
-        </headerToolbar>
-        <content>
-          <core:HTML id="trendHtml" sanitizeContent="false"
-            content="&lt;div style='padding:16px 20px'&gt;&lt;canvas id='trendChart' height='180'&gt;&lt;/canvas&gt;&lt;/div&gt;" />
-        </content>
-      </Panel>
-
-      <!-- Dim chart + Top suppliers side by side -->
-      <l:HorizontalLayout id="row2" allowWrapping="true" class="sl-chart-row">
-
-        <Panel class="sl-chart-panel sl-half">
-          <headerToolbar>
-            <Toolbar>
-              <Title text="Spend by Dimension" level="H4" />
-              <ToolbarSpacer />
-              <Select id="dimSelect" change=".onDimSelectChange" width="160px">
-                <core:Item key="CompanyCode"            text="Company Code" />
-                <core:Item key="PurchasingOrganization" text="Purch. Org" />
-                <core:Item key="PurchasingGroup"        text="Purch. Group" />
-                <core:Item key="Plant"                  text="Plant" />
-                <core:Item key="Supplier"               text="Supplier" />
-                <core:Item key="MaterialGroup"          text="Material Group" />
+          <!-- Row 1: Date range (mandatory) + date field -->
+          <HBox alignItems="Center" wrap="Wrap" class="sl-filter-row">
+            <VBox class="sl-filter-item sl-filter-item--wide">
+              <Label text="Date Period (required)" design="Bold" class="sl-filter-label" />
+              <HBox>
+                <DateRangeSelection id="drpDate"
+                  delimiter=" – "
+                  displayFormat="dd.MM.yyyy"
+                  change=".onDateRangeChange"
+                  class="sl-date-range sapUiSmallMarginEnd" />
+                <MenuButton text="Quick Dates">
+                  <menu>
+                    <Menu itemSelected=".onQuickDateSelect">
+                      <MenuItem text="Year to Date" key="ytd" />
+                      <MenuItem text="Current Month" key="c_month" />
+                      <MenuItem text="Last 3 Months" key="l_3_month" />
+                      <MenuItem text="Current Quarter" key="c_quarter" />
+                      <MenuItem text="Current Year" key="c_year" />
+                      <MenuItem text="Last Year" key="l_year" />
+                    </Menu>
+                  </menu>
+                </MenuButton>
+              </HBox>
+            </VBox>
+            <VBox class="sl-filter-item">
+              <Label text="Date Field" class="sl-filter-label" />
+              <Select id="dateFieldSel" selectedKey="{state>/dateField}" width="180px">
+                <core:Item key="CreationDate"       text="Creation Date" />
+                <core:Item key="LastChangeDateTime" text="Last Changed" />
               </Select>
+            </VBox>
+            <VBox class="sl-filter-item sl-filter-item--wide">
+              <Label text="Search" class="sl-filter-label" />
+              <SearchField id="searchField" placeholder="PO, Requisitioner, Descriptions..." search=".onApplyFilters" width="100%" />
+            </VBox>
+            <VBox class="sl-filter-item sl-filter-apply">
+              <Label text=" " class="sl-filter-label" />
+              <Button id="applyBtn" text="Apply" type="Emphasized"
+                press=".onApplyFilters" icon="sap-icon://filter" />
+            </VBox>
+          </HBox>
+
+          <!-- Row 2: Org + Supplier filters -->
+          <HBox alignItems="Center" wrap="Wrap" class="sl-filter-row">
+            <VBox class="sl-filter-item">
+              <Label text="Company Code" class="sl-filter-label" />
+              <MultiComboBox id="filterCoCode" placeholder="All" width="160px" />
+            </VBox>
+            <VBox class="sl-filter-item">
+              <Label text="Purchasing Org" class="sl-filter-label" />
+              <MultiComboBox id="filterPOrg" placeholder="All" width="160px" />
+            </VBox>
+            <VBox class="sl-filter-item">
+              <Label text="Purchasing Group" class="sl-filter-label" />
+              <MultiComboBox id="filterPGrp" placeholder="All" width="140px" />
+            </VBox>
+            <VBox class="sl-filter-item">
+              <Label text="Plant" class="sl-filter-label" />
+              <MultiComboBox id="filterPlant" placeholder="All" width="140px" />
+            </VBox>
+            <VBox class="sl-filter-item">
+              <Label text="Supplier ID" class="sl-filter-label" />
+              <MultiComboBox id="filterSupplier" placeholder="All" width="160px" />
+            </VBox>
+            <VBox class="sl-filter-item">
+              <Label text="Material Group" class="sl-filter-label" />
+              <MultiComboBox id="filterMatGrp" placeholder="All" width="160px" />
+            </VBox>
+            <VBox class="sl-filter-item">
+              <Label text="PO Type" class="sl-filter-label" />
+              <MultiComboBox id="filterPOType" placeholder="All" width="120px" />
+            </VBox>
+          </HBox>
+
+          <MessageStrip id="dateRequiredStrip"
+            text="Please select a date range before applying filters."
+            type="Warning" showIcon="true" visible="false" class="sl-filter-strip" />
+
+        </VBox>
+      </f:DynamicPageHeader>
+    </f:header>
+
+    <!-- ── Page Content ────────────────────────────────────────── -->
+    <f:content>
+      <VBox class="sl-content-vbox">
+
+        <!-- KPI Tiles row -->
+        <FlexBox id="kpiBox" wrap="Wrap" class="sl-kpi-box" />
+
+        <!-- Spend Trend (full width) -->
+        <Panel id="trendPanel" expandable="false" class="sl-chart-panel">
+          <headerToolbar>
+            <Toolbar height="40px">
+              <Title text="Monthly Spend Trend" level="H4" />
+              <ToolbarSpacer />
+              <Select id="trendGroupBy" change=".onTrendGroupByChange" width="180px">
+                <core:Item key=""                       text="Total" />
+                <core:Item key="CompanyCode"            text="By Company Code" />
+                <core:Item key="PurchasingOrganization" text="By Purch. Org" />
+                <core:Item key="PurchasingGroup"        text="By Purch. Group" />
+              </Select>
+              <Button icon="sap-icon://detail-view" text="PO List" press=".onTrendDrilldown"
+                type="Transparent" tooltip="Open full PO list for this period" />
             </Toolbar>
           </headerToolbar>
           <content>
-            <core:HTML id="dimHtml" sanitizeContent="false"
-              content="&lt;div style='padding:16px 20px'&gt;&lt;canvas id='dimChart' height='240'&gt;&lt;/canvas&gt;&lt;/div&gt;" />
+            <core:HTML id="trendHtml" sanitizeContent="false"
+              content="&lt;div class='sl-chart-wrap'&gt;&lt;canvas id='trendChart'&gt;&lt;/canvas&gt;&lt;/div&gt;" />
           </content>
         </Panel>
 
-        <Panel class="sl-chart-panel sl-half">
-          <headerToolbar>
-            <Toolbar>
-              <Title text="Top 10 Suppliers" level="H4" />
-            </Toolbar>
-          </headerToolbar>
-          <content>
-            <List id="supplierList" noDataText="No data" showSeparators="None"
-              class="sl-supplier-list" />
-          </content>
-        </Panel>
+        <!-- Dimension bar + Top Suppliers -->
+        <l:HorizontalLayout allowWrapping="true" class="sl-chart-row">
 
-      </l:HorizontalLayout>
+          <Panel class="sl-chart-panel sl-half">
+            <headerToolbar>
+              <Toolbar height="40px">
+                <Title text="Spend Grouped By:" level="H4" />
+                <ToolbarSpacer />
+                <SegmentedButton id="dimSelect" selectedKey="{state>/currentDimensionKey}" selectionChange=".onDimSelectChange">
+                  <items>
+                    <SegmentedButtonItem key="CompanyCode"            text="Company Code" />
+                    <SegmentedButtonItem key="PurchasingOrganization" text="Purch. Org" />
+                    <SegmentedButtonItem key="PurchasingGroup"        text="Purch. Group" />
+                    <SegmentedButtonItem key="Plant"                  text="Plant" />
+                    <SegmentedButtonItem key="Supplier"               text="Supplier" />
+                    <SegmentedButtonItem key="MaterialGroup"          text="Mat. Group" />
+                    <SegmentedButtonItem key="PurchaseOrderType"      text="PO Type" />
+                  </items>
+                </SegmentedButton>
+              </Toolbar>
+            </headerToolbar>
+            <content>
+              <core:HTML id="dimHtml" sanitizeContent="false"
+                content="&lt;div class='sl-chart-wrap sl-chart-wrap--tall'&gt;&lt;canvas id='dimChart'&gt;&lt;/canvas&gt;&lt;/div&gt;" />
+            </content>
+          </Panel>
 
-      <!-- Category + PO-type charts -->
-      <l:HorizontalLayout allowWrapping="true" class="sl-chart-row">
+          <Panel class="sl-chart-panel sl-half">
+            <headerToolbar>
+              <Toolbar height="40px">
+                <Title text="Top 10 Suppliers (by Net Spend)" level="H4" />
+                <ToolbarSpacer />
+                <Text text="* ID only — names via Business Partner API" class="sl-note-text" />
+              </Toolbar>
+            </headerToolbar>
+            <content>
+              <List id="supplierList" noDataText="No data" showSeparators="None"
+                class="sl-supplier-list" />
+            </content>
+          </Panel>
 
-        <Panel class="sl-chart-panel sl-half">
-          <headerToolbar>
-            <Toolbar><Title text="Spend by Material Group" level="H4" /></Toolbar>
-          </headerToolbar>
-          <content>
-            <core:HTML id="catHtml" sanitizeContent="false"
-              content="&lt;div style='padding:16px 20px'&gt;&lt;canvas id='catChart' height='240'&gt;&lt;/canvas&gt;&lt;/div&gt;" />
-          </content>
-        </Panel>
+        </l:HorizontalLayout>
 
-        <Panel class="sl-chart-panel sl-half">
-          <headerToolbar>
-            <Toolbar><Title text="PO Type Distribution" level="H4" /></Toolbar>
-          </headerToolbar>
-          <content>
-            <core:HTML id="typeHtml" sanitizeContent="false"
-              content="&lt;div style='padding:16px 20px'&gt;&lt;canvas id='typeChart' height='240'&gt;&lt;/canvas&gt;&lt;/div&gt;" />
-          </content>
-        </Panel>
+        <!-- Material Group + PO Type donuts -->
+        <l:HorizontalLayout allowWrapping="true" class="sl-chart-row">
 
-      </l:HorizontalLayout>
+          <Panel class="sl-chart-panel sl-half">
+            <headerToolbar>
+              <Toolbar height="40px">
+                <Title text="Spend by Material Group" level="H4" />
+                <ToolbarSpacer />
+                <Button icon="sap-icon://detail-view" text="PO List" press=".onMatGrpDrilldown"
+                  type="Transparent" tooltip="Show PO items" />
+              </Toolbar>
+            </headerToolbar>
+            <content>
+              <core:HTML id="catHtml" sanitizeContent="false"
+                content="&lt;div class='sl-chart-wrap sl-chart-wrap--donut'&gt;&lt;canvas id='catChart'&gt;&lt;/canvas&gt;&lt;/div&gt;" />
+            </content>
+          </Panel>
 
-    </content>
-  </Page>
+          <Panel class="sl-chart-panel sl-half">
+            <headerToolbar>
+              <Toolbar height="40px">
+                <Title text="PO Type Distribution" level="H4" />
+                <ToolbarSpacer />
+                <Button icon="sap-icon://detail-view" text="PO List" press=".onPOTypeDrilldown"
+                  type="Transparent" tooltip="Show PO items" />
+              </Toolbar>
+            </headerToolbar>
+            <content>
+              <core:HTML id="typeHtml" sanitizeContent="false"
+                content="&lt;div class='sl-chart-wrap sl-chart-wrap--donut'&gt;&lt;canvas id='typeChart'&gt;&lt;/canvas&gt;&lt;/div&gt;" />
+            </content>
+          </Panel>
+
+        </l:HorizontalLayout>
+
+      </VBox>
+    </f:content>
+
+  </f:DynamicPage>
 </mvc:View>

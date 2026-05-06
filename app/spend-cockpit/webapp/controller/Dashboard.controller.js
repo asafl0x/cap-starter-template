@@ -1,4 +1,4 @@
-sap.ui.define([
+﻿sap.ui.define([
   'sap/ui/core/mvc/Controller',
   'sap/m/GenericTile',
   'sap/m/TileContent',
@@ -7,72 +7,307 @@ sap.ui.define([
   'sap/m/HBox',
   'sap/m/Text',
   'sap/m/ProgressIndicator',
+  'sap/m/StandardListItem',
+  'sap/ui/core/Item',
   'sap/ui/core/library',
   'spendlens/cockpit/lib/ApiClient',
-  'spendlens/cockpit/lib/Formatters',
-  'spendlens/cockpit/lib/DateHelper'
+  'spendlens/cockpit/lib/Formatters'
 ], function (Controller, GenericTile, TileContent, NumericContent,
-             CustomListItem, HBox, Text, ProgressIndicator, coreLib,
-             Api, Fmt, DateHelper) {
+             CustomListItem, HBox, Text, ProgressIndicator, StandardListItem,
+             CoreItem, coreLib, Api, Fmt) {
   'use strict';
-
-  const ValueColor = coreLib.ValueColor;
 
   const PALETTE = [
     '#0070f3','#00c6ff','#7928ca','#ff0080','#f5a623',
-    '#0cce6b','#e53e3e','#3182ce','#d69e2e','#38a169'
+    '#0cce6b','#e53e3e','#3182ce','#d69e2e','#38a169',
+    '#805ad5','#dd6b20','#319795','#e53e3e','#2b6cb0'
   ];
+
+  // Default date range: last 90 days
+  function _defaultDates() {
+    const to   = new Date();
+    const from = new Date(to);
+    from.setDate(from.getDate() - 90);
+    const fmt = d => d.toISOString().split('T')[0];
+    return { dateFrom: fmt(from), dateTo: fmt(to) };
+  }
 
   return Controller.extend('spendlens.cockpit.controller.Dashboard', {
 
     onInit() {
-      this._charts     = {};
-      this._drillStack = [];
-      this._chartMissingShown = false;
+      this._charts = {};
+      this._filterValuesLoaded = false;
+
+      // Initialise state model with defaults
+      const state = this.getOwnerComponent().getModel('state');
+      if (!state.getProperty('/dateFrom')) {
+        const { dateFrom, dateTo } = _defaultDates();
+        state.setData({
+          dateFrom,
+          dateTo,
+          dateField: 'CreationDate',
+          activeFilters: {
+            CompanyCode: [], PurchasingOrganization: [], PurchasingGroup: [],
+            Plant: [], Supplier: [], MaterialGroup: [], PurchaseOrderType: []
+          },
+          filterValues: {
+            companyCodes: [], purchasingOrgs: [], purchasingGroups: [],
+            plants: [], materialGroups: [], purchaseOrderTypes: [], suppliers: []
+          }
+        });
+      }
 
       this.getOwnerComponent().getRouter()
         .attachRouteMatched(evt => {
-          if (evt.getParameter('name') === 'dashboard') this._load();
+          if (evt.getParameter('name') === 'dashboard') this._onDashboardMatched();
         }, this);
-
-      sap.ui.getCore().getEventBus()
-        .subscribe('spendlens', 'filtersChanged', this._onFiltersChanged, this);
     },
 
     onExit() {
-      sap.ui.getCore().getEventBus()
-        .unsubscribe('spendlens', 'filtersChanged', this._onFiltersChanged, this);
       this._destroyCharts();
     },
 
-    _onFiltersChanged() {
-      this._drillStack = [];
+    async _onDashboardMatched() {
+      // Sync DateRangePicker with state model dates on every navigation
+      const state = this.getOwnerComponent().getModel('state');
+      const drp   = this.byId('drpDate');
+      if (drp) {
+        const from = state.getProperty('/dateFrom');
+        const to   = state.getProperty('/dateTo');
+        if (from) drp.setDateValue(new Date(from));
+        if (to)   drp.setSecondDateValue(new Date(to));
+      }
+      if (!this._filterValuesLoaded) {
+        await this._loadFilterValues();
+        this._filterValuesLoaded = true;
+      }
       this._load();
+    },
+
+    // ── Filter bar handlers ────────────────────────────────────────
+
+    onApplyFilters() {
+      const drp   = this.byId('drpDate');
+      const from  = drp?.getDateValue();
+      const to    = drp?.getSecondDateValue();
+
+      if (!from || !to) {
+        this.byId('dateRequiredStrip').setVisible(true);
+        return;
+      }
+      this.byId('dateRequiredStrip').setVisible(false);
+
+      const fmt = d => d.toISOString().split('T')[0];
+      const state = this.getOwnerComponent().getModel('state');
+      state.setProperty('/dateFrom',  fmt(from));
+      state.setProperty('/dateTo',    fmt(to));
+      state.setProperty('/dateField', this.byId('dateFieldSel').getSelectedKey());
+
+      // Collect multi-combo selections into state
+      const af = {
+        CompanyCode:             this.byId('filterCoCode').getSelectedKeys(),
+        PurchasingOrganization:  this.byId('filterPOrg').getSelectedKeys(),
+        PurchasingGroup:         this.byId('filterPGrp').getSelectedKeys(),
+        Plant:                   this.byId('filterPlant').getSelectedKeys(),
+        Supplier:                this.byId('filterSupplier').getSelectedKeys(),
+        MaterialGroup:           this.byId('filterMatGrp').getSelectedKeys(),
+        PurchaseOrderType:       this.byId('filterPOType').getSelectedKeys()
+      };
+      state.setProperty('/activeFilters', af);
+
+      this._load();
+    },
+
+    onQuickDateSelect(evt) {
+      const key = evt.getParameter('item').getKey();
+      const drp = this.byId('drpDate');
+      const now = new Date();
+      let from, to = now;
+      if (key === 'ytd') {
+        from = new Date(now.getFullYear(), 0, 1);
+      } else if (key === 'c_month') {
+        from = new Date(now.getFullYear(), now.getMonth(), 1);
+      } else if (key === 'l_3_month') {
+        from = new Date(now.getFullYear(), now.getMonth() - 2, 1);
+      } else if (key === 'c_quarter') {
+        const q = Math.floor(now.getMonth() / 3);
+        from = new Date(now.getFullYear(), q * 3, 1);
+      } else if (key === 'c_year') {
+        from = new Date(now.getFullYear(), 0, 1);
+      } else if (key === 'l_year') {
+        from = new Date(now.getFullYear() - 1, 0, 1);
+        to = new Date(now.getFullYear() - 1, 11, 31);
+      }
+      
+      drp.setDateValue(from);
+      drp.setSecondDateValue(to);
+      this.onDateRangeChange();
+    },
+
+    onDateRangeChange() {
+      // Clears the validation strip when the user picks a date
+      this.byId('dateRequiredStrip').setVisible(false);
+    },
+
+    onRefresh() {
+      this._filterValuesLoaded = false;
+      this._loadFilterValues().then(() => { this._filterValuesLoaded = true; });
+      this._load();
+    },
+
+    async onExportToPPTX() {
+      if (typeof pptxgen === 'undefined') {
+        sap.m.MessageToast.show('PPTX export library is not loaded');
+        return;
+      }
+      
+      sap.m.MessageToast.show('Generating export...');
+      const pptx = new pptxgen();
+      
+      const slide = pptx.addSlide();
+      slide.background = { fill: 'FFFFFF' };
+
+      // Header
+      slide.addText('CPO Viewpoint Dashboard', { x: 0.5, y: 0.3, w: '90%', fontSize: 24, bold: true, color: '002D5A' });
+      slide.addText('ASAPIO Spend Lens', { x: 0.5, y: 0.7, w: '90%', fontSize: 14, color: '666666' });
+      
+      // Info Details
+      const ts = new Date().toLocaleString();
+      const ds = this._dateLabel();
+      slide.addText(`Date Range: ${ds}`, { x: 0.5, y: 1.2, fontSize: 10, color: '333333' });
+      slide.addText(`Export Timestamp: ${ts}`, { x: 0.5, y: 1.4, fontSize: 10, color: '333333' });
+      slide.addText(`System ID: S/4HANA (API_PURCHASEORDER_2)`, { x: 0.5, y: 1.6, fontSize: 10, color: '333333' });
+
+      // Build out KPI Texts
+      const state = this.getOwnerComponent().getModel('state');
+      const kpis = state.getProperty('/kpis') || [];
+      
+      let yOffset = 2.2;
+      kpis.forEach((k, i) => {
+         const cx = 0.5 + (i * 2.2);
+         slide.addText(k.label, { x: cx, y: yOffset, w: 2, fontSize: 12, bold: true, color: '555555' });
+         slide.addText(k.value, { x: cx, y: yOffset + 0.3, w: 2, fontSize: 16, bold: true, color: k.color === 'Good' ? '0cce6b' : (k.color === 'Critical' ? 'e22e39' : '1d2d3e') });
+         if (k.sub) slide.addText(k.sub, { x: cx, y: yOffset + 0.6, w: 2, fontSize: 9, color: '888888' });
+      });
+
+      // Disclaimer
+      slide.addText('CONFIDENTIAL - Internal Use Only', { x: 0.5, y: '90%', w: '90%', fontSize: 14, bold: true, color: '888888', align: 'center' });
+      slide.addText('This report is automatically synthesized from SAP S/4HANA data source. Verify against source transactions if making financial decisions.', { x: 0.5, y: '95%', w: '90%', fontSize: 8, color: 'aaaaaa', align: 'center' });
+
+      pptx.writeFile({ fileName: `CPO_Viewpoint_${ts.replace(/[\/\s:]/g, '_')}.pptx` });
     },
 
     onTrendGroupByChange() { this._loadTrend(); },
     onDimSelectChange()    { this._loadDim();   },
 
+    // ── Drill-down handlers (chart clicks / toolbar buttons) ───────
+
+    onTrendDrilldown() {
+      this._navToDrilldown('', '', 'Monthly Trend');
+    },
+
+    onMatGrpDrilldown() {
+      this._navToDrilldown('', '', 'All Material Groups');
+    },
+
+    onPOTypeDrilldown() {
+      this._navToDrilldown('', '', 'All PO Types');
+    },
+
+    _navToDrilldown(dim, val, label) {
+      const state  = this.getOwnerComponent().getModel('state');
+      const router = this.getOwnerComponent().getRouter();
+      const af     = state.getProperty('/activeFilters') || {};
+      const search = this.byId('searchField')?.getValue() || '';
+      // Overlay the clicked dimension value on top of active filters
+      const merged = Object.assign({}, af);
+      if (dim && val) merged[dim] = [val];
+      router.navTo('podrilldown', {
+        '?query': {
+          dim:       dim || '',
+          val:       val || '',
+          label:     encodeURIComponent(label || (dim && val ? `${dim}: ${val}` : 'All POs')),
+          dateFrom:  state.getProperty('/dateFrom'),
+          dateTo:    state.getProperty('/dateTo'),
+          dateField: state.getProperty('/dateField'),
+          filters:   encodeURIComponent(JSON.stringify(merged)),
+          search:    encodeURIComponent(search)
+        }
+      });
+    },
+
     // ── State helpers ────────────────────────────────────────────
 
-    _state() { return this.getOwnerComponent().getModel('state'); },
-
-    _params(extra) {
-      const s = this._state();
-      const f = Object.assign({}, s.getProperty('/filters') || {}, extra || {});
-      this._drillStack.forEach(d => { f[d.dim] = d.val; });
+    _params() {
+      const s  = this.getOwnerComponent().getModel('state');
+      const af = s.getProperty('/activeFilters') || {};
+      const search = this.byId('searchField')?.getValue() || '';
+      // Build filters JSON — only include non-empty arrays
+      const f  = {};
+      Object.entries(af).forEach(([k, v]) => { if (v && v.length) f[k] = v; });
       return {
         dateFrom:  s.getProperty('/dateFrom'),
         dateTo:    s.getProperty('/dateTo'),
-        dateField: s.getProperty('/dateField'),
-        filters:   JSON.stringify(f)
+        dateField: s.getProperty('/dateField') || 'CreationDate',
+        filters:   JSON.stringify(f),
+        search:    search
       };
     },
 
-    // ── Load ─────────────────────────────────────────────────────
+    _dateLabel() {
+      const s = this.getOwnerComponent().getModel('state');
+      const f = s.getProperty('/dateFrom');
+      const t = s.getProperty('/dateTo');
+      const fmt = v => v ? new Date(v).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+      return `${fmt(f)} – ${fmt(t)}`;
+    },
+
+    // ── Filter value population ────────────────────────────────────
+
+    async _loadFilterValues() {
+      const state = this.getOwnerComponent().getModel('state');
+      const { dateFrom, dateTo, dateField } = this._params();
+      if (!dateFrom || !dateTo) return;
+      try {
+        const raw = await Api.filterValues({ dateFrom, dateTo, dateField });
+        const fv  = raw?.value ?? raw ?? {};
+        state.setProperty('/filterValues', {
+          companyCodes:       fv.companyCodes       || [],
+          purchasingOrgs:     fv.purchasingOrgs     || [],
+          purchasingGroups:   fv.purchasingGroups   || [],
+          plants:             fv.plants             || [],
+          materialGroups:     fv.materialGroups     || [],
+          purchaseOrderTypes: fv.purchaseOrderTypes || [],
+          suppliers:          fv.suppliers          || []
+        });
+        this._populateDropdown('filterCoCode',  fv.companyCodes);
+        this._populateDropdown('filterPOrg',    fv.purchasingOrgs);
+        this._populateDropdown('filterPGrp',    fv.purchasingGroups);
+        this._populateDropdown('filterPlant',   fv.plants);
+        this._populateDropdown('filterSupplier',fv.suppliers);
+        this._populateDropdown('filterMatGrp',  fv.materialGroups);
+        this._populateDropdown('filterPOType',  fv.purchaseOrderTypes);
+      } catch (e) {
+        console.warn('FilterValues failed:', e.message);
+      }
+    },
+
+    _populateDropdown(id, values) {
+      const ctrl = this.byId(id);
+      if (!ctrl || !Array.isArray(values)) return;
+      const current = ctrl.getSelectedKeys();
+      ctrl.removeAllItems();
+      values.forEach(v => ctrl.addItem(new CoreItem({ key: v, text: v })));
+      // Restore selections that are still valid
+      const valid = values.filter(v => current.includes(v));
+      if (valid.length) ctrl.setSelectedKeys(valid);
+    },
+
+    // ── Load orchestration ────────────────────────────────────────
 
     async _load() {
-      this._updateSubtitle();
+      const sub = this.byId('dashSubtitle');
+      if (sub) sub.setText(this._dateLabel());
       await Promise.all([
         this._loadKpis(),
         this._loadTrend(),
@@ -83,67 +318,63 @@ sap.ui.define([
       ]);
     },
 
-    _updateSubtitle() {
-      const s  = this._state();
-      const el = this.byId('dashSubtitle');
-      if (el) el.setText(
-        `${DateHelper.label(s.getProperty('/datePreset'))}  ·  ` +
-        `${Fmt.date(s.getProperty('/dateFrom'))} – ${Fmt.date(s.getProperty('/dateTo'))}`
-      );
-    },
-
     // ── KPI tiles ────────────────────────────────────────────────
 
     async _loadKpis() {
       const box = this.byId('kpiBox');
       if (!box) return;
-
+      box.setBusy(true);
       let kpi = {};
       try {
         const raw = await Api.kpiSummary(this._params());
         kpi = raw?.value ?? raw ?? {};
       } catch (e) {
         sap.m.MessageToast.show('KPI load failed: ' + e.message);
+      } finally {
+        box.setBusy(false);
       }
 
       box.destroyItems();
       const cur = kpi.currency || 'EUR';
 
-      this._addTile(box, 'Total Committed',    Fmt.compact(kpi.totalNetAmount, cur),
-        `${Fmt.number(kpi.totalPOCount)} POs`, 'sap-icon://money-bills', ValueColor.None);
-      this._addTile(box, 'Open PO Value',      Fmt.compact(kpi.openPOValue, cur),
-        '', 'sap-icon://open-folder', ValueColor.None);
-      this._addTile(box, 'Pending Release',    Fmt.compact(kpi.pendingReleaseValue, cur),
-        `${Fmt.number(kpi.pendingReleaseCount)} POs`, 'sap-icon://pending', ValueColor.Critical);
-      this._addTile(box, 'Outstanding Inv.',   Fmt.compact(kpi.outstandingInvoiceValue, cur),
-        '', 'sap-icon://document', ValueColor.Critical);
-      this._addTile(box, 'Cash Discount Opp.', Fmt.compact(kpi.cashDiscountOpportunity, cur),
-        'Potential saving', 'sap-icon://badge', ValueColor.Good);
-      this._addTile(box, 'Overdue POs',        Fmt.number(kpi.overduePOCount),
-        Fmt.compact(kpi.overduePOValue, cur), 'sap-icon://alert', ValueColor.Error);
-      this._addTile(box, 'Unacknowledged',     Fmt.number(kpi.unacknowledgedPOCount),
-        '', 'sap-icon://notification-2', ValueColor.Critical);
-      this._addTile(box, 'Down Payment Exp.',  Fmt.compact(kpi.downPaymentExposure, cur),
-        '', 'sap-icon://payment-approval', ValueColor.None);
+      this._addTile(box, 'Total Spend',         Fmt.compact(kpi.totalNetAmount, cur),
+        `${kpi.totalPOCount || 0} POs`,          'sap-icon://money-bills',       'None');
+      this._addTile(box, 'Open PO Value',        Fmt.compact(kpi.openPOValue, cur),
+        'Not yet invoiced',                       'sap-icon://open-folder',       'None');
+      this._addTile(box, 'Pending Release',      Fmt.compact(kpi.pendingReleaseValue, cur),
+        `${kpi.pendingReleaseCount || 0} POs`,   'sap-icon://pending',           'Critical');
+      this._addTile(box, 'Invoice Backlog',      Fmt.compact(kpi.outstandingInvoiceValue, cur),
+        'GR done, not invoiced',                  'sap-icon://document',          'Critical');
+      this._addTile(box, 'Cash Disc. Opp.',      Fmt.compact(kpi.cashDiscountOpportunity, cur),
+        'Potential saving',                       'sap-icon://badge',             'Good');
+      this._addTile(box, 'Down Pmt. Exposure',   Fmt.compact(kpi.downPaymentExposure, cur),
+        '',                                       'sap-icon://payment-approval',  'None');
+      this._addTile(box, 'Overdue POs',          Fmt.number(kpi.overduePOCount),
+        Fmt.compact(kpi.overduePOValue, cur),     'sap-icon://alert',             kpi.overduePOCount > 0 ? 'Error' : 'Good');
     },
 
     _addTile(box, header, value, footer, icon, valueColor) {
       const tile = new GenericTile({
-        header: header,
+        header:      header,
         headerImage: icon,
-        frameType: 'TwoByOne',
+        frameType:   'TwoByOne',
+        press:       evt => this._onKpiTilePress(evt, header),
         tileContent: [new TileContent({
-          footer: footer,
+          footer:  footer || '',
           content: new NumericContent({
-            value: String(value || '—'),
-            valueColor: valueColor,
-            withMargin: false,
-            scale: ''
+            value:       String(value || '—'),
+            valueColor:  valueColor,
+            withMargin:  false,
+            scale:       ''
           })
         })]
       });
       tile.addStyleClass('sl-kpi-tile');
       box.addItem(tile);
+    },
+
+    _onKpiTilePress(evt, header) {
+      this._navToDrilldown('', '', header);
     },
 
     // ── Trend chart ───────────────────────────────────────────────
@@ -159,7 +390,7 @@ sap.ui.define([
 
     _drawTrend(rows, groupBy) {
       this._destroyChart('trendChart');
-      if (typeof Chart === 'undefined') { this._handleChartUnavailable(); return; }
+      if (typeof Chart === 'undefined') return;
       const canvas = document.getElementById('trendChart');
       if (!canvas) return;
 
@@ -171,13 +402,13 @@ sap.ui.define([
           if (!series[k]) series[k] = {};
           series[k][r.label] = r.netAmount;
         });
-        labels   = [...new Set(rows.map(r => r.label))];
-        let i    = 0;
+        labels = [...new Set(rows.map(r => r.label))];
+        let i  = 0;
         datasets = Object.entries(series).map(([k, data]) => ({
           label: k, data: labels.map(l => data[l] ?? 0),
           borderColor: PALETTE[i % PALETTE.length],
           backgroundColor: PALETTE[i++ % PALETTE.length] + '22',
-          borderWidth: 2, tension: 0.35, fill: true
+          borderWidth: 2, tension: 0.35, fill: false, pointRadius: 3
         }));
       } else {
         labels   = rows.map(r => r.label);
@@ -187,11 +418,22 @@ sap.ui.define([
       }
       this._charts['trendChart'] = new Chart(canvas, {
         type: 'line', data: { labels, datasets },
-        options: { ...this._baseChartOptions(), plugins: { legend: { display: !!groupBy } } }
+        options: {
+          ...this._baseOptions(),
+          onClick: (_e, els) => {
+            if (!els.length) return;
+            const label = labels[els[0].index];
+            this._navToDrilldown('', '', `Trend: ${label}`);
+          },
+          plugins: {
+            legend: { display: !!groupBy },
+            tooltip: { callbacks: { label: ctx => ` ${Fmt.compact(ctx.parsed?.y ?? 0, 'EUR')}` } }
+          }
+        }
       });
     },
 
-    // ── Dimension chart ───────────────────────────────────────────
+    // ── Dimension bar chart ────────────────────────────────────────
 
     async _loadDim() {
       const dim = this.byId('dimSelect')?.getSelectedKey() || 'CompanyCode';
@@ -204,50 +446,35 @@ sap.ui.define([
 
     _drawDim(rows, dim) {
       this._destroyChart('dimChart');
-      if (typeof Chart === 'undefined') { this._handleChartUnavailable(); return; }
+      if (typeof Chart === 'undefined') return;
       const canvas = document.getElementById('dimChart');
       if (!canvas) return;
       this._charts['dimChart'] = new Chart(canvas, {
         type: 'bar',
         data: {
-          labels:   rows.map(r => r.dimensionValue || '?'),
+          labels:   rows.map(r => r.dimensionValue || '(blank)'),
           datasets: [{ label: 'Net Spend', data: rows.map(r => r.netAmount),
-            backgroundColor: PALETTE.map(c => c + 'cc'), borderColor: PALETTE, borderWidth: 1, borderRadius: 4 }]
+            backgroundColor: PALETTE.map(c => c + 'cc'),
+            borderColor: PALETTE, borderWidth: 1, borderRadius: 4 }]
         },
         options: {
-          ...this._baseChartOptions(), indexAxis: 'y',
+          ...this._baseOptions(), indexAxis: 'y',
           onClick: (_e, els) => {
             if (!els.length) return;
-            this._drillDown(dim, rows[els[0].index]?.dimensionValue);
+            const val = rows[els[0].index]?.dimensionValue;
+            if (val) this._navToDrilldown(dim, val, `${dim}: ${val}`);
+          },
+          plugins: { legend: { display: false },
+            tooltip: { callbacks: { label: ctx => ` ${Fmt.compact(ctx.parsed?.x ?? 0, 'EUR')}` } } },
+          scales: {
+            x: { ticks: { font: { size: 11 }, callback: v => Fmt.compact(v, 'EUR') } },
+            y: { ticks: { font: { size: 11 } } }
           }
         }
       });
     },
 
-    _drillDown(dim, val) {
-      if (!val) return;
-      this._drillStack.push({ dim, val });
-      this._updateBreadcrumb();
-      this._load();
-    },
-
-    _updateBreadcrumb() {
-      const bc = this.byId('drillCrumb');
-      if (!bc) return;
-      if (!this._drillStack.length) { bc.setVisible(false); return; }
-      bc.setVisible(true);
-      bc.destroyLinks();
-      this._drillStack.forEach((d, i) => {
-        const sap_m = sap.m;
-        const link  = new sap_m.Link({
-          text: `${d.dim}: ${d.val}`,
-          press: () => { this._drillStack = this._drillStack.slice(0, i + 1); this._updateBreadcrumb(); this._load(); }
-        });
-        bc.addLink(link);
-      });
-    },
-
-    // ── Supplier list ─────────────────────────────────────────────
+    // ── Supplier list ──────────────────────────────────────────────
 
     async _loadSuppliers() {
       const list = this.byId('supplierList');
@@ -260,11 +487,14 @@ sap.ui.define([
         list.destroyItems();
         rows.forEach((r, i) => {
           const pct = total > 0 ? Math.round(r.netAmount / total * 100) : 0;
-          const item = new CustomListItem({ type: 'Inactive' });
+          const item = new CustomListItem({
+            type: 'Navigation',
+            press: () => this._navToDrilldown('Supplier', r.supplier, `Supplier ${r.supplier}`)
+          });
           const hbox = new HBox({ alignItems: 'Center', justifyContent: 'SpaceBetween' });
-          hbox.addItem(new Text({ text: `${i + 1}. ${r.supplierName || r.supplier}`, width: '45%' }));
-          hbox.addItem(new ProgressIndicator({ percentValue: pct, displayValue: `${pct}%`, width: '25%', class: 'sl-prog' }));
-          hbox.addItem(new Text({ text: Fmt.compact(r.netAmount, r.currency), textAlign: 'End', width: '30%' }));
+          hbox.addItem(new Text({ text: `${i + 1}.  ${r.supplier}`, width: '42%' }));
+          hbox.addItem(new ProgressIndicator({ percentValue: pct, displayValue: `${pct}%`, width: '28%', class: 'sl-prog' }));
+          hbox.addItem(new Text({ text: Fmt.compact(r.netAmount, r.currency), textAlign: 'End', width: '28%' }));
           item.addContent(hbox);
           item.addStyleClass('sl-supplier-item');
           list.addItem(item);
@@ -273,13 +503,13 @@ sap.ui.define([
       finally { list.setBusy(false); }
     },
 
-    // ── Category + Type charts ────────────────────────────────────
+    // ── Category + Type donuts ─────────────────────────────────────
 
     async _loadCategory() {
       try {
         const raw  = await Api.spendByDimension({ ...this._params(), dimension: 'MaterialGroup' });
-        const rows = (raw?.value ?? raw ?? []).slice(0, 10);
-        this._waitForCanvas('catChart', () => this._drawDoughnut('catChart', rows));
+        const rows = (raw?.value ?? raw ?? []).slice(0, 12);
+        this._waitForCanvas('catChart', () => this._drawDoughnut('catChart', rows, 'MaterialGroup'));
       } catch (e) { console.warn('Category:', e.message); }
     },
 
@@ -287,34 +517,44 @@ sap.ui.define([
       try {
         const raw  = await Api.spendByDimension({ ...this._params(), dimension: 'PurchaseOrderType' });
         const rows = (raw?.value ?? raw ?? []).slice(0, 10);
-        this._waitForCanvas('typeChart', () => this._drawDoughnut('typeChart', rows));
+        this._waitForCanvas('typeChart', () => this._drawDoughnut('typeChart', rows, 'PurchaseOrderType'));
       } catch (e) { console.warn('Type:', e.message); }
     },
 
-    _drawDoughnut(id, rows) {
+    _drawDoughnut(id, rows, dim) {
       this._destroyChart(id);
-      if (typeof Chart === 'undefined') { this._handleChartUnavailable(); return; }
+      if (typeof Chart === 'undefined') return;
       const canvas = document.getElementById(id);
       if (!canvas) return;
       this._charts[id] = new Chart(canvas, {
         type: 'doughnut',
         data: {
-          labels:   rows.map(r => r.dimensionValue || '?'),
+          labels:   rows.map(r => r.dimensionValue || '(blank)'),
           datasets: [{ data: rows.map(r => r.netAmount), backgroundColor: PALETTE, borderWidth: 2 }]
         },
-        options: { responsive: true, maintainAspectRatio: false,
-          plugins: { legend: { position: 'bottom', labels: { boxWidth: 11, font: { size: 11 } } } } }
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          onClick: (_e, els) => {
+            if (!els.length) return;
+            const val = rows[els[0].index]?.dimensionValue;
+            if (val) this._navToDrilldown(dim, val, `${dim}: ${val}`);
+          },
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 11, font: { size: 11 } } },
+            tooltip: { callbacks: { label: ctx => ` ${Fmt.compact(ctx.parsed ?? 0, 'EUR')} (${ctx.label})` } }
+          }
+        }
       });
     },
 
-    // ── Chart utilities ───────────────────────────────────────────
+    // ── Chart utilities ────────────────────────────────────────────
 
-    _baseChartOptions() {
+    _baseOptions() {
       return {
         responsive: true, maintainAspectRatio: false,
         plugins: {
           legend: { display: false },
-          tooltip: { callbacks: { label: ctx => ` ${Fmt.compact(ctx.parsed?.y ?? ctx.parsed ?? 0, 'EUR')}` } }
+          tooltip: { callbacks: { label: ctx => ` ${Fmt.compact(ctx.parsed?.y ?? ctx.parsed?.x ?? 0, 'EUR')}` } }
         },
         scales: {
           x: { ticks: { font: { size: 11 }, maxRotation: 45 } },
@@ -340,10 +580,6 @@ sap.ui.define([
       Object.keys(this._charts).forEach(id => this._destroyChart(id));
     },
 
-    _handleChartUnavailable() {
-      if (this._chartMissingShown) return;
-      this._chartMissingShown = true;
-      sap.m.MessageToast.show('Charts are unavailable (Chart.js not loaded). KPI/list data still works.');
-    }
+    Fmt: Fmt  // expose for unit tests
   });
 });

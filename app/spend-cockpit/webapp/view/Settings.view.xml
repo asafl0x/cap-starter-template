@@ -9,25 +9,6 @@
 
     <content>
 
-      <!-- ── Hero ─────────────────────────────────────────── -->
-      <core:HTML id="hero" sanitizeContent="false" content="
-        &lt;div class='sl-hero'&gt;
-          &lt;div class='sl-logo-mark'&gt;
-            &lt;svg viewBox='0 0 24 24'&gt;
-              &lt;path d='M3 3h18v2H3zm0 4h12v2H3zm0 4h18v2H3zm0 4h8v2H3zm0 4h14v2H3z'/&gt;
-            &lt;/svg&gt;
-          &lt;/div&gt;
-          &lt;div class='sl-hero-text'&gt;
-            &lt;h1 class='sl-hero-title'&gt;SpendLens&lt;/h1&gt;
-            &lt;p class='sl-hero-sub'&gt;Connection &amp;amp; Authentication Setup&lt;/p&gt;
-          &lt;/div&gt;
-          &lt;div class='sl-status-badge' id='sl-status-badge-dom'&gt;
-            &lt;span class='sl-status-dot' id='sl-dot'&gt;&lt;/span&gt;
-            &lt;span class='sl-status-label' id='sl-status-label'&gt;Not tested&lt;/span&gt;
-          &lt;/div&gt;
-        &lt;/div&gt;
-      "/>
-
       <!-- ── Message strip ─────────────────────────────────── -->
       <MessageStrip
         id="msgStrip"

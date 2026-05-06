@@ -32,7 +32,8 @@ service SpendService {
     dateFrom   : Date,
     dateTo     : Date,
     dateField  : String,          // 'CreationDate'|'LastChangeDateTime'
-    filters    : String           // JSON-encoded additional key=value pairs
+    filters    : String,          // JSON-encoded additional key=value pairs
+    search     : String
   ) returns array of SpendByDimensionResult;
 
   /** Monthly spend trend — grouped by year+month and optionally a second dimension. */
@@ -41,7 +42,9 @@ service SpendService {
     dateFrom   : Date,
     dateTo     : Date,
     dateField  : String,
-    groupBy    : String           // optional second grouping dimension
+    groupBy    : String,          // optional second grouping dimension
+    filters    : String,
+    search     : String
   ) returns array of SpendTrendResult;
 
   /** Top-N suppliers by net spend within date range. */
@@ -51,7 +54,8 @@ service SpendService {
     dateTo     : Date,
     dateField  : String,
     top        : Integer,
-    filters    : String
+    filters    : String,
+    search     : String
   ) returns array of SupplierSpendResult;
 
   /** KPI card values: single-number aggregates used on the OVP. */
@@ -60,7 +64,8 @@ service SpendService {
     dateFrom   : Date,
     dateTo     : Date,
     dateField  : String,
-    filters    : String
+    filters    : String,
+    search     : String
   ) returns KpiSummaryResult;
 
   /** Export PO items matching current filters as CSV. Returns CSV text. */
@@ -70,12 +75,24 @@ service SpendService {
     dateTo     : Date,
     dateField  : String,
     filters    : String,
-    maxRows    : Integer
+    maxRows    : Integer,
+    search     : String
   ) returns String;
 
   /** Count of currently triggered (active) alerts — for the notification badge. */
   @readonly
   function AlertCount() returns Integer;
+
+  /**
+   * Distinct filter dimension values for populating filter dropdowns.
+   * Scoped to the given date range so only values with actual POs are returned.
+   */
+  @readonly
+  function FilterValues(
+    dateFrom  : Date,
+    dateTo    : Date,
+    dateField : String   // 'CreationDate'|'LastChangeDateTime'
+  ) returns FilterValuesResult;
 
   // ─── Result types ─────────────────────────────────────────────────────────
 
@@ -119,5 +136,15 @@ service SpendService {
     pendingReleaseCount     : Integer;
     totalPOCount            : Integer;
     currency                : String(5);
+  }
+
+  type FilterValuesResult {
+    companyCodes       : array of String;
+    purchasingOrgs     : array of String;
+    purchasingGroups   : array of String;
+    purchaseOrderTypes : array of String;
+    suppliers          : array of String;
+    plants             : array of String;
+    materialGroups     : array of String;
   }
 }

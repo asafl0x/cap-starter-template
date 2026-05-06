@@ -2,7 +2,6 @@ sap.ui.define([], function () {
   'use strict';
 
   const BASE_SPEND  = '/spend';
-  const BASE_ALERT  = '/alerts';
   const BASE_CONFIG = '/config';
 
   function _qs(obj) {
@@ -43,43 +42,38 @@ sap.ui.define([], function () {
     return res.json().catch(() => null);
   }
 
-  async function _delete(url) {
-    const res = await fetch(url, { method: 'DELETE' });
-    if (!res.ok) throw new Error(`DELETE ${url} → ${res.status}`);
-  }
-
   // ─── Spend Service ──────────────────────────────────────────────────────────
 
-  function kpiSummary({ dateFrom, dateTo, dateField, filters } = {}) {
-    const q = _qs({ dateFrom, dateTo, dateField, filters });
+  function kpiSummary({ dateFrom, dateTo, dateField, filters, search } = {}) {
+    const q = _qs({ dateFrom, dateTo, dateField, filters, search });
     return _get(`${BASE_SPEND}/KpiSummary()?${q}`);
   }
 
-  function spendByDimension({ dimension, dateFrom, dateTo, dateField, filters } = {}) {
-    const q = _qs({ dimension, dateFrom, dateTo, dateField, filters });
+  function spendByDimension({ dimension, dateFrom, dateTo, dateField, filters, search } = {}) {
+    const q = _qs({ dimension, dateFrom, dateTo, dateField, filters, search });
     return _get(`${BASE_SPEND}/SpendByDimension()?${q}`);
   }
 
-  function spendTrend({ dateFrom, dateTo, dateField, groupBy } = {}) {
-    const q = _qs({ dateFrom, dateTo, dateField, groupBy });
+  function spendTrend({ dateFrom, dateTo, dateField, groupBy, search } = {}) {
+    const q = _qs({ dateFrom, dateTo, dateField, groupBy, search });
     return _get(`${BASE_SPEND}/SpendTrend()?${q}`);
   }
 
-  function topSuppliers({ dateFrom, dateTo, dateField, top, filters } = {}) {
-    const q = _qs({ dateFrom, dateTo, dateField, top, filters });
+  function topSuppliers({ dateFrom, dateTo, dateField, top, filters, search } = {}) {
+    const q = _qs({ dateFrom, dateTo, dateField, top, filters, search });
     return _get(`${BASE_SPEND}/TopSuppliers()?${q}`);
   }
 
-  function alertCount() {
-    return _get(`${BASE_SPEND}/AlertCount()`).then(r => r?.value ?? r ?? 0);
+  function filterValues({ dateFrom, dateTo, dateField, search } = {}) {
+    const q = _qs({ dateFrom, dateTo, dateField, search });
+    return _get(`${BASE_SPEND}/FilterValues()?${q}`).then(r => r?.value ?? r ?? {});
   }
 
-  async function exportPOItems({ dateFrom, dateTo, dateField, filters, maxRows } = {}) {
-    const q = _qs({ dateFrom, dateTo, dateField, filters, maxRows });
+  async function exportPOItems({ dateFrom, dateTo, dateField, filters, maxRows, search } = {}) {
+    const q = _qs({ dateFrom, dateTo, dateField, filters, maxRows, search });
     const res = await fetch(`${BASE_SPEND}/ExportPOItems()?${q}`, { headers: { Accept: 'text/plain,application/json' } });
     if (!res.ok) throw new Error(`ExportPOItems → ${res.status}`);
     const text = await res.text();
-    // Strip OData JSON wrapper if present
     try {
       const json = JSON.parse(text);
       return json?.value ?? text;
@@ -88,45 +82,9 @@ sap.ui.define([], function () {
     }
   }
 
-  function purchaseOrderItems({ $filter, $top, $skip, $orderby, $select } = {}) {
-    const q = _qs({ $filter, $top, $skip, $orderby, $select });
+  function purchaseOrderItems({ $filter, $top, $skip, $orderby, $select, $search } = {}) {
+    const q = _qs({ $filter, $top, $skip, $orderby, $select, $search });
     return _get(`${BASE_SPEND}/PurchaseOrderItems?${q}`);
-  }
-
-  function purchaseOrders({ $filter, $top, $skip, $orderby, $select } = {}) {
-    const q = _qs({ $filter, $top, $skip, $orderby, $select });
-    return _get(`${BASE_SPEND}/PurchaseOrders?${q}`);
-  }
-
-  // ─── Alert Service ──────────────────────────────────────────────────────────
-
-  function getAlerts() {
-    return _get(`${BASE_ALERT}/Alerts`).then(r => r?.value ?? []);
-  }
-
-  function createAlert(data) {
-    return _post(`${BASE_ALERT}/Alerts`, data);
-  }
-
-  function updateAlert(id, data) {
-    return _patch(`${BASE_ALERT}/Alerts(${id})`, data);
-  }
-
-  function deleteAlert(id) {
-    return _delete(`${BASE_ALERT}/Alerts(${id})`);
-  }
-
-  function evaluateAlerts() {
-    return _post(`${BASE_ALERT}/EvaluateAlerts`, {});
-  }
-
-  function getAlertHistory(alertId) {
-    const f = alertId ? `?$filter=alert_ID eq ${alertId}&$orderby=triggeredAt desc&$top=20` : '?$orderby=triggeredAt desc&$top=50';
-    return _get(`${BASE_ALERT}/AlertHistory${f}`).then(r => r?.value ?? []);
-  }
-
-  function dismissAlert(alertId) {
-    return _post(`${BASE_ALERT}/DismissAlert`, { alertId });
   }
 
   // ─── Config Service ─────────────────────────────────────────────────────────
@@ -144,9 +102,8 @@ sap.ui.define([], function () {
   }
 
   return {
-    kpiSummary, spendByDimension, spendTrend, topSuppliers, alertCount,
-    exportPOItems, purchaseOrderItems, purchaseOrders,
-    getAlerts, createAlert, updateAlert, deleteAlert, evaluateAlerts, getAlertHistory, dismissAlert,
+    kpiSummary, spendByDimension, spendTrend, topSuppliers, filterValues,
+    exportPOItems, purchaseOrderItems,
     getConfig, saveConfig, testConnection,
   };
 });
