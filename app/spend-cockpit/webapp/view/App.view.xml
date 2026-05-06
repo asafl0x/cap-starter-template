@@ -19,7 +19,8 @@
         <Title text="ASAPIO Spend Lens" class="sl-brand-title" />
 
         <ToolbarSpacer />
-
+        
+        <Button icon="sap-icon://bell" type="Transparent" text="{alerts>/unreadCount}" press=".onNotificationsPress" tooltip="View Alerts" />
         <Button icon="sap-icon://action-settings" type="Transparent"
           press=".onSettingsPress" tooltip="Connection Setup" />
 
@@ -32,11 +33,9 @@
 
         <tnt:NavigationList>
           <tnt:NavigationListItem text="CPO Viewpoint" key="dashboard" icon="sap-icon://home" />
-          <tnt:NavigationListItem text="Drilldowns" icon="sap-icon://table-view" expanded="false">
-            <tnt:NavigationListItem text="Top Suppliers" key="nav-top-suppliers" />
-            <tnt:NavigationListItem text="Material Groups" key="nav-mat-group" />
-            <tnt:NavigationListItem text="All POs" key="nav-all-pos" />
-          </tnt:NavigationListItem>
+          <tnt:NavigationListItem text="Top Suppliers" key="nav-top-suppliers" icon="sap-icon://table-view" />
+          <tnt:NavigationListItem text="Material Groups" key="nav-mat-group" icon="sap-icon://grid" />
+          <tnt:NavigationListItem text="All POs" key="nav-all-pos" icon="sap-icon://list" />
         </tnt:NavigationList>
 
         <tnt:fixedItem>

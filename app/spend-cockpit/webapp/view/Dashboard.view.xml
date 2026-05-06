@@ -33,87 +33,82 @@
     <!-- ── Sticky Filter Bar ───────────────────────────────────── -->
     <f:header>
       <f:DynamicPageHeader pinnable="true">
-        <VBox class="sl-filter-bar">
+        <fb:FilterBar id="filterBar" search=".onApplyFilters" useToolbar="false" showGoOnFB="true"
+            xmlns:fb="sap.ui.comp.filterbar" class="sl-filter-bar">
+          <fb:filterGroupItems>
+            <fb:FilterGroupItem groupName="G1" name="DateRange" label="Date Period (required)" visibleInFilterBar="true">
+              <fb:control>
+                <HBox>
+                  <DateRangeSelection id="drpDate" delimiter=" – " displayFormat="dd.MM.yyyy" change=".onDateRangeChange" class="sl-date-range sapUiSmallMarginEnd" />
+                  <MenuButton text="Quick Dates">
+                    <menu>
+                      <Menu itemSelected=".onQuickDateSelect">
+                        <MenuItem text="Year to Date" key="ytd" />
+                        <MenuItem text="Current Month" key="c_month" />
+                        <MenuItem text="Last 3 Months" key="l_3_month" />
+                        <MenuItem text="Current Quarter" key="c_quarter" />
+                        <MenuItem text="Current Year" key="c_year" />
+                        <MenuItem text="Last Year" key="l_year" />
+                      </Menu>
+                    </menu>
+                  </MenuButton>
+                </HBox>
+              </fb:control>
+            </fb:FilterGroupItem>
+            <fb:FilterGroupItem groupName="G1" name="DateField" label="Date Field" visibleInFilterBar="true">
+              <fb:control>
+                <Select id="dateFieldSel" selectedKey="{state>/dateField}">
+                  <core:Item key="CreationDate" text="Creation Date" />
+                  <core:Item key="LastChangeDateTime" text="Last Changed" />
+                </Select>
+              </fb:control>
+            </fb:FilterGroupItem>
+            <fb:FilterGroupItem groupName="G1" name="Search" label="Search" visibleInFilterBar="true">
+              <fb:control>
+                <SearchField id="searchField" placeholder="PO, Requisitioner, Descriptions..." search=".onApplyFilters" />
+              </fb:control>
+            </fb:FilterGroupItem>
+            <fb:FilterGroupItem groupName="G2" name="CoCode" label="Company Code" visibleInFilterBar="true">
+              <fb:control>
+                <MultiComboBox id="filterCoCode" placeholder="All" />
+              </fb:control>
+            </fb:FilterGroupItem>
+            <fb:FilterGroupItem groupName="G2" name="POrg" label="Purchasing Org" visibleInFilterBar="true">
+              <fb:control>
+                <MultiComboBox id="filterPOrg" placeholder="All" />
+              </fb:control>
+            </fb:FilterGroupItem>
+            <fb:FilterGroupItem groupName="G2" name="PGrp" label="Purchasing Group" visibleInFilterBar="true">
+              <fb:control>
+                <MultiComboBox id="filterPGrp" placeholder="All" />
+              </fb:control>
+            </fb:FilterGroupItem>
+            <fb:FilterGroupItem groupName="G2" name="Plant" label="Plant" visibleInFilterBar="true">
+              <fb:control>
+                <MultiComboBox id="filterPlant" placeholder="All" />
+              </fb:control>
+            </fb:FilterGroupItem>
+            <fb:FilterGroupItem groupName="G2" name="Supplier" label="Supplier ID" visibleInFilterBar="true">
+              <fb:control>
+                <MultiComboBox id="filterSupplier" placeholder="All" />
+              </fb:control>
+            </fb:FilterGroupItem>
+            <fb:FilterGroupItem groupName="G2" name="MatGrp" label="Material Group" visibleInFilterBar="true">
+              <fb:control>
+                <MultiComboBox id="filterMatGrp" placeholder="All" />
+              </fb:control>
+            </fb:FilterGroupItem>
+            <fb:FilterGroupItem groupName="G2" name="POType" label="PO Type" visibleInFilterBar="true">
+              <fb:control>
+                <MultiComboBox id="filterPOType" placeholder="All" />
+              </fb:control>
+            </fb:FilterGroupItem>
+          </fb:filterGroupItems>
+        </fb:FilterBar>
 
-          <!-- Row 1: Date range (mandatory) + date field -->
-          <HBox alignItems="Center" wrap="Wrap" class="sl-filter-row">
-            <VBox class="sl-filter-item sl-filter-item--wide">
-              <Label text="Date Period (required)" design="Bold" class="sl-filter-label" />
-              <HBox>
-                <DateRangeSelection id="drpDate"
-                  delimiter=" – "
-                  displayFormat="dd.MM.yyyy"
-                  change=".onDateRangeChange"
-                  class="sl-date-range sapUiSmallMarginEnd" />
-                <MenuButton text="Quick Dates">
-                  <menu>
-                    <Menu itemSelected=".onQuickDateSelect">
-                      <MenuItem text="Year to Date" key="ytd" />
-                      <MenuItem text="Current Month" key="c_month" />
-                      <MenuItem text="Last 3 Months" key="l_3_month" />
-                      <MenuItem text="Current Quarter" key="c_quarter" />
-                      <MenuItem text="Current Year" key="c_year" />
-                      <MenuItem text="Last Year" key="l_year" />
-                    </Menu>
-                  </menu>
-                </MenuButton>
-              </HBox>
-            </VBox>
-            <VBox class="sl-filter-item">
-              <Label text="Date Field" class="sl-filter-label" />
-              <Select id="dateFieldSel" selectedKey="{state>/dateField}" width="180px">
-                <core:Item key="CreationDate"       text="Creation Date" />
-                <core:Item key="LastChangeDateTime" text="Last Changed" />
-              </Select>
-            </VBox>
-            <VBox class="sl-filter-item sl-filter-item--wide">
-              <Label text="Search" class="sl-filter-label" />
-              <SearchField id="searchField" placeholder="PO, Requisitioner, Descriptions..." search=".onApplyFilters" width="100%" />
-            </VBox>
-            <VBox class="sl-filter-item sl-filter-apply">
-              <Label text=" " class="sl-filter-label" />
-              <Button id="applyBtn" text="Apply" type="Emphasized"
-                press=".onApplyFilters" icon="sap-icon://filter" />
-            </VBox>
-          </HBox>
-
-          <!-- Row 2: Org + Supplier filters -->
-          <HBox alignItems="Center" wrap="Wrap" class="sl-filter-row">
-            <VBox class="sl-filter-item">
-              <Label text="Company Code" class="sl-filter-label" />
-              <MultiComboBox id="filterCoCode" placeholder="All" width="160px" />
-            </VBox>
-            <VBox class="sl-filter-item">
-              <Label text="Purchasing Org" class="sl-filter-label" />
-              <MultiComboBox id="filterPOrg" placeholder="All" width="160px" />
-            </VBox>
-            <VBox class="sl-filter-item">
-              <Label text="Purchasing Group" class="sl-filter-label" />
-              <MultiComboBox id="filterPGrp" placeholder="All" width="140px" />
-            </VBox>
-            <VBox class="sl-filter-item">
-              <Label text="Plant" class="sl-filter-label" />
-              <MultiComboBox id="filterPlant" placeholder="All" width="140px" />
-            </VBox>
-            <VBox class="sl-filter-item">
-              <Label text="Supplier ID" class="sl-filter-label" />
-              <MultiComboBox id="filterSupplier" placeholder="All" width="160px" />
-            </VBox>
-            <VBox class="sl-filter-item">
-              <Label text="Material Group" class="sl-filter-label" />
-              <MultiComboBox id="filterMatGrp" placeholder="All" width="160px" />
-            </VBox>
-            <VBox class="sl-filter-item">
-              <Label text="PO Type" class="sl-filter-label" />
-              <MultiComboBox id="filterPOType" placeholder="All" width="120px" />
-            </VBox>
-          </HBox>
-
-          <MessageStrip id="dateRequiredStrip"
+        <MessageStrip id="dateRequiredStrip"
             text="Please select a date range before applying filters."
             type="Warning" showIcon="true" visible="false" class="sl-filter-strip" />
-
-        </VBox>
       </f:DynamicPageHeader>
     </f:header>
 
@@ -130,12 +125,15 @@
             <Toolbar height="40px">
               <Title text="Monthly Spend Trend" level="H4" />
               <ToolbarSpacer />
-              <Select id="trendGroupBy" change=".onTrendGroupByChange" width="180px">
-                <core:Item key=""                       text="Total" />
-                <core:Item key="CompanyCode"            text="By Company Code" />
-                <core:Item key="PurchasingOrganization" text="By Purch. Org" />
-                <core:Item key="PurchasingGroup"        text="By Purch. Group" />
-              </Select>
+              <SegmentedButton id="trendGroupBy" selectedKey="" selectionChange=".onTrendGroupByChange" width="340px">
+                <items>
+                  <SegmentedButtonItem key=""                       text="Total" />
+                  <SegmentedButtonItem key="CompanyCode"            text="Company Code" />
+                  <SegmentedButtonItem key="PurchasingOrganization" text="Purch. Org" />
+                  <SegmentedButtonItem key="PurchasingGroup"        text="Purch. Group" />
+                </items>
+              </SegmentedButton>
+              <Button icon="sap-icon://add-process" text="Alert" press=".onCreateAlert" type="Transparent" tooltip="Create an Alert on this metric based on the current filters" />
               <Button icon="sap-icon://detail-view" text="PO List" press=".onTrendDrilldown"
                 type="Transparent" tooltip="Open full PO list for this period" />
             </Toolbar>

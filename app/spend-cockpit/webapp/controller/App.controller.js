@@ -1,6 +1,9 @@
 sap.ui.define([
-  'sap/ui/core/mvc/Controller'
-], function (Controller) {
+  'sap/ui/core/mvc/Controller',
+  'sap/ui/model/json/JSONModel',
+  'sap/ui/core/Fragment',
+  'spendlens/cockpit/lib/ApiClient'
+], function (Controller, JSONModel, Fragment, Api) {
   'use strict';
 
   return Controller.extend('spendlens.cockpit.controller.App', {
@@ -8,6 +11,56 @@ sap.ui.define([
     onInit() {
       const router = this.getOwnerComponent().getRouter();
       router.attachRouteMatched(this._onRouteMatched, this);
+      
+      const alertsModel = new JSONModel({ unreadCount: 0, items: [] });
+      this.getOwnerComponent().setModel(alertsModel, 'alerts');
+      this._pollAlerts();
+    },
+
+    async _pollAlerts() {
+      try {
+        await Api.evaluateAlerts();
+        const history = await Api.getAlertHistory();
+        const unread = (history?.value || []).filter(a => a.isTriggered);
+        const alertsModel = this.getOwnerComponent().getModel('alerts');
+        alertsModel.setProperty('/items', unread);
+        alertsModel.setProperty('/unreadCount', unread.length || '');
+      } catch (e) {
+        console.error("Alert poll failed", e);
+      }
+      setTimeout(() => this._pollAlerts(), 60000); // refresh every minute
+    },
+
+    async onNotificationsPress(evt) {
+      const button = evt.getSource();
+      if (!this._notifPopover) {
+        this._notifPopover = await Fragment.load({
+          name: "spendlens.cockpit.view.NotificationsPopover",
+          controller: this
+        });
+        this.getView().addDependent(this._notifPopover);
+      }
+      this._pollAlerts();
+      this._notifPopover.openBy(button);
+    },
+
+    async onDismissAlert(evt) {
+      const item = evt.getSource();
+      const ctx = item.getBindingContext('alerts');
+      const alertId = ctx.getProperty('ID'); // Note ID might be lowercase id depending on CAP schema
+      
+      this._notifPopover.setBusy(true);
+      try {
+        await Api.dismissAlert(alertId);
+        await this._pollAlerts();
+      } catch (e) {
+        sap.m.MessageToast.show("Could not dismiss alert");
+      }
+      this._notifPopover.setBusy(false);
+    },
+
+    onRefreshAlerts() {
+      this._pollAlerts();
     },
 
     // ── Routing ──────────────────────────────────────────────────

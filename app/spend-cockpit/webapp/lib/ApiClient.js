@@ -54,8 +54,8 @@ sap.ui.define([], function () {
     return _get(`${BASE_SPEND}/SpendByDimension()?${q}`);
   }
 
-  function spendTrend({ dateFrom, dateTo, dateField, groupBy, search } = {}) {
-    const q = _qs({ dateFrom, dateTo, dateField, groupBy, search });
+  function spendTrend({ dateFrom, dateTo, dateField, groupBy, filters, search } = {}) {
+    const q = _qs({ dateFrom, dateTo, dateField, groupBy, filters, search });
     return _get(`${BASE_SPEND}/SpendTrend()?${q}`);
   }
 
@@ -101,9 +101,35 @@ sap.ui.define([], function () {
     return _post(`${BASE_CONFIG}/TestConnection`, {});
   }
 
+  // ─── Alert Service ──────────────────────────────────────────────────────────
+
+  const BASE_ALERTS = '/alerts';
+
+  function getAlerts({ $filter } = {}) {
+    const q = _qs({ $filter });
+    return _get(`${BASE_ALERTS}/Alerts${q ? '?' + q : ''}`);
+  }
+
+  function getAlertHistory() {
+    return _get(`${BASE_ALERTS}/AlertHistory?$expand=alert&$orderby=triggeredAt desc&$top=50`);
+  }
+
+  function createAlert(body) {
+    return _post(`${BASE_ALERTS}/Alerts`, body);
+  }
+
+  function dismissAlert(alertId) {
+    return _post(`${BASE_ALERTS}/AlertHistory(${alertId})/AlertService.DismissAlert`, {});
+  }
+  
+  function evaluateAlerts() {
+    return _post(`${BASE_ALERTS}/EvaluateAlerts`, {});
+  }
+
   return {
     kpiSummary, spendByDimension, spendTrend, topSuppliers, filterValues,
     exportPOItems, purchaseOrderItems,
     getConfig, saveConfig, testConnection,
+    getAlerts, getAlertHistory, createAlert, dismissAlert, evaluateAlerts
   };
 });

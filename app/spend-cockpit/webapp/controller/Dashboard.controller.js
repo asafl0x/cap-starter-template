@@ -86,14 +86,14 @@
 
     // ── Filter bar handlers ────────────────────────────────────────
 
-    onApplyFilters() {
+    _syncFilterStateFromControls() {
       const drp   = this.byId('drpDate');
       const from  = drp?.getDateValue();
       const to    = drp?.getSecondDateValue();
 
       if (!from || !to) {
         this.byId('dateRequiredStrip').setVisible(true);
-        return;
+        return false;
       }
       this.byId('dateRequiredStrip').setVisible(false);
 
@@ -114,6 +114,12 @@
         PurchaseOrderType:       this.byId('filterPOType').getSelectedKeys()
       };
       state.setProperty('/activeFilters', af);
+
+      return true;
+    },
+
+    onApplyFilters() {
+      if (!this._syncFilterStateFromControls()) return;
 
       this._load();
     },
@@ -150,6 +156,7 @@
     },
 
     onRefresh() {
+      if (!this._syncFilterStateFromControls()) return;
       this._filterValuesLoaded = false;
       this._loadFilterValues().then(() => { this._filterValuesLoaded = true; });
       this._load();
@@ -204,6 +211,67 @@
 
     onTrendDrilldown() {
       this._navToDrilldown('', '', 'Monthly Trend');
+    },
+
+    async onCreateAlert() {
+      if (!this._alertDialog) {
+        this._alertDialog = await sap.ui.core.Fragment.load({
+          id: this.getView().getId(),
+          name: "spendlens.cockpit.view.CreateAlert",
+          controller: this
+        });
+        this.getView().addDependent(this._alertDialog);
+      }
+      
+      const { filters } = this._params();
+      let filtersText = "Global (All Data)";
+      if (filters && filters !== '{}') {
+        const parsed = JSON.parse(filters);
+        const parts = Object.entries(parsed).map(([k, v]) => `${k}: ${v.join(', ')}`);
+        if (parts.length) filtersText = parts.join(' | ');
+      }
+      
+      const alertModel = new sap.ui.model.json.JSONModel({
+        filtersStr: filters,
+        filtersText: filtersText
+      });
+      this._alertDialog.setModel(alertModel, 'alert');
+      
+      this._alertDialog.open();
+    },
+
+    async onSaveAlert() {
+      const metric = this.byId("alertMetric").getSelectedKey() || "SpendAmount";
+      const op = this.byId("alertOperator").getSelectedKey() || "Gt";
+      const threshold = parseFloat(this.byId("alertThreshold").getValue());
+      
+      if (isNaN(threshold)) {
+        sap.m.MessageToast.show("Please enter a valid threshold");
+        return;
+      }
+
+      this._alertDialog.setBusy(true);
+      try {
+        const filtersStr = this._alertDialog.getModel('alert').getProperty('/filtersStr');
+        // If there's a dimension mapping, map it. The metric is hardcoded here to simply demonstrate capability on the Trend view.
+        await Api.createAlert({
+          label: `Spend Trend > ${threshold}`,
+          metric: metric,
+          dimension: 'Global',       // could be extracted from groupBy
+          dimensionValue: 'All',     // could be extracted from grouping
+          threshold: threshold,
+          isActive: true
+        });
+        sap.m.MessageToast.show("Alert created successfully");
+        this._alertDialog.close();
+      } catch(e) {
+        sap.m.MessageToast.show("Error creating alert");
+      }
+      this._alertDialog.setBusy(false);
+    },
+
+    onCancelAlert() {
+      if (this._alertDialog) this._alertDialog.close();
     },
 
     onMatGrpDrilldown() {
@@ -337,39 +405,73 @@
       box.destroyItems();
       const cur = kpi.currency || 'EUR';
 
-      this._addTile(box, 'Total Spend',         Fmt.compact(kpi.totalNetAmount, cur),
-        `${kpi.totalPOCount || 0} POs`,          'sap-icon://money-bills',       'None');
-      this._addTile(box, 'Open PO Value',        Fmt.compact(kpi.openPOValue, cur),
-        'Not yet invoiced',                       'sap-icon://open-folder',       'None');
-      this._addTile(box, 'Pending Release',      Fmt.compact(kpi.pendingReleaseValue, cur),
-        `${kpi.pendingReleaseCount || 0} POs`,   'sap-icon://pending',           'Critical');
-      this._addTile(box, 'Invoice Backlog',      Fmt.compact(kpi.outstandingInvoiceValue, cur),
-        'GR done, not invoiced',                  'sap-icon://document',          'Critical');
-      this._addTile(box, 'Cash Disc. Opp.',      Fmt.compact(kpi.cashDiscountOpportunity, cur),
-        'Potential saving',                       'sap-icon://badge',             'Good');
-      this._addTile(box, 'Down Pmt. Exposure',   Fmt.compact(kpi.downPaymentExposure, cur),
-        '',                                       'sap-icon://payment-approval',  'None');
-      this._addTile(box, 'Overdue POs',          Fmt.number(kpi.overduePOCount),
-        Fmt.compact(kpi.overduePOValue, cur),     'sap-icon://alert',             kpi.overduePOCount > 0 ? 'Error' : 'Good');
+      // Keep metrics array for export usage
+      const state = this.getOwnerComponent().getModel('state');
+      const metricsData = [];
+
+      const addMetric = (label, valueRaw, sub, icon, stateColor, isCompact = false) => {
+        const NumberFormat = sap.ui.core.format.NumberFormat;
+        const oFormat = NumberFormat.getCurrencyInstance({ showMeasure: false, style: isCompact ? "short" : "standard" });
+        const valFormatted = oFormat.format(valueRaw, cur);
+        
+        let scale = cur;
+        let valueStr = valFormatted;
+        
+        // Extract the short scale letter from SAP UI5 formatter since showMeasure is false
+        const match = valFormatted.match(/([a-zA-Z]+)$/);
+        if (match) {
+           scale = match[1] + ' ' + cur;
+           valueStr = valFormatted.replace(match[1], '').trim();
+        }
+
+        metricsData.push({ label, value: valueStr + ' ' + scale, sub, color: stateColor });
+        this._addTile(box, label, valueStr, sub, icon, stateColor, scale);
+      };
+
+      addMetric('Total Spend',         kpi.totalNetAmount,
+        `${kpi.totalPOCount || 0} POs`,          'sap-icon://money-bills',       'None', true);
+      addMetric('Open PO Value',        kpi.openPOValue,
+        'Not yet invoiced',                       'sap-icon://open-folder',       'None', true);
+      addMetric('Pending Release',      kpi.pendingReleaseValue,
+        `${kpi.pendingReleaseCount || 0} POs`,   'sap-icon://pending',           'Critical', true);
+      addMetric('Invoice Backlog',      kpi.outstandingInvoiceValue,
+        'GR done, not invoiced',                  'sap-icon://document',          'Critical', true);
+      addMetric('Cash Disc. Opp.',      kpi.cashDiscountOpportunity,
+        'On open invoices',                       'sap-icon://lead',              'Good', true);
+      addMetric('Overdue Deliveries',   kpi.overdueDeliveryValue,
+        `${kpi.overdueDeliveryCount || 0} POs`,  'sap-icon://history',           'Error', true);
+        
+      state.setProperty('/kpis', metricsData);
     },
 
-    _addTile(box, header, value, footer, icon, valueColor) {
-      const tile = new GenericTile({
-        header:      header,
-        headerImage: icon,
-        frameType:   'TwoByOne',
-        press:       evt => this._onKpiTilePress(evt, header),
-        tileContent: [new TileContent({
-          footer:  footer || '',
-          content: new NumericContent({
-            value:       String(value || '—'),
-            valueColor:  valueColor,
-            withMargin:  false,
-            scale:       ''
+    _addTile(box, title, val, info, icon, stateCol, scale) {
+      // Map basic 'Critical' / 'Error' / 'Good' UI states to standard tile value colors
+      let valueColor = sap.m.ValueColor.Neutral;
+      if (stateCol === 'Error') valueColor = sap.m.ValueColor.Error;
+      if (stateCol === 'Critical') valueColor = sap.m.ValueColor.Critical;
+      if (stateCol === 'Good') valueColor = sap.m.ValueColor.Good;
+
+      const tile = new sap.m.GenericTile({
+        header: title,
+        subheader: info,
+        frameType: "OneByOne",
+        press: evt => this._onKpiTilePress(evt, title),
+        tileContent: [
+          new sap.m.TileContent({
+            content: [
+              new sap.m.NumericContent({
+                value: val,
+                scale: scale || '',
+                icon: icon,
+                valueColor: valueColor,
+                indicator: 'None', // We don't have trend arrows natively yet
+                withMargin: false
+              })
+            ]
           })
-        })]
+        ]
       });
-      tile.addStyleClass('sl-kpi-tile');
+      tile.addStyleClass("sapUiTinyMarginEnd sapUiTinyMarginBottom sapUiTinyMarginTop");
       box.addItem(tile);
     },
 
@@ -439,7 +541,9 @@
       const dim = this.byId('dimSelect')?.getSelectedKey() || 'CompanyCode';
       try {
         const raw  = await Api.spendByDimension({ ...this._params(), dimension: dim });
-        const rows = (raw?.value ?? raw ?? []).slice(0, 15);
+        const rows = (raw?.value ?? raw ?? [])
+          .sort((a, b) => Number(b?.netAmount || 0) - Number(a?.netAmount || 0))
+          .slice(0, 15);
         this._waitForCanvas('dimChart', () => this._drawDim(rows, dim));
       } catch (e) { console.warn('Dim:', e.message); }
     },
@@ -481,8 +585,10 @@
       if (!list) return;
       list.setBusy(true);
       try {
-        const raw   = await Api.topSuppliers({ ...this._params(), top: 10 });
-        const rows  = raw?.value ?? raw ?? [];
+        const raw   = await Api.topSuppliers({ ...this._params() });
+        const rows  = (raw?.value ?? raw ?? [])
+          .sort((a, b) => Number(b?.netAmount || 0) - Number(a?.netAmount || 0))
+          .slice(0, 10);
         const total = rows.reduce((s, r) => s + (r.netAmount || 0), 0);
         list.destroyItems();
         rows.forEach((r, i) => {
@@ -508,7 +614,9 @@
     async _loadCategory() {
       try {
         const raw  = await Api.spendByDimension({ ...this._params(), dimension: 'MaterialGroup' });
-        const rows = (raw?.value ?? raw ?? []).slice(0, 12);
+        const rows = (raw?.value ?? raw ?? [])
+          .sort((a, b) => Number(b?.netAmount || 0) - Number(a?.netAmount || 0))
+          .slice(0, 12);
         this._waitForCanvas('catChart', () => this._drawDoughnut('catChart', rows, 'MaterialGroup'));
       } catch (e) { console.warn('Category:', e.message); }
     },
@@ -516,7 +624,9 @@
     async _loadType() {
       try {
         const raw  = await Api.spendByDimension({ ...this._params(), dimension: 'PurchaseOrderType' });
-        const rows = (raw?.value ?? raw ?? []).slice(0, 10);
+        const rows = (raw?.value ?? raw ?? [])
+          .sort((a, b) => Number(b?.netAmount || 0) - Number(a?.netAmount || 0))
+          .slice(0, 10);
         this._waitForCanvas('typeChart', () => this._drawDoughnut('typeChart', rows, 'PurchaseOrderType'));
       } catch (e) { console.warn('Type:', e.message); }
     },

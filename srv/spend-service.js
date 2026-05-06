@@ -207,15 +207,18 @@ module.exports = class SpendService extends cds.ApplicationService {
   // ─── Function implementations ──────────────────────────────────────────────
 
   async _kpiSummary(req) {
-    const { dateFrom, dateTo, dateField = 'CreationDate', filters = '{}' } = req.data;
+    const { dateFrom, dateTo, dateField = 'CreationDate', filters = '{}', search = '' } = req.data;
     const extra = this._parseFilters(filters);
     const scope = await this._buildScopeFilter(req);
-    const cacheKey = await this._cacheKey('kpi', { dateFrom, dateTo, dateField, extra }, req);
+    const cacheKey = await this._cacheKey('kpi', { dateFrom, dateTo, dateField, extra, search }, req);
 
     const cached = kpiCache.get(cacheKey);
     if (cached && !req.headers?.['x-spend-refresh']) return cached;
 
-    const headerFilter = this._buildFilter({ dateFrom, dateTo, dateField, extraFilters: extra, scopeFilter: scope });
+    const headerFilters = this._pickFilters(extra, ['CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'Supplier', 'PurchaseOrderType']);
+    const itemFilters = this._pickFilters(extra, ['Plant', 'MaterialGroup']);
+    const baseHeaderFilter = this._buildFilter({ dateFrom, dateTo, dateField, extraFilters: headerFilters, scopeFilter: scope });
+    const headerFilter = this._withSearchFilter(baseHeaderFilter, search, ['PurchaseOrder', 'Supplier', 'CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'PurchaseOrderType']);
 
     const headerRows = await this._fetchAllOdata('PurchaseOrder', {
       $filter: headerFilter,
@@ -225,6 +228,7 @@ module.exports = class SpendService extends cds.ApplicationService {
     const itemRows = await this._fetchItemsByPurchaseOrders(poSet,
       'PurchaseOrder,NetAmount,GrossAmount,DocumentCurrency,InvoiceIsExpected,IsFinallyInvoiced,IsCompletelyDelivered,IsOrderAcknRqd,GoodsReceiptLatestCreationDate'
     );
+    const filteredItems = this._applyRowFilters(itemRows, itemFilters);
     cds.log('spend-service').info(`KPI aggregation rows: headers=${headerRows.length}, poSet=${poSet.size}, items=${itemRows.length}`);
 
     const poTotals = new Map();
@@ -238,7 +242,7 @@ module.exports = class SpendService extends cds.ApplicationService {
     let overdueValue = 0;
     const today = new Date().toISOString().split('T')[0];
 
-    for (const r of itemRows) {
+    for (const r of filteredItems) {
       const po = r.PurchaseOrder;
       const net = Number(r.NetAmount || 0);
       totalNet += net;
@@ -280,7 +284,7 @@ module.exports = class SpendService extends cds.ApplicationService {
       overduePOCount:          poOverdue.size,
       overduePOValue:          overdueValue,
       unacknowledgedPOCount:   poUnack.size,
-      totalPOCount:            new Set(itemRows.map(r => r.PurchaseOrder)).size,
+      totalPOCount:            new Set(filteredItems.map(r => r.PurchaseOrder)).size,
       currency:                extra.DocumentCurrency || headerRows[0]?.DocumentCurrency || itemRows[0]?.DocumentCurrency || 'EUR',
     };
 
@@ -289,10 +293,10 @@ module.exports = class SpendService extends cds.ApplicationService {
   }
 
   async _spendByDimension(req) {
-    const { dimension, dateFrom, dateTo, dateField = 'CreationDate', filters = '{}' } = req.data;
+    const { dimension, dateFrom, dateTo, dateField = 'CreationDate', filters = '{}', search = '' } = req.data;
     const extra = this._parseFilters(filters);
     const scope = await this._buildScopeFilter(req);
-    const cacheKey = await this._cacheKey('spendByDim', { dimension, dateFrom, dateTo, dateField, extra }, req);
+    const cacheKey = await this._cacheKey('spendByDim', { dimension, dateFrom, dateTo, dateField, extra, search }, req);
 
     const cached = kpiCache.get(cacheKey);
     if (cached && !req.headers?.['x-spend-refresh']) return cached;
@@ -300,13 +304,17 @@ module.exports = class SpendService extends cds.ApplicationService {
     const dim = dimension || 'CompanyCode';
     const headerDims = new Set(['CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'Supplier', 'PurchaseOrderType']);
     let rows = [];
-    const headerFilter = this._buildFilter({ dateFrom, dateTo, dateField, extraFilters: extra, scopeFilter: scope });
+    const headerFilters = this._pickFilters(extra, ['CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'Supplier', 'PurchaseOrderType']);
+    const itemFilters = this._pickFilters(extra, ['Plant', 'MaterialGroup']);
+    const baseHeaderFilter = this._buildFilter({ dateFrom, dateTo, dateField, extraFilters: headerFilters, scopeFilter: scope });
+    const headerFilter = this._withSearchFilter(baseHeaderFilter, search, ['PurchaseOrder', 'Supplier', 'CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'PurchaseOrderType']);
     const headerRows = await this._fetchAllOdata('PurchaseOrder', {
       $filter: headerFilter,
       $select: `PurchaseOrder,CompanyCode,PurchasingOrganization,PurchasingGroup,Supplier,PurchaseOrderType,DocumentCurrency`
     });
     const poSet = new Set(headerRows.map(h => h.PurchaseOrder).filter(Boolean));
-    const items = await this._fetchItemsByPurchaseOrders(poSet, `PurchaseOrder,${headerDims.has(dim) ? '' : `${dim},`}NetAmount,DocumentCurrency`.replace(',,', ','));
+    const itemsRaw = await this._fetchItemsByPurchaseOrders(poSet, `PurchaseOrder,${headerDims.has(dim) ? '' : `${dim},`}NetAmount,DocumentCurrency,Plant,MaterialGroup`.replace(',,', ','));
+    const items = this._applyRowFilters(itemsRaw, itemFilters);
 
     if (headerDims.has(dim)) {
       const po2dim = new Map(headerRows.map(h => [h.PurchaseOrder, h[dim] || '']));
@@ -350,21 +358,26 @@ module.exports = class SpendService extends cds.ApplicationService {
   }
 
   async _spendTrend(req) {
-    const { dateFrom, dateTo, dateField = 'CreationDate', groupBy = '' } = req.data;
+    const { dateFrom, dateTo, dateField = 'CreationDate', groupBy = '', filters = '{}', search = '' } = req.data;
+    const extra = this._parseFilters(filters);
     const scope = await this._buildScopeFilter(req);
-    const cacheKey = await this._cacheKey('trend', { dateFrom, dateTo, dateField, groupBy }, req);
+    const cacheKey = await this._cacheKey('trend', { dateFrom, dateTo, dateField, groupBy, extra, search }, req);
 
     const cached = kpiCache.get(cacheKey);
     if (cached && !req.headers?.['x-spend-refresh']) return cached;
 
-    const headerFilter = this._buildFilter({ dateFrom, dateTo, dateField, scopeFilter: scope });
+    const headerFilters = this._pickFilters(extra, ['CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'Supplier', 'PurchaseOrderType']);
+    const itemFilters = this._pickFilters(extra, ['Plant', 'MaterialGroup']);
+    const baseHeaderFilter = this._buildFilter({ dateFrom, dateTo, dateField, extraFilters: headerFilters, scopeFilter: scope });
+    const headerFilter = this._withSearchFilter(baseHeaderFilter, search, ['PurchaseOrder', 'Supplier', 'CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'PurchaseOrderType']);
 
     const headers = await this._fetchAllOdata('PurchaseOrder', {
       $filter: headerFilter,
       $select: `PurchaseOrder,CreationDate,LastChangeDateTime${groupBy ? `,${groupBy}` : ''}`
     });
     const poSet = new Set(headers.map(h => h.PurchaseOrder).filter(Boolean));
-    const items = await this._fetchItemsByPurchaseOrders(poSet, 'PurchaseOrder,NetAmount,DocumentCurrency');
+    const itemsRaw = await this._fetchItemsByPurchaseOrders(poSet, 'PurchaseOrder,NetAmount,DocumentCurrency,Plant,MaterialGroup');
+    const items = this._applyRowFilters(itemsRaw, itemFilters);
     const po2group = new Map(headers.map(h => [h.PurchaseOrder, groupBy ? (h[groupBy] || '') : '']));
     const po2date = new Map(headers.map(h => [h.PurchaseOrder, this._headerDateValue(h, dateField)]));
     const agg = new Map();
@@ -400,18 +413,22 @@ module.exports = class SpendService extends cds.ApplicationService {
   }
 
   async _topSuppliers(req) {
-    const { dateFrom, dateTo, dateField = 'CreationDate', top = 10, filters = '{}' } = req.data;
+    const { dateFrom, dateTo, dateField = 'CreationDate', filters = '{}', search = '' } = req.data;
     const extra = this._parseFilters(filters);
     const scope = await this._buildScopeFilter(req);
-    const cacheKey = await this._cacheKey('topSuppliers', { dateFrom, dateTo, dateField, top, extra }, req);
+    const cacheKey = await this._cacheKey('topSuppliers', { dateFrom, dateTo, dateField, extra, search }, req);
 
     const cached = kpiCache.get(cacheKey);
     if (cached && !req.headers?.['x-spend-refresh']) return cached;
 
-    const headerFilter = this._buildFilter({ dateFrom, dateTo, dateField, extraFilters: extra, scopeFilter: scope });
+    const headerFilters = this._pickFilters(extra, ['CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'Supplier', 'PurchaseOrderType']);
+    const itemFilters = this._pickFilters(extra, ['Plant', 'MaterialGroup']);
+    const baseHeaderFilter = this._buildFilter({ dateFrom, dateTo, dateField, extraFilters: headerFilters, scopeFilter: scope });
+    const headerFilter = this._withSearchFilter(baseHeaderFilter, search, ['PurchaseOrder', 'Supplier', 'CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'PurchaseOrderType']);
     const headers = await this._fetchAllOdata('PurchaseOrder', { $filter: headerFilter, $select: 'PurchaseOrder,Supplier' });
     const poSet = new Set(headers.map(h => h.PurchaseOrder).filter(Boolean));
-    const items = await this._fetchItemsByPurchaseOrders(poSet, 'PurchaseOrder,NetAmount,DocumentCurrency');
+    const itemsRaw = await this._fetchItemsByPurchaseOrders(poSet, 'PurchaseOrder,NetAmount,DocumentCurrency,Plant,MaterialGroup');
+    const items = this._applyRowFilters(itemsRaw, itemFilters);
 
     const po2sup = new Map(headers.map(h => [h.PurchaseOrder, h.Supplier || '']));
     const agg = new Map();
@@ -424,7 +441,7 @@ module.exports = class SpendService extends cds.ApplicationService {
       agg.set(supplier, cur);
     }
 
-    const rows = [...agg.values()].sort((a, b) => b.netAmount - a.netAmount).slice(0, top);
+    const rows = [...agg.values()].sort((a, b) => b.netAmount - a.netAmount);
     const total = rows.reduce((s, r) => s + r.netAmount, 0);
     const result = rows.map(r => ({
       supplier: r.supplier,
@@ -542,6 +559,33 @@ module.exports = class SpendService extends cds.ApplicationService {
 
   _parseFilters(filtersJson) {
     try { return JSON.parse(filtersJson) || {}; } catch { return {}; }
+  }
+
+  _pickFilters(allFilters, allowedKeys) {
+    const allowed = new Set(allowedKeys || []);
+    const picked = {};
+    Object.entries(allFilters || {}).forEach(([k, v]) => {
+      if (allowed.has(k)) picked[k] = v;
+    });
+    return picked;
+  }
+
+  _applyRowFilters(rows, filters) {
+    const entries = Object.entries(filters || {}).filter(([, vals]) => Array.isArray(vals) && vals.length);
+    if (!entries.length) return rows;
+    return (rows || []).filter(row => entries.every(([k, vals]) => vals.includes(row[k])));
+  }
+
+  _escapeODataString(v) {
+    return String(v || '').replace(/'/g, "''");
+  }
+
+  _withSearchFilter(baseFilter, search, fields) {
+    const s = (search || '').trim();
+    if (!s) return baseFilter;
+    const safe = this._escapeODataString(s);
+    const clause = `(${(fields || []).map(f => `contains(${f},'${safe}')`).join(' or ')})`;
+    return baseFilter ? `${baseFilter} and ${clause}` : clause;
   }
 
   _pick(response, field, fallback) {
