@@ -16,6 +16,11 @@
         <Image src="css/2025.1.ASAPIO_Box_150x150.png" class="sl-header-logo" tooltip="ASAPIO"/>
         <Title text="SpendLens" class="sl-brand-title" titleStyle="H5"/>
         <ToolbarSpacer/>
+        <ObjectStatus id="sysStatus" text="{state>/destinationName}"
+          state="{state>/sysState}" icon="{state>/sysIcon}"
+          tooltip="{state>/sysTooltip}" class="sl-sys-status"/>
+        <Text id="sysRequests" text="{state>/requestCountDisplay}"
+          class="sl-sys-requests"/>
         <Button id="alertBtn" icon="sap-icon://bell" type="Transparent"
           text="{state>/alertCount}" press=".onAlertsPress"
           tooltip="Active alerts"/>
@@ -29,8 +34,8 @@
       <tnt:SideNavigation id="sideNav" itemSelect=".onNavItemSelect">
         <tnt:NavigationList>
           <tnt:NavigationListItem text="Dashboard"  key="dashboard"  icon="sap-icon://home"/>
-          <tnt:NavigationListItem text="Analytics"  key="analytics"  icon="sap-icon://chart-bar-rank"/>
-          <tnt:NavigationListItem text="PO Monitor" key="pomonitor"  icon="sap-icon://detail-view"/>
+          <tnt:NavigationListItem text="Analytics"  key="analytics"  icon="sap-icon://bar-chart"/>
+          <tnt:NavigationListItem text="PO Monitor" key="pomonitor"  icon="sap-icon://table-view"/>
           <tnt:NavigationListItem text="Suppliers"  key="suppliers"  icon="sap-icon://supplier"/>
           <tnt:NavigationListItem text="Alerts"     key="alerts"     icon="sap-icon://alert"/>
         </tnt:NavigationList>
@@ -76,13 +81,15 @@
 
             <ToolbarSeparator/>
 
-            <!-- Dimension filters — populated programmatically -->
-            <MultiComboBox id="mcbCompanyCode"     placeholder="Company Code"    width="160px" selectionChange=".onFilterChange"/>
-            <MultiComboBox id="mcbPurchasingOrg"   placeholder="Purchasing Org"  width="160px" selectionChange=".onFilterChange"/>
-            <MultiComboBox id="mcbPurchasingGroup" placeholder="Purch. Group"    width="148px" selectionChange=".onFilterChange"/>
-            <MultiComboBox id="mcbPlant"           placeholder="Plant"           width="120px" selectionChange=".onFilterChange"/>
-            <MultiComboBox id="mcbSupplier"        placeholder="Supplier"        width="148px" selectionChange=".onFilterChange"/>
-            <MultiComboBox id="mcbMaterialGroup"   placeholder="Material Group"  width="148px" selectionChange=".onFilterChange"/>
+            <!-- Dimension filters (order: Company Code, Plant, Purch. Org, Purch. Group, Material Group, PO Type, Supplier, Requestor) -->
+            <MultiComboBox id="mcbCompanyCode"       placeholder="Company Code"    width="156px" selectionChange=".onFilterChange"/>
+            <MultiComboBox id="mcbPlant"             placeholder="Plant"           width="116px" selectionChange=".onFilterChange"/>
+            <MultiComboBox id="mcbPurchasingOrg"     placeholder="Purchasing Org"  width="148px" selectionChange=".onFilterChange"/>
+            <MultiComboBox id="mcbPurchasingGroup"   placeholder="Purch. Group"    width="140px" selectionChange=".onFilterChange"/>
+            <MultiComboBox id="mcbMaterialGroup"     placeholder="Material Group"  width="148px" selectionChange=".onFilterChange"/>
+            <MultiComboBox id="mcbPurchaseOrderType" placeholder="PO Type"         width="120px" selectionChange=".onFilterChange"/>
+            <MultiComboBox id="mcbSupplier"          placeholder="Supplier"        width="172px" selectionChange=".onFilterChange"/>
+            <MultiComboBox id="mcbRequestor"         placeholder="Requestor"       width="148px" selectionChange=".onFilterChange"/>
 
             <ToolbarSpacer/>
             <Button id="btnApply" text="Apply" type="Emphasized"

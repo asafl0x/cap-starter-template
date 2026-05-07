@@ -136,13 +136,31 @@ service SpendService {
     currency                : String(5);
   }
 
+  /** ID + display name pair for supplier/requestor filter entries. */
+  type PartnerEntry {
+    id   : String;
+    name : String;
+  }
+
   type FilterValuesResult {
     companyCodes       : array of String;
+    plants             : array of String;
     purchasingOrgs     : array of String;
     purchasingGroups   : array of String;
-    purchaseOrderTypes : array of String;
-    suppliers          : array of String;
-    plants             : array of String;
     materialGroups     : array of String;
+    purchaseOrderTypes : array of String;
+    suppliers          : array of PartnerEntry;
+    requestors         : array of PartnerEntry;
+  }
+
+  /** Current destination name, connection status, and S/4 API request counters. */
+  @readonly
+  function SystemInfo() returns SystemInfoResult;
+
+  type SystemInfoResult {
+    destinationName     : String;
+    status              : String;   // 'connected' | 'error' | 'unknown'
+    requestCountSession : Integer;
+    requestCountToday   : Integer;
   }
 }

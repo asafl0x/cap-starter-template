@@ -108,6 +108,11 @@ sap.ui.define([], function () {
       .then(r => r?.value ?? r ?? {});
   }
 
+  function systemInfo() {
+    return _get(`${BASE_SPEND}/SystemInfo()`)
+      .then(r => r?.value ?? r ?? {});
+  }
+
   async function exportPOItems({ dateFrom, dateTo, dateField, filters, maxRows, search } = {}) {
     const url = _fn(`${BASE_SPEND}/ExportPOItems`, { dateFrom, dateTo, dateField, filters, maxRows, search });
     const res = await fetch(url, {
@@ -184,7 +189,7 @@ sap.ui.define([], function () {
   }
 
   return {
-    kpiSummary, spendByDimension, spendTrend, topSuppliers, filterValues,
+    kpiSummary, spendByDimension, spendTrend, topSuppliers, filterValues, systemInfo,
     exportPOItems, purchaseOrders, purchaseOrderItems, accountAssignments,
     getConfig, saveConfig, testConnection, listDestinations,
     getAlerts, getAlertHistory, createAlert, updateAlert, deleteAlert,

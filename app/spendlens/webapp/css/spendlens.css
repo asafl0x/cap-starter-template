@@ -386,3 +386,7 @@
 .sl-btn-ghost:hover  { background: var(--sl-bg); }
 .sl-btn-danger   { background: none; color: var(--sl-error); border-color: var(--sl-error); }
 .sl-btn-danger:hover { background: var(--sl-error-bg); }
+
+/* ── Header system info ──────────────────────────────────────────────────── */
+.sl-sys-status { margin-right: 4px; }
+.sl-sys-requests { font-size: 12px; color: rgba(255,255,255,.65); margin-right: 8px; white-space: nowrap; }

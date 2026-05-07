@@ -8,20 +8,24 @@ sap.ui.define([
 
   const DIM_LABELS = {
     CompanyCode:            'Company Code',
+    Plant:                  'Plant',
     PurchasingOrganization: 'Purch. Org',
     PurchasingGroup:        'Purch. Group',
-    Plant:                  'Plant',
+    MaterialGroup:          'Material Group',
+    PurchaseOrderType:      'PO Type',
     Supplier:               'Supplier',
-    MaterialGroup:          'Material Group'
+    Requestor:              'Requestor',
   };
 
   const MCB_MAP = {
     CompanyCode:            'mcbCompanyCode',
+    Plant:                  'mcbPlant',
     PurchasingOrganization: 'mcbPurchasingOrg',
     PurchasingGroup:        'mcbPurchasingGroup',
-    Plant:                  'mcbPlant',
+    MaterialGroup:          'mcbMaterialGroup',
+    PurchaseOrderType:      'mcbPurchaseOrderType',
     Supplier:               'mcbSupplier',
-    MaterialGroup:          'mcbMaterialGroup'
+    Requestor:              'mcbRequestor',
   };
 
   return Controller.extend('spendlens.app.controller.App', {
@@ -38,6 +42,7 @@ sap.ui.define([
       this._updateCustomDateVisibility(preset);
 
       this._loadFilterValues();
+      this._loadSystemInfo();
     },
 
     // ── Routing ──────────────────────────────────────────────────────────────
@@ -99,7 +104,8 @@ sap.ui.define([
     },
 
     _populateMCBs(fv) {
-      const populate = (id, arr) => {
+      // Plain string arrays → key=value, text=value
+      const populateStrings = (id, arr) => {
         const mcb = this.byId(id);
         if (!mcb) return;
         mcb.destroyItems();
@@ -107,12 +113,25 @@ sap.ui.define([
           if (v != null && v !== '') mcb.addItem(new ListItem({ key: String(v), text: String(v) }));
         });
       };
-      populate('mcbCompanyCode',     fv.companyCodes);
-      populate('mcbPurchasingOrg',   fv.purchasingOrgs);
-      populate('mcbPurchasingGroup', fv.purchasingGroups);
-      populate('mcbPlant',           fv.plants);
-      populate('mcbSupplier',        fv.suppliers);
-      populate('mcbMaterialGroup',   fv.materialGroups);
+      // PartnerEntry arrays [{id, name}] → key=id, text="id – name" (or just id if no name)
+      const populatePartners = (id, arr) => {
+        const mcb = this.byId(id);
+        if (!mcb) return;
+        mcb.destroyItems();
+        (arr || []).forEach(({ id: pId, name }) => {
+          if (!pId) return;
+          const text = name && name !== pId ? `${pId} – ${name}` : pId;
+          mcb.addItem(new ListItem({ key: pId, text }));
+        });
+      };
+      populateStrings('mcbCompanyCode',       fv.companyCodes);
+      populateStrings('mcbPlant',             fv.plants);
+      populateStrings('mcbPurchasingOrg',     fv.purchasingOrgs);
+      populateStrings('mcbPurchasingGroup',   fv.purchasingGroups);
+      populateStrings('mcbMaterialGroup',     fv.materialGroups);
+      populateStrings('mcbPurchaseOrderType', fv.purchaseOrderTypes);
+      populatePartners('mcbSupplier',         fv.suppliers);
+      populatePartners('mcbRequestor',        fv.requestors);
     },
 
     // ── Date preset ───────────────────────────────────────────────────────────
@@ -125,6 +144,7 @@ sap.ui.define([
         const { dateFrom, dateTo } = DateHelper.resolve(preset);
         this._state.setProperty('/dateFrom', dateFrom);
         this._state.setProperty('/dateTo',   dateTo);
+        this._loadFilterValues();
         this._applyFilters();
       }
     },
@@ -145,7 +165,6 @@ sap.ui.define([
       const from = this.byId('dpFrom').getDateValue();
       const to   = this.byId('dpTo').getDateValue();
       if (from && to) {
-        // Use local date parts (not toISOString) to avoid UTC offset shifting the date
         const fmtLocal = d => [
           d.getFullYear(),
           String(d.getMonth() + 1).padStart(2, '0'),
@@ -153,6 +172,7 @@ sap.ui.define([
         ].join('-');
         this._state.setProperty('/dateFrom', fmtLocal(from));
         this._state.setProperty('/dateTo',   fmtLocal(to));
+        this._loadFilterValues();
       }
     },
 
@@ -171,8 +191,8 @@ sap.ui.define([
       this._state.setProperty('/dateTo',     dateTo);
       this._state.setProperty('/dateField',  'CreationDate');
       this._state.setProperty('/activeFilters', {
-        CompanyCode: [], PurchasingOrganization: [], PurchasingGroup: [],
-        Plant: [], Supplier: [], MaterialGroup: []
+        CompanyCode: [], Plant: [], PurchasingOrganization: [], PurchasingGroup: [],
+        MaterialGroup: [], PurchaseOrderType: [], Supplier: [], Requestor: [],
       });
       this.byId('datePresetSel').setSelectedKey('ROLLING90D');
       this.byId('dateFieldSel').setSelectedKey('CreationDate');
@@ -193,11 +213,13 @@ sap.ui.define([
       this._state.setProperty('/dateField', this.byId('dateFieldSel').getSelectedKey());
       this._state.setProperty('/activeFilters', {
         CompanyCode:            getKeys('mcbCompanyCode'),
+        Plant:                  getKeys('mcbPlant'),
         PurchasingOrganization: getKeys('mcbPurchasingOrg'),
         PurchasingGroup:        getKeys('mcbPurchasingGroup'),
-        Plant:                  getKeys('mcbPlant'),
+        MaterialGroup:          getKeys('mcbMaterialGroup'),
+        PurchaseOrderType:      getKeys('mcbPurchaseOrderType'),
         Supplier:               getKeys('mcbSupplier'),
-        MaterialGroup:          getKeys('mcbMaterialGroup')
+        Requestor:              getKeys('mcbRequestor'),
       });
       this._renderFilterChips();
       this._fireFiltersChanged();
@@ -211,8 +233,16 @@ sap.ui.define([
       const af = this._state.getProperty('/activeFilters') || {};
       const chips = [];
       Object.entries(af).forEach(([dim, vals]) => {
+        const mcbId = MCB_MAP[dim];
         (vals || []).forEach(v => {
-          chips.push(`<span class="sl-filter-chip" role="status">${DIM_LABELS[dim] || dim}: <strong>${v}</strong>
+          // Show MCB item text (may include name) instead of raw key
+          let display = v;
+          if (mcbId) {
+            const mcb = this.byId(mcbId);
+            const item = mcb && mcb.getItems().find(i => i.getKey() === v);
+            if (item) display = item.getText();
+          }
+          chips.push(`<span class="sl-filter-chip" role="status">${DIM_LABELS[dim] || dim}: <strong>${display}</strong>
             <button type="button" aria-label="Remove filter ${DIM_LABELS[dim] || dim} ${v}"
               onclick="sap.ui.getCore().byId('app---app--filterChipsHtml').getParent().getParent().getParent().getController()._removeChip('${dim}','${v}')">×</button></span>`);
         });
@@ -227,6 +257,28 @@ sap.ui.define([
       if (mcb) mcb.setSelectedKeys(current);
       this._renderFilterChips();
       this._fireFiltersChanged();
+    },
+
+    // ── System info ───────────────────────────────────────────────────────────
+
+    async _loadSystemInfo() {
+      try {
+        const info = await Api.systemInfo();
+        const state = this._state;
+        state.setProperty('/destinationName',    info.destinationName || '—');
+        state.setProperty('/requestCountDisplay',
+          `${info.requestCountToday ?? 0} calls today`);
+        const ok = info.status === 'connected';
+        state.setProperty('/sysState',   ok ? 'Success' : info.status === 'error' ? 'Error' : 'None');
+        state.setProperty('/sysIcon',    ok ? 'sap-icon://connected' : info.status === 'error' ? 'sap-icon://disconnected' : 'sap-icon://question-mark');
+        state.setProperty('/sysTooltip', `${info.destinationName} · ${info.status} · session: ${info.requestCountSession} calls`);
+      } catch (e) {
+        console.warn('SystemInfo load failed', e);
+        this._state.setProperty('/sysState', 'None');
+        this._state.setProperty('/destinationName', '—');
+      }
+      // Refresh every 60 s so the request counter stays current
+      setTimeout(() => this._loadSystemInfo(), 60000);
     },
 
     // ── Event bus ─────────────────────────────────────────────────────────────

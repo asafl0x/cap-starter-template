@@ -8,6 +8,19 @@ const kpiCache = new NodeCache({ stdTTL: 300, checkperiod: 60 });
 // Config cache: 30-second TTL — short enough to pick up UI changes quickly
 const cfgCache = new NodeCache({ stdTTL: 30, checkperiod: 10 });
 
+// Raw data cache: 15-minute TTL for PO headers (per date range) and items (global).
+// The date range is the leading filter — only fetched once per TTL window.
+const rawDataCache = new NodeCache({ stdTTL: 900, checkperiod: 60 });
+
+// S/4 API request counters — incremented on every actual HTTP call to S/4HANA.
+const s4Stats = { session: 0, today: 0, todayDate: '' };
+function _trackS4Request() {
+  const today = new Date().toISOString().slice(0, 10);
+  if (s4Stats.todayDate !== today) { s4Stats.today = 0; s4Stats.todayDate = today; }
+  s4Stats.session++;
+  s4Stats.today++;
+}
+
 /** Read active config from DB (or cache). Falls back to env var for migration. */
 async function getConfig() {
   const cached = cfgCache.get('appConfig');
@@ -57,7 +70,7 @@ function _fnParams(req) {
 module.exports = class SpendService extends cds.ApplicationService {
 
   async init() {
-    const { SpendByDimension, SpendTrend, TopSuppliers, KpiSummary, ExportPOItems, AlertCount, FilterValues } = this.operations;
+    const { SpendByDimension, SpendTrend, TopSuppliers, KpiSummary, ExportPOItems, AlertCount, FilterValues, SystemInfo } = this.operations;
 
     this.on('READ', 'PurchaseOrders',     req => this._delegateToS4(req));
     this.on('READ', 'PurchaseOrderItems', req => this._delegateToS4(req));
@@ -70,6 +83,7 @@ module.exports = class SpendService extends cds.ApplicationService {
     this.on(ExportPOItems,    req => this._exportPOItems(req));
     this.on(AlertCount,       req => this._alertCount(req));
     this.on(FilterValues,     req => this._filterValues(req));
+    this.on(SystemInfo,       req => this._systemInfo(req));
 
     await super.init();
   }
@@ -161,6 +175,67 @@ module.exports = class SpendService extends cds.ApplicationService {
     return `${operation}:${userId}:${JSON.stringify(params)}`;
   }
 
+  // ─── Raw data cache helpers ────────────────────────────────────────────────
+
+  /**
+   * Fetch PO headers for a date range, caching for 15 min.
+   * Includes _SupplierAddress expand to get OrganizationName1 (supplier name) inline.
+   * Only the date range + scope are pushed to S/4 — user-selected dimension filters
+   * are applied in-memory so the cached data is reusable across filter changes.
+   */
+  async _getRawHeaders(dateFrom, dateTo, dateField, scope, req) {
+    const cacheKey = await this._cacheKey('rawH', { dateFrom, dateTo, dateField }, req);
+    const cached = rawDataCache.get(cacheKey);
+    if (cached && !req.headers?.['x-spend-refresh']) return cached;
+
+    const filter = this._buildFilter({ dateFrom, dateTo, dateField, scopeFilter: scope });
+    const headers = await this._fetchAllOdata('PurchaseOrder', {
+      $filter:  filter || undefined,
+      $select:  'PurchaseOrder,CreationDate,LastChangeDateTime,ReleaseIsNotCompleted,DocumentCurrency,DownPaymentAmount,CashDiscount1Percent,CompanyCode,PurchasingOrganization,PurchasingGroup,Supplier,PurchaseOrderType',
+      $expand:  '_SupplierAddress($select=OrganizationName1)',
+    }, 10000);
+
+    rawDataCache.set(cacheKey, headers);
+    return headers;
+  }
+
+  /**
+   * Fetch ALL PO items (no date filter), caching globally for 15 min.
+   * Items are scoped in-memory by joining to the PO set from _getRawHeaders.
+   * Broad select covers all analytics functions so one fetch serves all callers.
+   */
+  async _getRawItems(req) {
+    const cacheKey = 'rawItems';
+    const cached = rawDataCache.get(cacheKey);
+    if (cached && !req.headers?.['x-spend-refresh']) return cached;
+
+    const items = await this._fetchAllOdata('PurchaseOrderItem', {
+      $select: 'PurchaseOrder,NetAmount,GrossAmount,DocumentCurrency,InvoiceIsExpected,IsFinallyInvoiced,IsCompletelyDelivered,IsOrderAcknRqd,GoodsReceiptLatestCreationDate,Plant,MaterialGroup,RequisitionerName',
+    }, 50000);
+
+    rawDataCache.set(cacheKey, items);
+    return items;
+  }
+
+  /** Build Supplier → OrganizationName1 map from expanded _SupplierAddress on header rows. */
+  _buildSupplierNameMap(headers) {
+    const map = new Map();
+    for (const h of headers) {
+      if (h.Supplier && !map.has(h.Supplier)) {
+        const name = h._SupplierAddress?.OrganizationName1;
+        if (name) map.set(h.Supplier, name);
+      }
+    }
+    return map;
+  }
+
+  /** In-memory search filter equivalent to _withSearchFilter (for cached rows). */
+  _applySearchInMemory(rows, search, fields) {
+    const s = (search || '').trim().toLowerCase();
+    if (!s) return rows;
+    return rows.filter(r => fields.some(f => String(r[f] || '').toLowerCase().includes(s)));
+  }
+
   // ─── $apply query builder ──────────────────────────────────────────────────
 
   /**
@@ -201,29 +276,17 @@ module.exports = class SpendService extends cds.ApplicationService {
     return parts.join(' and ');
   }
 
-  /** Execute a query against S/4 via CQN to avoid batched GET/CSRF edge cases. */
+  /** Execute a query against S/4 via svc.send() so OData filter strings are forwarded as-is. */
   async _odata4Get(entitySet, params) {
+    _trackS4Request();
     const svc = await cds.connect.to('API_PURCHASEORDER_2');
-    let q = SELECT.from(entitySet);
-
-    if (params.$select) {
-      q = q.columns(String(params.$select).split(',').map(s => s.trim()).filter(Boolean));
-    }
-    if (params.$filter) {
-      q = q.where(params.$filter);
-    }
-    if (params.$search) {
-      q.where(`(contains(Supplier,'${params.$search}') or contains(PurchaseOrder,'${params.$search}'))`);
-    }
-
-    const top = Number(params.$top || 0);
-    const skip = Number(params.$skip || 0);
-    if (top > 0) {
-      q = q.limit(top, skip > 0 ? skip : 0);
-    }
-
-    const rows = await svc.run(q);
-    return { value: Array.isArray(rows) ? rows : [] };
+    const qs = Object.entries(params)
+      .filter(([, v]) => v !== undefined && v !== null && v !== '')
+      .map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
+      .join('&');
+    const result = await svc.send({ method: 'GET', path: `/${entitySet}${qs ? `?${qs}` : ''}` });
+    const rows = Array.isArray(result) ? result : (result?.value || []);
+    return { value: rows };
   }
 
   async _safeOdata4Get(entitySet, params) {
@@ -247,18 +310,16 @@ module.exports = class SpendService extends cds.ApplicationService {
     if (cached && !req.headers?.['x-spend-refresh']) return cached;
 
     const headerFilters = this._pickFilters(extra, ['CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'Supplier', 'PurchaseOrderType']);
-    const itemFilters = this._pickFilters(extra, ['Plant', 'MaterialGroup']);
-    const baseHeaderFilter = this._buildFilter({ dateFrom, dateTo, dateField, extraFilters: headerFilters, scopeFilter: scope });
-    const headerFilter = this._withSearchFilter(baseHeaderFilter, search, ['PurchaseOrder', 'Supplier', 'CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'PurchaseOrderType']);
+    const itemFilters   = this._pickFilters(extra, ['Plant', 'MaterialGroup', 'RequisitionerName']);
 
-    const headerRows = await this._fetchAllOdata('PurchaseOrder', {
-      $filter: headerFilter,
-      $select: 'PurchaseOrder,CreationDate,LastChangeDateTime,ReleaseIsNotCompleted,DocumentCurrency,DownPaymentAmount,CashDiscount1Percent'
-    });
+    const [allHeaders, allItems] = await Promise.all([
+      this._getRawHeaders(dateFrom, dateTo, dateField, scope, req),
+      this._getRawItems(req),
+    ]);
+    const searchedHeaders = this._applySearchInMemory(allHeaders, search, ['PurchaseOrder', 'Supplier', 'CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'PurchaseOrderType']);
+    const headerRows = this._applyRowFilters(searchedHeaders, headerFilters);
     const poSet = new Set(headerRows.map(h => h.PurchaseOrder).filter(Boolean));
-    const itemRows = await this._fetchItemsByPurchaseOrders(poSet,
-      'PurchaseOrder,NetAmount,GrossAmount,DocumentCurrency,InvoiceIsExpected,IsFinallyInvoiced,IsCompletelyDelivered,IsOrderAcknRqd,GoodsReceiptLatestCreationDate'
-    );
+    const itemRows = allItems.filter(i => poSet.has(i.PurchaseOrder));
     const filteredItems = this._applyRowFilters(itemRows, itemFilters);
     cds.log('spend-service').info(`KPI aggregation rows: headers=${headerRows.length}, poSet=${poSet.size}, items=${itemRows.length}`);
 
@@ -337,15 +398,16 @@ module.exports = class SpendService extends cds.ApplicationService {
     const headerDims = new Set(['CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'Supplier', 'PurchaseOrderType']);
     let rows = [];
     const headerFilters = this._pickFilters(extra, ['CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'Supplier', 'PurchaseOrderType']);
-    const itemFilters = this._pickFilters(extra, ['Plant', 'MaterialGroup']);
-    const baseHeaderFilter = this._buildFilter({ dateFrom, dateTo, dateField, extraFilters: headerFilters, scopeFilter: scope });
-    const headerFilter = this._withSearchFilter(baseHeaderFilter, search, ['PurchaseOrder', 'Supplier', 'CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'PurchaseOrderType']);
-    const headerRows = await this._fetchAllOdata('PurchaseOrder', {
-      $filter: headerFilter,
-      $select: `PurchaseOrder,CompanyCode,PurchasingOrganization,PurchasingGroup,Supplier,PurchaseOrderType,DocumentCurrency`
-    });
+    const itemFilters   = this._pickFilters(extra, ['Plant', 'MaterialGroup', 'RequisitionerName']);
+
+    const [allHeaders, allItems] = await Promise.all([
+      this._getRawHeaders(dateFrom, dateTo, dateField, scope, req),
+      this._getRawItems(req),
+    ]);
+    const searchedHeaders = this._applySearchInMemory(allHeaders, search, ['PurchaseOrder', 'Supplier', 'CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'PurchaseOrderType']);
+    const headerRows = this._applyRowFilters(searchedHeaders, headerFilters);
     const poSet = new Set(headerRows.map(h => h.PurchaseOrder).filter(Boolean));
-    const itemsRaw = await this._fetchItemsByPurchaseOrders(poSet, `PurchaseOrder,${headerDims.has(dim) ? '' : `${dim},`}NetAmount,DocumentCurrency,Plant,MaterialGroup`.replace(',,', ','));
+    const itemsRaw = allItems.filter(i => poSet.has(i.PurchaseOrder));
     const items = this._applyRowFilters(itemsRaw, itemFilters);
 
     if (headerDims.has(dim)) {
@@ -399,16 +461,16 @@ module.exports = class SpendService extends cds.ApplicationService {
     if (cached && !req.headers?.['x-spend-refresh']) return cached;
 
     const headerFilters = this._pickFilters(extra, ['CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'Supplier', 'PurchaseOrderType']);
-    const itemFilters = this._pickFilters(extra, ['Plant', 'MaterialGroup']);
-    const baseHeaderFilter = this._buildFilter({ dateFrom, dateTo, dateField, extraFilters: headerFilters, scopeFilter: scope });
-    const headerFilter = this._withSearchFilter(baseHeaderFilter, search, ['PurchaseOrder', 'Supplier', 'CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'PurchaseOrderType']);
+    const itemFilters   = this._pickFilters(extra, ['Plant', 'MaterialGroup', 'RequisitionerName']);
 
-    const headers = await this._fetchAllOdata('PurchaseOrder', {
-      $filter: headerFilter,
-      $select: `PurchaseOrder,CreationDate,LastChangeDateTime${groupBy ? `,${groupBy}` : ''}`
-    });
+    const [allHeaders, allItems] = await Promise.all([
+      this._getRawHeaders(dateFrom, dateTo, dateField, scope, req),
+      this._getRawItems(req),
+    ]);
+    const searchedHeaders = this._applySearchInMemory(allHeaders, search, ['PurchaseOrder', 'Supplier', 'CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'PurchaseOrderType']);
+    const headers = this._applyRowFilters(searchedHeaders, headerFilters);
     const poSet = new Set(headers.map(h => h.PurchaseOrder).filter(Boolean));
-    const itemsRaw = await this._fetchItemsByPurchaseOrders(poSet, 'PurchaseOrder,NetAmount,DocumentCurrency,Plant,MaterialGroup');
+    const itemsRaw = allItems.filter(i => poSet.has(i.PurchaseOrder));
     const items = this._applyRowFilters(itemsRaw, itemFilters);
     const po2group = new Map(headers.map(h => [h.PurchaseOrder, groupBy ? (h[groupBy] || '') : '']));
     const po2date = new Map(headers.map(h => [h.PurchaseOrder, this._headerDateValue(h, dateField)]));
@@ -454,14 +516,19 @@ module.exports = class SpendService extends cds.ApplicationService {
     if (cached && !req.headers?.['x-spend-refresh']) return cached;
 
     const headerFilters = this._pickFilters(extra, ['CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'Supplier', 'PurchaseOrderType']);
-    const itemFilters = this._pickFilters(extra, ['Plant', 'MaterialGroup']);
-    const baseHeaderFilter = this._buildFilter({ dateFrom, dateTo, dateField, extraFilters: headerFilters, scopeFilter: scope });
-    const headerFilter = this._withSearchFilter(baseHeaderFilter, search, ['PurchaseOrder', 'Supplier', 'CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'PurchaseOrderType']);
-    const headers = await this._fetchAllOdata('PurchaseOrder', { $filter: headerFilter, $select: 'PurchaseOrder,Supplier' });
+    const itemFilters   = this._pickFilters(extra, ['Plant', 'MaterialGroup', 'RequisitionerName']);
+
+    const [allHeaders, allItems] = await Promise.all([
+      this._getRawHeaders(dateFrom, dateTo, dateField, scope, req),
+      this._getRawItems(req),
+    ]);
+    const searchedHeaders = this._applySearchInMemory(allHeaders, search, ['PurchaseOrder', 'Supplier', 'CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'PurchaseOrderType']);
+    const headers = this._applyRowFilters(searchedHeaders, headerFilters);
     const poSet = new Set(headers.map(h => h.PurchaseOrder).filter(Boolean));
-    const itemsRaw = await this._fetchItemsByPurchaseOrders(poSet, 'PurchaseOrder,NetAmount,DocumentCurrency,Plant,MaterialGroup');
+    const itemsRaw = allItems.filter(i => poSet.has(i.PurchaseOrder));
     const items = this._applyRowFilters(itemsRaw, itemFilters);
 
+    const supNameMap = this._buildSupplierNameMap(headers);
     const po2sup = new Map(headers.map(h => [h.PurchaseOrder, h.Supplier || '']));
     const agg = new Map();
     for (const it of items) {
@@ -477,7 +544,7 @@ module.exports = class SpendService extends cds.ApplicationService {
     const total = rows.reduce((s, r) => s + r.netAmount, 0);
     const result = rows.map(r => ({
       supplier: r.supplier,
-      supplierName: r.supplier,
+      supplierName: supNameMap.get(r.supplier) || r.supplier,
       netAmount: r.netAmount,
       poCount: r.pos.size,
       sharePercent: total > 0 ? Math.round((r.netAmount / total) * 10000) / 100 : 0,
@@ -552,39 +619,59 @@ module.exports = class SpendService extends cds.ApplicationService {
     const cacheKey = await this._cacheKey('filterValues', { dateFrom, dateTo, dateField }, req);
 
     const cached = kpiCache.get(cacheKey);
-    if (cached) return cached;
+    if (cached && !req.headers?.['x-spend-refresh']) return cached;
 
-    const headerFilter = this._buildFilter({ dateFrom, dateTo, dateField, scopeFilter: scope });
-
-    // Fetch headers for org-level fields + items for plant/materialGroup
-    const [headers, items] = await Promise.all([
-      this._fetchAllOdata('PurchaseOrder', {
-        $filter: headerFilter,
-        $select: 'PurchaseOrder,CompanyCode,PurchasingOrganization,PurchasingGroup,PurchaseOrderType,Supplier'
-      }),
-      this._fetchAllOdata('PurchaseOrderItem', {
-        $select: 'PurchaseOrder,Plant,MaterialGroup'
-      }, 10000)
+    // Date range is the leading filter — other filter values are derived from POs in that range.
+    const [headers, allItems] = await Promise.all([
+      this._getRawHeaders(dateFrom, dateTo, dateField, scope, req),
+      this._getRawItems(req),
     ]);
 
-    // Restrict items to POs found in the header date range
     const validPOs = new Set(headers.map(h => h.PurchaseOrder).filter(Boolean));
-    const filteredItems = items.filter(i => validPOs.has(i.PurchaseOrder));
+    const items = allItems.filter(i => validPOs.has(i.PurchaseOrder));
 
     const unique = arr => [...new Set(arr.filter(Boolean))].sort();
 
+    // Supplier entries: ID + name from _SupplierAddress expand
+    const supNameMap = this._buildSupplierNameMap(headers);
+    const suppliers = unique(headers.map(h => h.Supplier))
+      .map(id => ({ id, name: supNameMap.get(id) || id }));
+
+    // Requestor entries: RequisitionerName is the user identifier on PO items
+    const requestors = unique(items.map(i => i.RequisitionerName))
+      .map(name => ({ id: name, name }));
+
     const result = {
       companyCodes:       unique(headers.map(h => h.CompanyCode)),
+      plants:             unique(items.map(i => i.Plant)),
       purchasingOrgs:     unique(headers.map(h => h.PurchasingOrganization)),
       purchasingGroups:   unique(headers.map(h => h.PurchasingGroup)),
+      materialGroups:     unique(items.map(i => i.MaterialGroup)),
       purchaseOrderTypes: unique(headers.map(h => h.PurchaseOrderType)),
-      suppliers:          unique(headers.map(h => h.Supplier)),
-      plants:             unique(filteredItems.map(i => i.Plant)),
-      materialGroups:     unique(filteredItems.map(i => i.MaterialGroup)),
+      suppliers,
+      requestors,
     };
 
     kpiCache.set(cacheKey, result);
     return result;
+  }
+
+  async _systemInfo(req) {
+    const { destinationName = 'S4D_PP' } = await getConfig();
+    let status = 'unknown';
+    try {
+      const svc = await cds.connect.to('API_PURCHASEORDER_2');
+      await svc.send({ method: 'GET', path: '/PurchaseOrder?$top=1&$select=PurchaseOrder' });
+      status = 'connected';
+    } catch {
+      status = 'error';
+    }
+    return {
+      destinationName,
+      status,
+      requestCountSession: s4Stats.session,
+      requestCountToday:   s4Stats.today,
+    };
   }
 
   // ─── Utilities ─────────────────────────────────────────────────────────────
@@ -703,15 +790,6 @@ module.exports = class SpendService extends cds.ApplicationService {
       skip += rows.length;
     }
     return all;
-  }
-
-  async _fetchItemsByPurchaseOrders(poSet, select, maxRows = 10000) {
-    const poLookup = new Set([...poSet].filter(Boolean));
-    if (!poLookup.size) return [];
-
-    // Avoid remote batch/CSRF issues from huge PO OR-filters: fetch item pages and constrain locally.
-    const rows = await this._fetchAllOdata('PurchaseOrderItem', { $select: select }, maxRows, 1000);
-    return rows.filter(r => poLookup.has(r.PurchaseOrder));
   }
 
   _headerDateValue(header, dateField) {

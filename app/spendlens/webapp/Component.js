@@ -20,22 +20,30 @@ sap.ui.define([
         dateField:     'CreationDate',
         activeFilters: {
           CompanyCode:            [],
+          Plant:                  [],
           PurchasingOrganization: [],
           PurchasingGroup:        [],
-          Plant:                  [],
+          MaterialGroup:          [],
+          PurchaseOrderType:      [],
           Supplier:               [],
-          MaterialGroup:          []
+          Requestor:              [],
         },
         filterValues: {
           companyCodes:       [],
+          plants:             [],
           purchasingOrgs:     [],
           purchasingGroups:   [],
-          plants:             [],
-          suppliers:          [],
           materialGroups:     [],
-          purchaseOrderTypes: []
+          purchaseOrderTypes: [],
+          suppliers:          [],
+          requestors:         [],
         },
-        alertCount: 0
+        alertCount:            0,
+        destinationName:       '—',
+        requestCountDisplay:   '',
+        sysState:              'None',
+        sysIcon:               'sap-icon://question-mark',
+        sysTooltip:            'Loading system info…',
       }), 'state');
 
       this.getRouter().initialize();
