@@ -76,7 +76,7 @@
 
 /* ── Page layout ─────────────────────────────────────────────────────────── */
 .sl-page {
-  padding: 20px 24px; height: 100%; overflow-y: auto;
+  padding: 20px 24px; min-height: 100%;
   background: var(--sl-bg);
 }
 .sl-page-header {
