@@ -76,8 +76,26 @@ sap.ui.define(['spendlens/app/lib/ApiClient'], function (Api) {
     return `<a href="${url}" target="_blank" rel="noopener" class="sl-deep-link" title="Open in S/4HANA">${display}</a>`;
   }
 
+  /**
+   * Returns just a small icon link for the PO (no label text).
+   * Renders nothing if deep links are disabled or config not ready.
+   */
+  function poLinkIconSync(poNumber) {
+    if (!_cfg?.enableDeepLinks || !_cfg?.deepLinkBaseUrl || !poNumber) return '';
+    const base   = _cfg.deepLinkBaseUrl.replace(/\/$/, '');
+    const client = _cfg.sapClient ? `&sap-client=${encodeURIComponent(_cfg.sapClient)}` : '';
+    let url;
+    if (_cfg.deepLinkType === 'fiori') {
+      url = `${base}?sap-client=${_cfg.sapClient || ''}#PurchaseOrder-manage?PurchaseOrder=${encodeURIComponent(poNumber)}`;
+    } else {
+      const txn = encodeURIComponent(`ME23N EKKO-EBELN=${poNumber}`);
+      url = `${base}?~transaction=${txn}${client}`;
+    }
+    return `<a href="${url}" target="_blank" rel="noopener" class="sl-po-link-icon" title="Open in S/4HANA" aria-label="Open PO ${poNumber} in S/4HANA">↗</a>`;
+  }
+
   /** Pre-warm config cache — call once at app start or page load. */
   function preload() { _getConfig(); }
 
-  return { poUrl, poCell, poCellSync, preload, invalidate };
+  return { poUrl, poCell, poCellSync, poLinkIconSync, preload, invalidate };
 });

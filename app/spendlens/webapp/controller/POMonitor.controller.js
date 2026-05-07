@@ -167,7 +167,7 @@ sap.ui.define([
           Api.purchaseOrderItems({
             $filter: itemFilter || undefined,
             $top:    PAGE_SIZE * 3,
-            $select: 'PurchaseOrder,PurchaseOrderItem,Plant,MaterialGroup,NetAmount,DocumentCurrency,IsCompletelyDelivered,IsFinallyInvoiced,IsOrderAcknRqd,GoodsReceiptLatestCreationDate,InvoiceIsExpected'
+            $select: 'PurchaseOrder,PurchaseOrderItem,Plant,MaterialGroup,NetAmount,DocumentCurrency,IsCompletelyDelivered,IsFinallyInvoiced,IsOrderAcknRqd,GoodsReceiptLatestCreationDate,InvoiceIsExpected,PurchaseOrderItemText'
           })
         ]);
 
@@ -237,7 +237,11 @@ sap.ui.define([
 
       const rowsHtml = rows.map(r => `
         <tr>
-          <td>${DeepLinks.poCellSync(r.PurchaseOrder)}</td>
+          <td>
+            <strong>${r.PurchaseOrder}</strong>
+            ${r._description ? `<div class="sl-po-desc">${r._description}</div>` : ''}
+          </td>
+          <td class="sl-po-link-cell">${DeepLinks.poLinkIconSync(r.PurchaseOrder)}</td>
           <td>${Fmt.date(r.PurchaseOrderDate || r.CreationDate)}</td>
           <td title="${r.Supplier}">
             ${r._supplierName ? `<div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px">${r._supplierName}</div><div style="font-size:10px;color:var(--sl-text-muted)">${r.Supplier}</div>` : (r.Supplier || '—')}
@@ -263,6 +267,7 @@ sap.ui.define([
             <thead>
               <tr>
                 <th>PO Number</th>
+                <th></th>
                 <th>PO Date</th>
                 <th>Supplier</th>
                 <th>Co. Code</th>

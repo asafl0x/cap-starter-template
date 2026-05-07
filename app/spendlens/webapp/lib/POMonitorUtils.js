@@ -37,7 +37,8 @@
           isFinallyInvoiced:    true,
           isOrderAcknRqd:       false,
           invoiceIsExpected:    false,
-          grlcDate:             ''
+          grlcDate:             '',
+          firstItemText:        it.PurchaseOrderItemText || ''
         });
       }
       const agg = poItems.get(po);
@@ -81,6 +82,7 @@
         _currency:             agg.cur || h.DocumentCurrency || '',
         _plants:               agg.plants         ? [...agg.plants].join(', ')         : '',
         _materialGroups:       agg.materialGroups ? [...agg.materialGroups].join(', ') : '',
+        _description:          agg.firstItemText || '',
         _grlcDate:             agg.grlcDate || '',
         _isOverdue:            !!(agg.grlcDate && agg.grlcDate < today && !agg.isCompletelyDelivered),
         _isUnack:              !!(agg.isOrderAcknRqd),
@@ -108,7 +110,8 @@
       filtered = filtered.filter(r =>
         (r.PurchaseOrder  || '').toLowerCase().includes(q) ||
         (r.Supplier       || '').toLowerCase().includes(q) ||
-        (r._supplierName  || '').toLowerCase().includes(q)
+        (r._supplierName  || '').toLowerCase().includes(q) ||
+        (r._description   || '').toLowerCase().includes(q)
       );
     }
     return filtered;
