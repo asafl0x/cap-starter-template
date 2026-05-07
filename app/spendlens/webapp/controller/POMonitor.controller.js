@@ -133,6 +133,19 @@ sap.ui.define([
       this._load();
     },
 
+    async _fetchItemsForPOs(poNumbers, baseItemFilter) {
+      const CHUNK = 200;
+      const chunks = [];
+      for (let i = 0; i < poNumbers.length; i += CHUNK) chunks.push(poNumbers.slice(i, i + CHUNK));
+      const results = await Promise.all(chunks.map(chunk =>
+        Api.purchaseOrderItems({
+          $filter: FilterUtils.buildItemFilter(chunk, baseItemFilter) || undefined,
+          $select: 'PurchaseOrder,PurchaseOrderItem,Plant,MaterialGroup,NetAmount,DocumentCurrency,IsCompletelyDelivered,IsFinallyInvoiced,IsOrderAcknRqd,GoodsReceiptLatestCreationDate,InvoiceIsExpected,PurchaseOrderItemText'
+        })
+      ));
+      return results.flatMap(r => r?.value ?? []);
+    },
+
     async _load() {
       if (this._loading) return;
       this._loading = true;
@@ -156,23 +169,17 @@ sap.ui.define([
       });
 
       try {
-        const [headerRes, itemRes] = await Promise.all([
-          Api.purchaseOrders({
-            $filter:  headerFilter || undefined,
-            $top:     PAGE_SIZE,
-            $skip:    this._skip || 0,
-            $orderby: `${this._sortField} desc`,
-            $select:  'PurchaseOrder,PurchaseOrderType,CompanyCode,PurchasingOrganization,PurchasingGroup,Supplier,DocumentCurrency,PurchasingProcessingStatus,ReleaseIsNotCompleted,PurchaseOrderDate,CreationDate,LastChangeDateTime,CreatedByUser,NetPaymentDays'
-          }),
-          Api.purchaseOrderItems({
-            $filter: itemFilter || undefined,
-            $top:    PAGE_SIZE * 3,
-            $select: 'PurchaseOrder,PurchaseOrderItem,Plant,MaterialGroup,NetAmount,DocumentCurrency,IsCompletelyDelivered,IsFinallyInvoiced,IsOrderAcknRqd,GoodsReceiptLatestCreationDate,InvoiceIsExpected,PurchaseOrderItemText'
-          })
-        ]);
+        const headerRes = await Api.purchaseOrders({
+          $filter:  headerFilter || undefined,
+          $top:     PAGE_SIZE,
+          $skip:    this._skip || 0,
+          $orderby: `${this._sortField} desc`,
+          $select:  'PurchaseOrder,PurchaseOrderType,CompanyCode,PurchasingOrganization,PurchasingGroup,Supplier,DocumentCurrency,PurchasingProcessingStatus,ReleaseIsNotCompleted,PurchaseOrderDate,CreationDate,LastChangeDateTime,CreatedByUser,NetPaymentDays'
+        });
 
         const headers = headerRes?.value ?? [];
-        const items   = itemRes?.value   ?? [];
+        const poNums  = headers.map(h => h.PurchaseOrder).filter(Boolean);
+        const items   = poNums.length ? await this._fetchItemsForPOs(poNums, itemFilter) : [];
         const today   = new Date().toISOString().split('T')[0];
         this._hasMore = headers.length >= PAGE_SIZE;
 

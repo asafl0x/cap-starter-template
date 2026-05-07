@@ -109,5 +109,25 @@
     };
   }
 
-  return { buildFilters, buildFnUrl, buildPOFilters };
+  /**
+   * Build an OData $filter for the PurchaseOrderItem entity that:
+   *   1. Restricts to the given PO numbers (PurchaseOrder in (...))
+   *   2. Optionally appends an existing item-filter string (Plant, MaterialGroup, etc.)
+   *
+   * For >200 PO numbers call this per batch and merge results client-side.
+   *
+   * @param {string[]} poNumbers   - array of PO numbers from the header fetch
+   * @param {string}   extraFilter - pre-built item filter string (may be empty)
+   * @returns {string}
+   */
+  function buildItemFilter(poNumbers, extraFilter) {
+    const parts = [];
+    if (extraFilter) parts.push(extraFilter);
+    if (poNumbers && poNumbers.length) {
+      parts.push(`PurchaseOrder in (${poNumbers.map(p => `'${p}'`).join(',')})`);
+    }
+    return parts.join(' and ');
+  }
+
+  return { buildFilters, buildFnUrl, buildPOFilters, buildItemFilter };
 }));

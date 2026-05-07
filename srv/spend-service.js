@@ -453,6 +453,7 @@ module.exports = class SpendService extends cds.ApplicationService {
     const items = this._applyRowFilters(itemsRaw, itemFilters);
 
     if (headerDims.has(dim)) {
+      const supNameMap = dim === 'Supplier' ? this._buildSupplierNameMap(headerRows) : new Map();
       const po2dim = new Map(headerRows.map(h => [h.PurchaseOrder, h[dim] || '']));
       const agg = new Map();
       for (const it of items) {
@@ -466,7 +467,7 @@ module.exports = class SpendService extends cds.ApplicationService {
       }
       rows = [...agg.entries()].map(([dimensionValue, v]) => ({
         dimensionValue,
-        dimensionLabel: dimensionValue,
+        dimensionLabel: supNameMap.get(dimensionValue) || dimensionValue,
         netAmount: v.netAmount,
         poCount: v.pos.size,
         currency: extra.DocumentCurrency || v.currency || 'EUR'
