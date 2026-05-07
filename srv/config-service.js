@@ -42,11 +42,11 @@ module.exports = class ConfigService extends cds.ApplicationService {
       } else {
         // Try BTP Destination Service
         try {
-          const { getDestinationServiceCredentialsList } = require('@sap-cloud-sdk/connectivity');
-          const creds = await getDestinationServiceCredentialsList();
-          destinations = creds.map(d => ({
+          const { getAllDestinationsFromDestinationService } = require('@sap-cloud-sdk/connectivity');
+          const dests = await getAllDestinationsFromDestinationService();
+          destinations = dests.map(d => ({
             name: d.name,
-            url: d.url,
+            url:  d.url,
             authentication: d.authentication,
             proxyType: d.proxyType
           }));

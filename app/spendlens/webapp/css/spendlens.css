@@ -247,7 +247,7 @@
 /* ── Supplier list ───────────────────────────────────────────────────────── */
 .sl-supplier-grid {
   display: grid; grid-template-columns: 320px 1fr;
-  gap: 16px; height: calc(100vh - 200px); min-height: 400px;
+  gap: 16px; min-height: 500px;
 }
 @media (max-width: 900px) { .sl-supplier-grid { grid-template-columns: 1fr; } }
 .sl-supplier-list-panel {
@@ -361,7 +361,9 @@
 .sapTntToolHeader .sapMBtn:hover .sapMBtnContent,
 .sapTntToolHeader .sapMBtn:hover .sapMBtnIcon,
 .sapTntToolHeader .sapMBtn:hover .sapUiIcon { color: #fff !important; opacity: .85; }
-.sl-header-logo { height: 32px; width: auto; margin-right: 4px; }
+.sl-header-logo { height: 32px; width: auto; margin-right: 4px; border-radius: 4px; }
+.sapTntToolHeader .sapMImg { box-shadow: none !important; outline: none !important; border: none !important; }
+.sapTntToolHeader .sapMImg:focus-visible { outline: none !important; }
 
 /* ── Responsive: compact text scaling ───────────────────────────────────── */
 @media (max-width: 1200px) {

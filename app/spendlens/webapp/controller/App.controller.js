@@ -268,7 +268,7 @@ sap.ui.define([
         const state = this._state;
         state.setProperty('/destinationName',    info.destinationName || '—');
         state.setProperty('/requestCountDisplay',
-          `${info.requestCountToday ?? 0} calls today`);
+          `${info.requestCountToday ?? 0} API calls today`);
         const ok = info.status === 'connected';
         state.setProperty('/sysState',   ok ? 'Success' : info.status === 'error' ? 'Error' : 'None');
         state.setProperty('/sysIcon',    ok ? 'sap-icon://connected' : info.status === 'error' ? 'sap-icon://disconnected' : 'sap-icon://question-mark');

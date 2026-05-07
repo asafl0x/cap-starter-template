@@ -104,6 +104,26 @@ sap.ui.define([], function () {
       ],
       cache: 'Not cached — live passthrough',
     },
+
+    poMonitor: {
+      title:       'PO Monitor',
+      entities:    ['PurchaseOrder', 'PurchaseOrderItem'],
+      capFunction: 'SpendService/PurchaseOrders + PurchaseOrderItems (entity passthroughs)',
+      aggregation: [
+        'PO headers: direct S/4 passthrough with $filter for date range + header-level dimensions',
+        'PO items: direct S/4 passthrough, joined in-memory to headers by PurchaseOrder key',
+        'Item data aggregated per PO: sum NetAmount, collect Plants/MaterialGroups, derive status flags',
+        'Overdue: GoodsReceiptLatestCreationDate < today AND NOT IsCompletelyDelivered',
+        'Pending Release: ReleaseIsNotCompleted = true on PO header',
+        'Unacknowledged: IsOrderAcknRqd = true on any item',
+        'Search applied client-side on PO number and Supplier ID',
+      ],
+      s4Endpoints: [
+        `GET ${S4_BASE}/PurchaseOrder?$filter={dateRange+dims}&$top=200&$select=PurchaseOrder,Supplier,CompanyCode,...`,
+        `GET ${S4_BASE}/PurchaseOrderItem?$filter={plantOrMaterialGroup}&$top=600&$select=PurchaseOrder,NetAmount,Plant,IsCompletelyDelivered,...`,
+      ],
+      cache: 'Not cached — live passthrough on every page load',
+    },
   };
 
   let _popover = null;

@@ -1,8 +1,9 @@
 sap.ui.define([
   'sap/ui/core/mvc/Controller',
   'spendlens/app/lib/ApiClient',
-  'spendlens/app/lib/Formatters'
-], function (Controller, Api, Fmt) {
+  'spendlens/app/lib/Formatters',
+  'spendlens/app/lib/DataLineage'
+], function (Controller, Api, Fmt, Lineage) {
   'use strict';
 
   const TABS = [
@@ -89,7 +90,7 @@ sap.ui.define([
       el.innerHTML = `
         <div class="sl-page-header">
           <div>
-            <h1 class="sl-page-title">PO Monitor</h1>
+            <h1 class="sl-page-title">PO Monitor ${Lineage.infoBtn('poMonitor')}</h1>
             <p class="sl-page-subtitle" id="sl-po-period"></p>
           </div>
           <div style="display:flex;gap:8px;align-items:center">
