@@ -50,6 +50,8 @@ sap.ui.define([
     _onRouteMatched(evt) {
       const name = evt.getParameter('name');
       this._syncNavSelection(name);
+      const filterPanel = this.byId('filterPanel');
+      if (filterPanel) filterPanel.setVisible(name !== 'settings');
     },
 
     _syncNavSelection(routeName) {
@@ -270,9 +272,11 @@ sap.ui.define([
         state.setProperty('/requestCountDisplay',
           `${info.requestCountToday ?? 0} API calls today`);
         const ok = info.status === 'connected';
+        const clientLabel = info.sapClient ? ` Client ${info.sapClient}` : '';
+        state.setProperty('/destinationName', `${info.destinationName || '—'}${clientLabel}`);
         state.setProperty('/sysState',   ok ? 'Success' : info.status === 'error' ? 'Error' : 'None');
         state.setProperty('/sysIcon',    ok ? 'sap-icon://connected' : info.status === 'error' ? 'sap-icon://disconnected' : 'sap-icon://question-mark');
-        state.setProperty('/sysTooltip', `${info.destinationName} · ${info.status} · session: ${info.requestCountSession} calls`);
+        state.setProperty('/sysTooltip', `${info.destinationName}${clientLabel} · ${info.status} · ${info.requestCountSession} calls this session`);
       } catch (e) {
         console.warn('SystemInfo load failed', e);
         this._state.setProperty('/sysState', 'None');

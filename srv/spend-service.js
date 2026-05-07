@@ -694,7 +694,8 @@ module.exports = class SpendService extends cds.ApplicationService {
   }
 
   async _systemInfo(req) {
-    const { destinationName = 'S4D_PP' } = await getConfig();
+    const cfg = await getConfig();
+    const { destinationName = 'S4D_PP', sapClient = '' } = cfg;
     let status = 'unknown';
     try {
       const svc = await cds.connect.to('API_PURCHASEORDER_2');
@@ -705,6 +706,7 @@ module.exports = class SpendService extends cds.ApplicationService {
     }
     return {
       destinationName,
+      sapClient,
       status,
       requestCountSession: s4Stats.session,
       requestCountToday:   s4Stats.today,

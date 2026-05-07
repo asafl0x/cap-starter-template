@@ -162,8 +162,7 @@ sap.ui.define([
             $top:     PAGE_SIZE,
             $skip:    this._skip || 0,
             $orderby: `${this._sortField} desc`,
-            $select:  'PurchaseOrder,PurchaseOrderType,CompanyCode,PurchasingOrganization,PurchasingGroup,Supplier,DocumentCurrency,PurchasingProcessingStatus,ReleaseIsNotCompleted,PurchaseOrderDate,CreationDate,LastChangeDateTime,CreatedByUser',
-            $expand:  '_SupplierAddress($select=OrganizationName1)'
+            $select:  'PurchaseOrder,PurchaseOrderType,CompanyCode,PurchasingOrganization,PurchasingGroup,Supplier,DocumentCurrency,PurchasingProcessingStatus,ReleaseIsNotCompleted,PurchaseOrderDate,CreationDate,LastChangeDateTime,CreatedByUser'
           }),
           Api.purchaseOrderItems({
             $filter: itemFilter || undefined,

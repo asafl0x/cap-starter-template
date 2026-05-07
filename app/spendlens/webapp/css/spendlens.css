@@ -76,7 +76,7 @@
 
 /* ── Page layout ─────────────────────────────────────────────────────────── */
 .sl-page {
-  padding: 20px 24px; min-height: 100%;
+  padding: 20px 24px 48px; min-height: 100%;
   background: var(--sl-bg);
 }
 .sl-page-header {
@@ -250,13 +250,18 @@
 
 /* ── Supplier list ───────────────────────────────────────────────────────── */
 .sl-supplier-grid {
-  display: grid; grid-template-columns: 320px 1fr;
+  display: grid; grid-template-columns: 380px 1fr;
   gap: 16px; min-height: 500px;
 }
-@media (max-width: 900px) { .sl-supplier-grid { grid-template-columns: 1fr; } }
+@media (max-width: 1024px) { .sl-supplier-grid { grid-template-columns: 320px 1fr; } }
+@media (max-width: 900px)  { .sl-supplier-grid { grid-template-columns: 1fr; } }
 .sl-supplier-list-panel {
   background: var(--sl-surface); border: 1px solid var(--sl-border);
-  border-radius: var(--sl-radius); overflow-y: auto;
+  border-radius: var(--sl-radius); overflow: hidden;
+  display: flex; flex-direction: column;
+}
+.sl-supplier-list-scroll {
+  overflow-y: auto; flex: 1 1 0; min-height: 0;
 }
 .sl-supplier-item {
   display: flex; align-items: center; padding: 12px 16px;
@@ -300,7 +305,33 @@
 .sl-alert-metric.error { color: var(--sl-error); }
 .sl-alert-actions { display: flex; gap: 8px; margin-top: auto; }
 
-/* ── Settings form ───────────────────────────────────────────────────────── */
+/* ── Settings form (SAP Fiori-style sections) ────────────────────────────── */
+.sl-settings-form { max-width: 880px; }
+.sl-settings-section {
+  background: var(--sl-surface); border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius); margin-bottom: 20px; overflow: hidden;
+}
+.sl-settings-section-header {
+  padding: 14px 20px; border-bottom: 1px solid var(--sl-border);
+  background: var(--sl-bg);
+}
+.sl-settings-section-title {
+  font-size: 14px; font-weight: 600; color: var(--sl-text);
+}
+.sl-settings-section-desc {
+  font-size: 12px; color: var(--sl-text-muted); margin-top: 2px;
+}
+.sl-settings-section-body { padding: 20px; }
+.sl-form-row {
+  display: grid; grid-template-columns: 180px 1fr;
+  gap: 12px; align-items: flex-start; margin-bottom: 18px;
+}
+.sl-form-row:last-child { margin-bottom: 0; }
+.sl-form-label {
+  padding-top: 8px; font-size: 13px; font-weight: 500; color: var(--sl-text);
+}
+.sl-form-control { min-width: 0; }
+/* Legacy card grid — kept for backward compat */
 .sl-settings-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
   gap: 20px; max-width: 1100px;
@@ -323,13 +354,12 @@
 .sl-input:focus { border-color: var(--sl-brand); outline: none; box-shadow: 0 0 0 2px rgba(0,100,176,.2); }
 .sl-auth-tiles { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .sl-auth-tile {
-  flex: 1; min-width: 160px; max-width: 220px; border: 1.5px solid var(--sl-border);
+  flex: 1; min-width: 140px; border: 1.5px solid var(--sl-border);
   border-radius: var(--sl-radius); padding: 12px; cursor: pointer;
-  transition: all var(--sl-transition); display: flex; gap: 10px; align-items: flex-start;
+  transition: all var(--sl-transition);
 }
-.sl-auth-tile:hover  { border-color: var(--sl-brand); background: var(--sl-brand-light); }
+.sl-auth-tile:hover   { border-color: var(--sl-brand); background: var(--sl-brand-light); }
 .sl-auth-tile.selected { border-color: var(--sl-brand); background: var(--sl-brand-light); }
-.sl-auth-tile input[type=radio] { margin-top: 2px; accent-color: var(--sl-brand); }
 .sl-auth-tile-name { font-size: 13px; font-weight: 600; color: var(--sl-text); }
 .sl-auth-tile-desc { font-size: 11px; color: var(--sl-text-muted); margin-top: 2px; }
 .sl-cred-panel { margin-top: 8px; }
@@ -397,7 +427,10 @@
 
 /* ── Header system info ──────────────────────────────────────────────────── */
 .sl-sys-status { margin-right: 4px; }
-.sl-sys-requests { font-size: 12px; color: rgba(255,255,255,.65); margin-right: 8px; white-space: nowrap; }
+/* Force crisp white text on the dark ToolHeader — SAPUI5 ObjectStatus inherits rgba which blurs */
+.sl-sys-status .sapMObjSText,
+.sl-sys-status .sapMObjSNumber { color: #fff !important; font-weight: 500; }
+.sl-sys-requests { font-size: 12px; color: rgba(255,255,255,.7); margin-right: 8px; white-space: nowrap; }
 
 /* ── Data lineage ────────────────────────────────────────────────────────── */
 .sl-lineage-btn {
@@ -478,11 +511,20 @@
 
 /* ── Scroll fix: NavContainer fills remaining flex space in ToolPage ──────── */
 /* .sapTntToolPageMain is display:flex; flex-direction:column; overflow:hidden  */
-/* Removing height="100%" from NavContainer XML; use flex:1 to fill remainder  */
 .sapTntToolPageMain .sapMNavCon {
   flex: 1 1 0;
   min-height: 0;
+  overflow: hidden;
 }
-.sapTntToolPageMain .sapMNavCon > .sapMPage {
+/* Use descendant selector (not >) — NavContainer may wrap pages in an inner div */
+.sapTntToolPageMain .sapMNavCon .sapMPage {
   height: 100%;
+}
+/* Ensure the scroll container fills the page minus any footer */
+.sapTntToolPageMain .sapMNavCon .sapMPage .sapMScrollContainer {
+  overflow-y: auto;
+}
+/* Ensure page footer stays in view */
+.sapTntToolPageMain .sapMNavCon .sapMPageFooter {
+  flex-shrink: 0;
 }

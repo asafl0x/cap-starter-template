@@ -11,6 +11,13 @@ sap.ui.define([
   const CHART_PALETTE = ['#0064B0','#00A9E0','#7B2FA0','#E76500','#107E3E',
     '#BB0000','#2B6CB0','#D69E2E','#38A169','#805AD5'];
 
+  const GROUPS = [
+    { key: 'suppliers',    label: 'Suppliers' },
+    { key: 'MaterialGroup', label: 'Material Group' },
+    { key: 'CompanyCode',   label: 'Company Code' },
+    { key: 'Plant',         label: 'Plant' },
+  ];
+
   function buildFilters(af, extra) {
     const out = {};
     Object.entries(af || {}).forEach(([k, v]) => { if (Array.isArray(v) && v.length) out[k] = v; });
@@ -24,6 +31,8 @@ sap.ui.define([
       this._suppliers  = [];
       this._selected   = null;
       this._trendChart = null;
+      this._groupBy    = 'suppliers';
+      this._drillDim   = null; // drilled dimension value when in a group view
 
       const router = this.getOwnerComponent().getRouter();
       router.getRoute('suppliers').attachPatternMatched(this._onMatched, this);
@@ -73,13 +82,24 @@ sap.ui.define([
       el.__ctrl = this;
       DeepLinks.preload();
 
+      const groupBtns = GROUPS.map(g => `
+        <button class="sl-dim-btn${g.key === this._groupBy ? ' active' : ''}" data-group="${g.key}"
+          onclick="document.querySelector('[data-sl-suppliers]').__ctrl._onGroupClick('${g.key}')">
+          ${g.label}
+        </button>`).join('');
+
       el.innerHTML = `
         <div class="sl-page-header">
           <div><h1 class="sl-page-title">Suppliers ${Lineage.infoBtn('topSuppliers')}</h1><p class="sl-page-subtitle">Select a supplier to view details</p></div>
         </div>
         <div class="sl-supplier-grid">
-          <div class="sl-supplier-list-panel" id="sl-sup-list">
-            <div class="sl-empty" style="padding:24px"><div class="sl-empty-icon">⏳</div><div>Loading…</div></div>
+          <div class="sl-supplier-list-panel">
+            <div style="padding:8px 12px;border-bottom:1px solid var(--sl-border);flex-shrink:0">
+              <div class="sl-dim-buttons" role="tablist" aria-label="Group by">${groupBtns}</div>
+            </div>
+            <div class="sl-supplier-list-scroll" id="sl-sup-list">
+              <div class="sl-empty" style="padding:24px"><div class="sl-empty-icon">⏳</div><div>Loading…</div></div>
+            </div>
           </div>
           <div id="sl-sup-detail">
             <div class="sl-empty" style="margin-top:60px"><div class="sl-empty-icon">👈</div><div class="sl-empty-title">Select a supplier</div></div>
@@ -87,7 +107,31 @@ sap.ui.define([
         </div>`;
     },
 
-    // ── Load top suppliers list ───────────────────────────────────────────────
+    // ── Grouping ──────────────────────────────────────────────────────────────
+
+    _onGroupClick(group) {
+      this._groupBy  = group;
+      this._drillDim = null;
+      this._selected = null;
+      // Update button states
+      document.querySelectorAll('[data-sl-suppliers] [data-group]').forEach(b => {
+        b.classList.toggle('active', b.dataset.group === group);
+      });
+      this._load();
+    },
+
+    _onDimValueClick(val) {
+      this._drillDim = val;
+      this._load();
+    },
+
+    _onDrillBack() {
+      this._drillDim = null;
+      this._selected = null;
+      this._load();
+    },
+
+    // ── Load ──────────────────────────────────────────────────────────────────
 
     async _load() {
       const listEl = document.getElementById('sl-sup-list');
@@ -95,18 +139,28 @@ sap.ui.define([
       listEl.innerHTML = '<div class="sl-empty" style="padding:24px"><div class="sl-empty-icon">⏳</div><div>Loading…</div></div>';
 
       try {
-        const p = this._params();
-        const res = await Api.topSuppliers({ ...p, top: 20 });
-        this._suppliers = res?.value ?? res ?? [];
-        this._renderList();
-        if (this._selected) {
-          const still = this._suppliers.find(s => s.supplier === this._selected);
-          if (still) this._loadDetail(still);
+        if (this._groupBy === 'suppliers' || this._drillDim !== null) {
+          const extra = this._drillDim !== null ? { [this._groupBy]: [this._drillDim] } : {};
+          const p = this._params(extra);
+          const res = await Api.topSuppliers({ ...p, top: 20 });
+          this._suppliers = res?.value ?? res ?? [];
+          this._renderList();
+          if (this._selected) {
+            const still = this._suppliers.find(s => s.supplier === this._selected);
+            if (still) this._loadDetail(still);
+          }
+        } else {
+          const p = this._params();
+          const res = await Api.spendByDimension({ ...p, dimension: this._groupBy });
+          const rows = res?.value ?? res ?? [];
+          this._renderDimList(rows);
         }
       } catch (e) {
         listEl.innerHTML = `<div class="sl-empty"><div class="sl-empty-icon">⚠</div><div>${e.message}</div></div>`;
       }
     },
+
+    // ── Render list (supplier mode) ───────────────────────────────────────────
 
     _renderList() {
       const listEl = document.getElementById('sl-sup-list');
@@ -116,6 +170,16 @@ sap.ui.define([
         listEl.innerHTML = `<div class="sl-empty" style="padding:32px"><div class="sl-empty-icon">🏭</div><div class="sl-empty-title">No suppliers found</div><div style="color:var(--sl-text-muted);font-size:0.85rem;margin-top:6px">No POs from <strong>${p.dateFrom||'—'}</strong> to <strong>${p.dateTo||'—'}</strong>.<br>Try <em>Last Year</em> or <em>This Year</em>.</div></div>`;
         return;
       }
+
+      const backBtn = this._drillDim !== null
+        ? `<button onclick="document.querySelector('[data-sl-suppliers]').__ctrl._onDrillBack()"
+             style="display:flex;align-items:center;gap:6px;background:none;border:none;cursor:pointer;
+                    font-size:12px;color:var(--sl-brand);padding:8px 12px;width:100%;text-align:left;
+                    border-bottom:1px solid var(--sl-border)">
+             ← Back to ${GROUPS.find(g => g.key === this._groupBy)?.label || this._groupBy}
+           </button>`
+        : '';
+
       const maxSpend = Number(this._suppliers[0]?.netAmount || 1);
       const rows = this._suppliers.map((s, i) => {
         const pct = Math.min(100, (Number(s.netAmount) / maxSpend) * 100).toFixed(1);
@@ -140,7 +204,47 @@ sap.ui.define([
             </div>
           </div>`;
       }).join('');
-      listEl.innerHTML = rows;
+      listEl.innerHTML = backBtn + rows;
+    },
+
+    // ── Render list (dimension group mode) ────────────────────────────────────
+
+    _renderDimList(rows) {
+      const listEl = document.getElementById('sl-sup-list');
+      if (!listEl) return;
+      if (!rows.length) {
+        listEl.innerHTML = '<div class="sl-empty" style="padding:32px"><div class="sl-empty-icon">🏭</div><div class="sl-empty-title">No data</div></div>';
+        return;
+      }
+      const groupLabel = GROUPS.find(g => g.key === this._groupBy)?.label || this._groupBy;
+      const maxSpend = Number(rows[0]?.netAmount || 1);
+      const itemsHtml = rows.slice(0, 20).map((r, i) => {
+        const pct = Math.min(100, (Number(r.netAmount) / maxSpend) * 100).toFixed(1);
+        const label = r.dimensionLabel || r.dimensionValue || '—';
+        const val   = r.dimensionValue || '';
+        const cur   = r.currency || '';
+        return `
+          <div class="sl-supplier-item" role="button" tabindex="0"
+            aria-label="${label}"
+            onclick="document.querySelector('[data-sl-suppliers]').__ctrl._onDimValueClick('${val.replace(/'/g,"\\'")}')">
+            <div class="sl-supplier-rank">#${i+1}</div>
+            <div style="flex:1;min-width:0">
+              <div class="sl-supplier-name" title="${label}">${label}</div>
+              ${r.dimensionLabel && r.dimensionLabel !== r.dimensionValue
+                ? `<div class="sl-supplier-id">${r.dimensionValue}</div>` : ''}
+              <div class="sl-share-bar" style="width:100%;margin-top:4px">
+                <div class="sl-share-fill" style="width:${pct}%"></div>
+              </div>
+            </div>
+            <div style="text-align:right">
+              <div class="sl-supplier-amount">${Fmt.compact(r.netAmount, cur)}</div>
+              <div class="sl-supplier-share">${r.poCount ? `${Fmt.number(r.poCount)} POs` : ''}</div>
+            </div>
+          </div>`;
+      }).join('');
+      const detailEl = document.getElementById('sl-sup-detail');
+      if (detailEl) detailEl.innerHTML = `<div class="sl-empty" style="margin-top:60px"><div class="sl-empty-icon">👆</div><div class="sl-empty-title">Select a ${groupLabel}</div><div style="color:var(--sl-text-muted);font-size:13px;margin-top:4px">Click a group to see its top suppliers</div></div>`;
+      listEl.innerHTML = itemsHtml;
     },
 
     _onSupplierClick(supplierId) {
@@ -161,7 +265,7 @@ sap.ui.define([
       const p   = this._params({ Supplier: [supplier.supplier] });
 
       try {
-        const [kpi, trend, poRes, byPlant, byMatGrp, byEntity, addrRes] = await Promise.allSettled([
+        const [kpi, trend, poRes, byPlant, byMatGrp, byEntity] = await Promise.allSettled([
           Api.kpiSummary(p),
           Api.spendTrend(p),
           Api.purchaseOrders({
@@ -173,12 +277,6 @@ sap.ui.define([
           Api.spendByDimension({ ...p, dimension: 'Plant' }),
           Api.spendByDimension({ ...p, dimension: 'MaterialGroup' }),
           Api.spendByDimension({ ...p, dimension: 'CompanyCode' }),
-          Api.purchaseOrders({
-            $filter: `Supplier eq '${supplier.supplier}'`,
-            $top: 1,
-            $select: 'PurchaseOrder',
-            $expand: '_SupplierAddress($select=OrganizationName1,OrganizationName2,StreetName,HouseNumber,PostalCode,CityName,Region,Country,PhoneNumber,FaxNumber,EmailAddress)'
-          })
         ]);
 
         const kpiData   = kpi.status     === 'fulfilled' ? (kpi.value?.value     ?? kpi.value)     : {};
@@ -187,12 +285,10 @@ sap.ui.define([
         const plants    = byPlant.status === 'fulfilled' ? (byPlant.value?.value ?? byPlant.value ?? []) : [];
         const matGrps   = byMatGrp.status === 'fulfilled' ? (byMatGrp.value?.value ?? byMatGrp.value ?? []) : [];
         const entities  = byEntity.status === 'fulfilled' ? (byEntity.value?.value ?? byEntity.value ?? []) : [];
-        const addrPO    = addrRes.status  === 'fulfilled' ? (addrRes.value?.value ?? [])[0] : null;
-        const addr      = addrPO?._SupplierAddress || null;
 
         detailEl.innerHTML = `
           <div style="padding:0 4px">
-            ${this._renderInfoboard(supplier, addr, kpiData, cur)}
+            ${this._renderInfoboard(supplier, null, kpiData, cur)}
 
             <div class="sl-kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
               ${this._kpiTile('Total Spend', Fmt.compact(kpiData.totalNetAmount, kpiData.currency || cur), `${Fmt.number(kpiData.totalPOCount)} POs`, '')}
@@ -229,43 +325,15 @@ sap.ui.define([
     _renderInfoboard(supplier, addr, kpiData, cur) {
       const name = supplier.supplierName || supplier.supplier;
       const id   = supplier.supplier;
-
-      const addressLines = [];
-      if (addr) {
-        const street = [addr.StreetName, addr.HouseNumber].filter(Boolean).join(' ');
-        const city   = [addr.PostalCode, addr.CityName].filter(Boolean).join(' ');
-        const region = [city, addr.Region, addr.Country].filter(Boolean).join(', ');
-        if (street) addressLines.push(street);
-        if (region) addressLines.push(region);
-      }
-
-      const contactItems = [];
-      if (addr?.PhoneNumber)   contactItems.push(`<span style="margin-right:16px">📞 ${addr.PhoneNumber}</span>`);
-      if (addr?.FaxNumber)     contactItems.push(`<span style="margin-right:16px">🖨 ${addr.FaxNumber}</span>`);
-      if (addr?.EmailAddress)  contactItems.push(`<a href="mailto:${addr.EmailAddress}" style="color:var(--sl-brand)">✉ ${addr.EmailAddress}</a>`);
-
-      const orgName2 = addr?.OrganizationName2 || '';
-
       return `
         <div class="sl-supplier-infoboard">
           <div class="sl-infoboard-identity">
             <div class="sl-infoboard-avatar">${name.charAt(0).toUpperCase()}</div>
             <div style="flex:1;min-width:0">
               <h2 class="sl-infoboard-name">${name}</h2>
-              ${orgName2 ? `<div class="sl-infoboard-name2">${orgName2}</div>` : ''}
               <div class="sl-infoboard-id">ID: ${id}</div>
             </div>
           </div>
-          ${addressLines.length ? `
-          <div class="sl-infoboard-section">
-            <div class="sl-infoboard-section-label">Address</div>
-            <div class="sl-infoboard-section-body">${addressLines.join('<br>')}</div>
-          </div>` : ''}
-          ${contactItems.length ? `
-          <div class="sl-infoboard-section">
-            <div class="sl-infoboard-section-label">Contact</div>
-            <div class="sl-infoboard-section-body" style="font-size:12px">${contactItems.join('')}</div>
-          </div>` : ''}
         </div>`;
     },
 
