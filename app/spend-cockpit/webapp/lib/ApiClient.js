@@ -87,6 +87,7 @@ sap.ui.define([], function () {
     return _get(`${BASE_SPEND}/PurchaseOrderItems?${q}`);
   }
 
+
   // ─── Config Service ─────────────────────────────────────────────────────────
 
   function getConfig() {
@@ -99,6 +100,10 @@ sap.ui.define([], function () {
 
   function testConnection() {
     return _post(`${BASE_CONFIG}/TestConnection`, {});
+  }
+
+  function listDestinations() {
+    return _post(`${BASE_CONFIG}/ListDestinations`, {});
   }
 
   // ─── Alert Service ──────────────────────────────────────────────────────────
@@ -129,7 +134,7 @@ sap.ui.define([], function () {
   return {
     kpiSummary, spendByDimension, spendTrend, topSuppliers, filterValues,
     exportPOItems, purchaseOrderItems,
-    getConfig, saveConfig, testConnection,
+    getConfig, saveConfig, testConnection, listDestinations,
     getAlerts, getAlertHistory, createAlert, dismissAlert, evaluateAlerts
   };
 });

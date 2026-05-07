@@ -1,4 +1,14 @@
-﻿/* SpendLens Cockpit v2 - Clean Horizon Design */
+﻿/* Accessible focus indicators for all interactive elements */
+button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible {
+  outline: 2.5px solid oklch(60% 0.18 230); /* Use a brand accent color */
+  outline-offset: 2px;
+  z-index: 2;
+}
+
+button:focus:not(:focus-visible), input:focus:not(:focus-visible), select:focus:not(:focus-visible), [tabindex]:focus:not(:focus-visible) {
+  outline: none;
+}
+/* SpendLens Cockpit v2 - Clean Horizon Design */
 
 :root {
   --sl-card-shadow: 0 4px 16px rgba(0,0,0,0.06);

@@ -20,6 +20,43 @@ module.exports = class ConfigService extends cds.ApplicationService {
 
     this.on('TestConnection', req => this._testConnection(req));
 
+    // List all available destinations
+    this.on('ListDestinations', async req => {
+      const fs = require('fs');
+      const path = require('path');
+      const envPath = path.resolve(process.cwd(), 'default-env.json');
+      let destinations = [];
+      // Prefer local file if present
+      if (fs.existsSync(envPath)) {
+        try {
+          const env = JSON.parse(fs.readFileSync(envPath, 'utf8'));
+          destinations = (env.destinations || []).map(d => ({
+            name: d.name,
+            url: d.url,
+            authentication: d.authentication,
+            proxyType: d.proxyType
+          }));
+        } catch (e) {
+          req.warn('Failed to parse default-env.json');
+        }
+      } else {
+        // Try BTP Destination Service
+        try {
+          const { getDestinationServiceCredentialsList } = require('@sap-cloud-sdk/connectivity');
+          const creds = await getDestinationServiceCredentialsList();
+          destinations = creds.map(d => ({
+            name: d.name,
+            url: d.url,
+            authentication: d.authentication,
+            proxyType: d.proxyType
+          }));
+        } catch (e) {
+          req.warn('Failed to fetch destinations from BTP Destination Service: ' + e.message);
+        }
+      }
+      return destinations;
+    });
+
     // Before returning Config, mask the stored password
     this.after('READ', 'Config', rows => {
       for (const r of [rows].flat()) {

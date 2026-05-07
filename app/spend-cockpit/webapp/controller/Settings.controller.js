@@ -54,7 +54,15 @@ sap.ui.define([
       router.getRoute("settings").attachPatternMatched(this._onRouteMatched, this);
     },
 
-    _onRouteMatched: function () {
+    _onRouteMatched: async function () {
+      // Load destinations first
+      try {
+        const ApiClient = await sap.ui.requireAsync("spendlens/cockpit/lib/ApiClient");
+        const dests = await ApiClient.listDestinations();
+        this._model.setProperty("/destinations", dests);
+      } catch (e) {
+        this._model.setProperty("/destinations", []);
+      }
       this._renderCards();
       this._loadConfig();
     },
@@ -90,54 +98,61 @@ sap.ui.define([
     },
 
     _connectionBody: function () {
+      // Use a dropdown for destination selection
+      const dests = this._model.getProperty("/destinations") || [];
+      const selected = this._model.getProperty("/destinationName") || "";
+      const options = dests.length
+        ? dests.map(d => `<option value="${d.name}"${d.name === selected ? " selected" : ""}>${d.name} (${d.url || ""})</option>`).join("")
+        : `<option value="">No destinations found</option>`;
       return `
         <div class="sl-field">
-          <label class="sl-label">Destination Name <span class="sl-required">*</span></label>
-          <input id="sl-destinationName" class="sapMInputBase" type="text" value="S4D"
-            placeholder="e.g. S4D" style="width:100%;height:36px;padding:0 10px;box-sizing:border-box"/>
-          <div class="sl-hint">BTP Destination name as configured in the BTP Cockpit or default-env.json</div>
+          <label class="sl-label" for="sl-destinationName">Destination Name <span class="sl-required" aria-hidden="true">*</span></label>
+          <select id="sl-destinationName" class="sapMInputBase" aria-label="Destination Name" aria-required="true" style="width:100%;height:36px;padding:0 10px;box-sizing:border-box">
+            ${options}
+          </select>
+          <div class="sl-hint" id="sl-destinationName-hint">BTP Destination name as configured in the BTP Cockpit or default-env.json</div>
         </div>
         <div class="sl-field">
-          <label class="sl-label">Direct URL <span style="font-weight:400;text-transform:none;font-size:0.72rem">(optional — local / on-premise dev)</span></label>
-          <input id="sl-directUrl" class="sapMInputBase" type="text" value=""
+          <label class="sl-label" for="sl-directUrl">Direct URL <span style="font-weight:400;text-transform:none;font-size:0.72rem" aria-hidden="true">(optional — local / on-premise dev)</span></label>
+          <input id="sl-directUrl" class="sapMInputBase" type="text" aria-label="Direct URL" aria-describedby="sl-directUrl-hint" value=""
             placeholder="http://s4hana01.example.local:50000" style="width:100%;height:36px;padding:0 10px;box-sizing:border-box"/>
-          <div class="sl-hint">Bypasses BTP connectivity. Use for local testing against on-premise systems.</div>
+          <div class="sl-hint" id="sl-directUrl-hint">Bypasses BTP connectivity. Use for local testing against on-premise systems.</div>
         </div>
         <div class="sl-field">
-          <label class="sl-label">OData Service Path</label>
-          <input id="sl-odataPath" class="sapMInputBase" type="text"
+          <label class="sl-label" for="sl-odataPath">OData Service Path</label>
+          <input id="sl-odataPath" class="sapMInputBase" type="text" aria-label="OData Service Path" aria-describedby="sl-odataPath-hint"
             value="/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001"
             style="width:100%;height:36px;padding:0 10px;box-sizing:border-box;font-family:monospace;font-size:0.78rem"/>
-          <div class="sl-hint">Default path for API_PURCHASEORDER_2 (OData v4).</div>
+          <div class="sl-hint" id="sl-odataPath-hint">Default path for API_PURCHASEORDER_2 (OData v4).</div>
         </div>`;
     },
 
     _authBody: function () {
       const tiles = AUTH_MODES.map(m => `
-        <div class="sl-auth-tile${m.key === "basic" ? " selected" : ""}" data-key="${m.key}" tabindex="0" role="radio" aria-checked="${m.key === "basic"}">
-          <input type="radio" name="authMode" value="${m.key}" ${m.key === "basic" ? "checked" : ""}/>
-          <div class="sl-auth-tile-icon ${m.cls}">${m.icon}</div>
+        <div class="sl-auth-tile${m.key === "basic" ? " selected" : ""}" data-key="${m.key}" tabindex="0" role="radio" aria-checked="${m.key === "basic"}" aria-label="${m.name}">
+          <input type="radio" name="authMode" value="${m.key}" ${m.key === "basic" ? "checked" : ""} aria-label="${m.name}"/>
+          <div class="sl-auth-tile-icon ${m.cls}" aria-hidden="true">${m.icon}</div>
           <div class="sl-auth-tile-text">
             <div class="sl-auth-tile-name">${m.name}</div>
             <div class="sl-auth-tile-desc">${m.desc}</div>
           </div>
-          <div class="sl-auth-checkmark"></div>
+          <div class="sl-auth-checkmark" aria-hidden="true"></div>
         </div>`).join("");
 
       return `
         <div class="sl-auth-tiles">${tiles}</div>
         <div id="sl-cred-panel" class="sl-cred-panel hidden">
           <div class="sl-field">
-            <label class="sl-label">SAP Username <span class="sl-required">*</span></label>
-            <input id="sl-svcUser" class="sapMInputBase" type="text"
+            <label class="sl-label" for="sl-svcUser">SAP Username <span class="sl-required" aria-hidden="true">*</span></label>
+            <input id="sl-svcUser" class="sapMInputBase" type="text" aria-label="SAP Username" aria-required="true"
               placeholder="e.g. SRV_SPENDLENS" style="width:100%;height:36px;padding:0 10px;box-sizing:border-box"/>
           </div>
           <div class="sl-field" style="margin-bottom:0">
-            <label class="sl-label">SAP Password <span class="sl-required">*</span></label>
+            <label class="sl-label" for="sl-svcPass">SAP Password <span class="sl-required" aria-hidden="true">*</span></label>
             <div style="position:relative">
-              <input id="sl-svcPass" class="sapMInputBase" type="password"
+              <input id="sl-svcPass" class="sapMInputBase" type="password" aria-label="SAP Password" aria-required="true"
                 placeholder="••••••••" style="width:100%;height:36px;padding:0 36px 0 10px;box-sizing:border-box"/>
-              <button onclick="(function(b){var i=document.getElementById('sl-svcPass');i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'👁':'🙈'})(this)"
+              <button aria-label="Show or hide password" onclick="(function(b){var i=document.getElementById('sl-svcPass');i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'👁':'🙈'})(this)"
                 style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;font-size:1rem;padding:0;line-height:1">👁</button>
             </div>
           </div>
@@ -196,7 +211,13 @@ sap.ui.define([
           if (v) el.value = v;
         }
       };
-      bind("sl-destinationName", "/destinationName");
+      // Dropdown for destinationName
+      const destEl = document.getElementById("sl-destinationName");
+      if (destEl) {
+        destEl.addEventListener("change", () => this._model.setProperty("/destinationName", destEl.value));
+        const v = this._model.getProperty("/destinationName");
+        if (v) destEl.value = v;
+      }
       bind("sl-directUrl",       "/directUrl");
       bind("sl-odataPath",       "/odataPath");
       bind("sl-svcUser",         "/serviceUsername");
