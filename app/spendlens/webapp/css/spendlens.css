@@ -56,7 +56,9 @@
 
 /* ── Global filter panel ─────────────────────────────────────────────────── */
 .sl-filter-panel { border-bottom: 1px solid var(--sl-border); background: var(--sl-surface); }
-.sl-filter-panel .sapMPanelContent { padding: 8px 16px 4px; }
+.sl-filter-panel .sapMPanelContent { padding: 4px 16px 4px; }
+.sl-filter-row.sapMTB { height: auto; min-height: 40px; padding: 3px 0; }
+.sl-filter-row.sapMTB .sapMTBContent { gap: 6px; }
 .sl-filter-chips-row {
   display: flex; flex-wrap: wrap; gap: 6px;
   padding: 4px 16px 8px; min-height: 0;

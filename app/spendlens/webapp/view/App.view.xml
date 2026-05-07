@@ -24,8 +24,6 @@
         <Button id="alertBtn" icon="sap-icon://bell" type="Transparent"
           text="{state>/alertCount}" press=".onAlertsPress"
           tooltip="Active alerts"/>
-        <Button icon="sap-icon://filter" type="Transparent"
-          press=".onToggleFilter" tooltip="Toggle filter bar"/>
       </tnt:ToolHeader>
     </tnt:header>
 
@@ -50,12 +48,12 @@
     <!-- ── Main Content ───────────────────────────────────────────────── -->
     <tnt:mainContents>
 
-      <!-- Global Filter Panel -->
-      <Panel id="filterPanel" visible="true" backgroundDesign="Solid" class="sl-filter-panel">
+      <!-- Global Filter Panel — always visible, two rows -->
+      <Panel id="filterPanel" backgroundDesign="Solid" class="sl-filter-panel">
         <content>
-          <OverflowToolbar id="filterBar" style="Clear">
 
-            <!-- Date preset selector -->
+          <!-- Row 1: Date controls -->
+          <Toolbar style="Clear" class="sl-filter-row">
             <Select id="datePresetSel" width="140px" change=".onDatePresetChange" tooltip="Date range preset">
               <core:Item key="ROLLING90D" text="Last 90 Days"/>
               <core:Item key="MTD"        text="This Month"/>
@@ -66,39 +64,34 @@
               <core:Item key="LY"         text="Last Year"/>
               <core:Item key="CUSTOM"     text="Custom…"/>
             </Select>
-
-            <!-- Custom date pickers — only shown for CUSTOM preset -->
             <DatePicker id="dpFrom" placeholder="From" width="130px"
               visible="false" change=".onCustomDateChange"/>
             <DatePicker id="dpTo"   placeholder="To"   width="130px"
               visible="false" change=".onCustomDateChange"/>
-
-            <!-- Date field -->
-            <Select id="dateFieldSel" width="148px" change=".onFilterChange" tooltip="Which date field to apply the range to">
+            <Select id="dateFieldSel" width="160px" change=".onFilterChange" tooltip="Which date field to apply the range to">
               <core:Item key="CreationDate"      text="By Creation Date"/>
               <core:Item key="PurchaseOrderDate" text="By PO Date"/>
             </Select>
+          </Toolbar>
 
-            <ToolbarSeparator/>
-
-            <!-- Dimension filters (order: Company Code, Plant, Purch. Org, Purch. Group, Material Group, PO Type, Supplier, Requestor) -->
-            <MultiComboBox id="mcbCompanyCode"       placeholder="Company Code"    width="156px" selectionChange=".onFilterChange"/>
-            <MultiComboBox id="mcbPlant"             placeholder="Plant"           width="116px" selectionChange=".onFilterChange"/>
-            <MultiComboBox id="mcbPurchasingOrg"     placeholder="Purchasing Org"  width="148px" selectionChange=".onFilterChange"/>
-            <MultiComboBox id="mcbPurchasingGroup"   placeholder="Purch. Group"    width="140px" selectionChange=".onFilterChange"/>
-            <MultiComboBox id="mcbMaterialGroup"     placeholder="Material Group"  width="148px" selectionChange=".onFilterChange"/>
-            <MultiComboBox id="mcbPurchaseOrderType" placeholder="PO Type"         width="120px" selectionChange=".onFilterChange"/>
-            <MultiComboBox id="mcbSupplier"          placeholder="Supplier"        width="172px" selectionChange=".onFilterChange"/>
-            <MultiComboBox id="mcbRequestor"         placeholder="Requestor"       width="148px" selectionChange=".onFilterChange"/>
-
+          <!-- Row 2: Dimension filters + actions -->
+          <Toolbar style="Clear" class="sl-filter-row">
+            <MultiComboBox id="mcbCompanyCode"       placeholder="Company Code"    width="148px" selectionChange=".onFilterChange"/>
+            <MultiComboBox id="mcbPlant"             placeholder="Plant"           width="108px" selectionChange=".onFilterChange"/>
+            <MultiComboBox id="mcbPurchasingOrg"     placeholder="Purch. Org"      width="132px" selectionChange=".onFilterChange"/>
+            <MultiComboBox id="mcbPurchasingGroup"   placeholder="Purch. Group"    width="132px" selectionChange=".onFilterChange"/>
+            <MultiComboBox id="mcbMaterialGroup"     placeholder="Material Group"  width="140px" selectionChange=".onFilterChange"/>
+            <MultiComboBox id="mcbPurchaseOrderType" placeholder="PO Type"         width="108px" selectionChange=".onFilterChange"/>
+            <MultiComboBox id="mcbSupplier"          placeholder="Supplier"        width="160px" selectionChange=".onFilterChange"/>
+            <MultiComboBox id="mcbRequestor"         placeholder="Requestor"       width="136px" selectionChange=".onFilterChange"/>
             <ToolbarSpacer/>
             <Button id="btnApply" text="Apply" type="Emphasized"
               icon="sap-icon://search" press=".onApplyFilters"/>
-            <Button id="btnClear" text="Clear"  type="Transparent"
+            <Button id="btnClear" text="Clear" type="Transparent"
               icon="sap-icon://clear-filter" press=".onClearFilters"/>
-          </OverflowToolbar>
+          </Toolbar>
 
-          <!-- Active filter chips (rendered by controller into this HTML block) -->
+          <!-- Active filter chips -->
           <core:HTML id="filterChipsHtml" sanitizeContent="false" content="&lt;div class='sl-filter-chips-row' id='sl-filter-chips'&gt;&lt;/div&gt;"/>
         </content>
       </Panel>

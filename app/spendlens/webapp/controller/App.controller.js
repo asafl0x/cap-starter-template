@@ -84,11 +84,6 @@ sap.ui.define([
       this.getOwnerComponent().getRouter().navTo('alerts');
     },
 
-    onToggleFilter() {
-      const panel = this.byId('filterPanel');
-      panel.setVisible(!panel.getVisible());
-    },
-
     // ── Filter values ─────────────────────────────────────────────────────────
 
     async _loadFilterValues() {
