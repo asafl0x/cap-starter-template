@@ -97,7 +97,7 @@
       </Panel>
 
       <!-- Page container -->
-      <NavContainer id="navContainer" height="100%"/>
+      <NavContainer id="navContainer"/>
 
     </tnt:mainContents>
   </tnt:ToolPage>

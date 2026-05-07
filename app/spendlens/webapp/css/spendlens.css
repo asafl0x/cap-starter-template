@@ -121,6 +121,10 @@
 }
 .sl-delta-up   { color: var(--sl-success); font-size: 12px; font-weight: 600; }
 .sl-delta-down { color: var(--sl-error);   font-size: 12px; font-weight: 600; }
+.sl-kpi-prior-label {
+  font-size: 11px; color: var(--sl-text-muted);
+  margin: -18px 0 20px; text-align: right; font-style: italic;
+}
 .sl-kpi-tile.kpi-warning .sl-kpi-value { color: var(--sl-warning); }
 .sl-kpi-tile.kpi-error   .sl-kpi-value { color: var(--sl-error);   }
 .sl-kpi-tile.kpi-success .sl-kpi-value { color: var(--sl-success); }
@@ -438,3 +442,47 @@
 
 /* ── Supplier list ID subtitle ───────────────────────────────────────────── */
 .sl-supplier-id { font-size: 10px; color: var(--sl-text-muted); margin-top: 1px; }
+
+/* ── Deep links ──────────────────────────────────────────────────────────── */
+.sl-deep-link {
+  color: var(--sl-brand); font-weight: 600; text-decoration: none;
+}
+.sl-deep-link:hover { text-decoration: underline; }
+
+/* ── Supplier infoboard card ─────────────────────────────────────────────── */
+.sl-supplier-infoboard {
+  background: var(--sl-surface); border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius); box-shadow: var(--sl-shadow);
+  padding: 20px; margin-bottom: 16px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.sl-infoboard-identity {
+  display: flex; align-items: flex-start; gap: 14px;
+}
+.sl-infoboard-avatar {
+  width: 48px; height: 48px; border-radius: 50%;
+  background: var(--sl-brand); color: #fff;
+  font-size: 20px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.sl-infoboard-name  { font-size: 18px; font-weight: 700; margin: 0 0 2px; color: var(--sl-text); }
+.sl-infoboard-name2 { font-size: 13px; color: var(--sl-text-muted); margin-bottom: 2px; }
+.sl-infoboard-id    { font-size: 11px; color: var(--sl-text-muted); font-family: monospace; }
+.sl-infoboard-section { border-top: 1px solid var(--sl-border); padding-top: 10px; }
+.sl-infoboard-section-label {
+  font-size: 10px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: .06em; color: var(--sl-text-muted); margin-bottom: 4px;
+}
+.sl-infoboard-section-body { font-size: 13px; color: var(--sl-text); line-height: 1.6; }
+
+/* ── Scroll fix: NavContainer fills remaining flex space in ToolPage ──────── */
+/* .sapTntToolPageMain is display:flex; flex-direction:column; overflow:hidden  */
+/* Removing height="100%" from NavContainer XML; use flex:1 to fill remainder  */
+.sapTntToolPageMain .sapMNavCon {
+  flex: 1 1 0;
+  min-height: 0;
+}
+.sapTntToolPageMain .sapMNavCon > .sapMPage {
+  height: 100%;
+}

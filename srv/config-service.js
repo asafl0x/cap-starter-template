@@ -10,6 +10,8 @@ const DEFAULT_CONFIG = {
   odataPath:       '/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001',
   authMode:        'basic',
   lastTestStatus:  'untested',
+  enableDeepLinks: false,
+  deepLinkType:    'sapgui',
 };
 
 module.exports = class ConfigService extends cds.ApplicationService {

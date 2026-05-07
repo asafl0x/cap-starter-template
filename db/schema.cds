@@ -97,4 +97,9 @@ entity AppConfig {
   lastTestedAt        : DateTime;
   modifiedAt          : DateTime;
   modifiedBy          : String(100);
+  // Navigation / Deep Links
+  enableDeepLinks     : Boolean default false;
+  deepLinkType        : String(10) default 'sapgui';  // 'sapgui' | 'fiori'
+  deepLinkBaseUrl     : String(500);   // SAP GUI for HTML or Fiori Launchpad base URL
+  sapClient           : String(5);     // SAP client number — appended as ?sap-client=
 }

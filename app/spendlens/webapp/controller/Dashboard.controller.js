@@ -112,7 +112,7 @@ sap.ui.define([
         const supplierData = topSup.status   === 'fulfilled' ? (topSup.value?.value   ?? topSup.value   ?? []) : [];
         const alertData    = alerts.status   === 'fulfilled' ? (alerts.value?.value   ?? []) : [];
 
-        this._render(kpiData, priorData, trendData, supplierData, alertData, p);
+        this._render(kpiData, priorData, trendData, supplierData, alertData, p, { pFrom, pTo });
       } catch (e) {
         console.error('Dashboard load error', e);
         this._renderError(e.message);
@@ -151,7 +151,7 @@ sap.ui.define([
 
     // ── Render ────────────────────────────────────────────────────────────────
 
-    _render(kpi, prior, trendRows, suppliers, alertItems, params) {
+    _render(kpi, prior, trendRows, suppliers, alertItems, params, priorRange) {
       this._destroyCharts();
       const el = document.getElementById('sl-dashboard');
       if (!el) return;
@@ -178,6 +178,7 @@ sap.ui.define([
 
       const cur  = kpi.currency || '';
       const stat = this._getDateLabel(params);
+      const priorStat = priorRange?.pFrom ? this._getDateLabel({ dateFrom: priorRange.pFrom, dateTo: priorRange.pTo }) : '';
 
       const avgPoValue = kpi.totalPOCount > 0 ? kpi.totalNetAmount / kpi.totalPOCount : 0;
       const tiles = [
@@ -221,6 +222,7 @@ sap.ui.define([
         </div>
         ${alertsStrip}
         <div class="sl-kpi-grid">${tileHtml}</div>
+        ${priorStat ? `<div class="sl-kpi-prior-label">▲▼ compared to prior period: ${priorStat}</div>` : ''}
         <div class="sl-chart-grid">
           <div class="sl-card sl-card-full">
             <div class="sl-card-header">

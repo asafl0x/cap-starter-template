@@ -1,8 +1,9 @@
 sap.ui.define([
   'sap/ui/core/mvc/Controller',
   'sap/ui/model/json/JSONModel',
-  'spendlens/app/lib/ApiClient'
-], function (Controller, JSONModel, Api) {
+  'spendlens/app/lib/ApiClient',
+  'spendlens/app/lib/DeepLinks'
+], function (Controller, JSONModel, Api, DeepLinks) {
   'use strict';
 
   const AUTH_MODES = [
@@ -18,7 +19,8 @@ sap.ui.define([
         authMode: 'basic', destinationName: 'S4D',
         directUrl: '', odataPath: '/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001',
         serviceUsername: '', servicePassword: '',
-        testStatus: 'untested', testMessage: '', testDuration: 0, destinations: []
+        testStatus: 'untested', testMessage: '', testDuration: 0, destinations: [],
+        enableDeepLinks: false, deepLinkType: 'sapgui', deepLinkBaseUrl: '', sapClient: ''
       });
       this.getView().setModel(this._model, 'cfg');
 
@@ -42,10 +44,12 @@ sap.ui.define([
         <div class="sl-settings-grid">
           ${this._cardHtml('connection', '🔌', 'System Connection',  'S/4HANA destination & endpoint',  this._connectionBody())}
           ${this._cardHtml('auth',       '🔒', 'Authentication',     'How users connect to S/4HANA',    this._authBody())}
+          ${this._cardHtml('deeplinks',  '🔗', 'Navigation & Deep Links', 'Direct links to S/4HANA documents', this._deepLinksBody())}
           ${this._cardHtml('status',     '✅', 'Connection Status',  'Live system health & test result', this._statusBody())}
         </div>`;
       this._bindAuthTiles();
       this._bindInputs();
+      this._bindDeepLinks();
       this._updatePasswordToggle(this._model.getProperty('/authMode'));
     },
 
@@ -119,6 +123,51 @@ sap.ui.define([
         </div>`;
     },
 
+    _deepLinksBody() {
+      return `
+        <div class="sl-field">
+          <label class="sl-label" style="display:flex;align-items:center;gap:8px;cursor:pointer">
+            <input type="checkbox" id="sl-enableDeepLinks" aria-label="Enable deep links"
+              style="width:16px;height:16px;accent-color:var(--sl-brand);cursor:pointer"/>
+            Enable deep links to S/4HANA documents
+          </label>
+          <div class="sl-hint">When enabled, PO numbers in tables become clickable links that open the document directly in S/4HANA.</div>
+        </div>
+        <div id="sl-deeplink-config" style="display:none">
+          <div class="sl-field">
+            <label class="sl-label">Link Type</label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px">
+                <input type="radio" name="deepLinkType" value="sapgui" checked id="sl-dlType-sapgui"
+                  style="accent-color:var(--sl-brand)"/>
+                SAP GUI for HTML (WebGUI)
+              </label>
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px">
+                <input type="radio" name="deepLinkType" value="fiori" id="sl-dlType-fiori"
+                  style="accent-color:var(--sl-brand)"/>
+                SAP Fiori Launchpad
+              </label>
+            </div>
+          </div>
+          <div class="sl-field">
+            <label class="sl-label" for="sl-deepLinkBaseUrl">Base URL <span class="sl-required" aria-hidden="true">*</span></label>
+            <input id="sl-deepLinkBaseUrl" class="sl-input" type="text" aria-label="Base URL"
+              style="font-family:monospace;font-size:0.82rem"
+              placeholder="https://s4hana.example.com:8443/sap/bc/gui/sap/its/webgui"/>
+            <div class="sl-hint">
+              SAP GUI for HTML example: <code>https://host:port/sap/bc/gui/sap/its/webgui</code><br>
+              Fiori Launchpad example: <code>https://host:port/sap/bc/ui5_ui5/ui2/ushell/shells/abap/FioriLaunchpad.html</code>
+            </div>
+          </div>
+          <div class="sl-field" style="margin-bottom:0">
+            <label class="sl-label" for="sl-sapClient">SAP Client</label>
+            <input id="sl-sapClient" class="sl-input" type="text" aria-label="SAP Client"
+              style="max-width:120px" placeholder="100" maxlength="5"/>
+            <div class="sl-hint">Added as <code>sap-client</code> URL parameter. Usually pre-configured in the BTP destination — only set if needed.</div>
+          </div>
+        </div>`;
+    },
+
     _statusBody() {
       return `
         <div id="sl-test-result" class="sl-test-result">
@@ -169,10 +218,29 @@ sap.ui.define([
         const v = this._model.getProperty('/destinationName');
         if (v) destEl.value = v;
       }
-      bind('sl-directUrl', '/directUrl');
-      bind('sl-odataPath', '/odataPath');
-      bind('sl-svcUser',   '/serviceUsername');
-      bind('sl-svcPass',   '/servicePassword');
+      bind('sl-directUrl',       '/directUrl');
+      bind('sl-odataPath',       '/odataPath');
+      bind('sl-svcUser',         '/serviceUsername');
+      bind('sl-svcPass',         '/servicePassword');
+      bind('sl-deepLinkBaseUrl', '/deepLinkBaseUrl');
+      bind('sl-sapClient',       '/sapClient');
+    },
+
+    _bindDeepLinks() {
+      const toggle = document.getElementById('sl-enableDeepLinks');
+      const config = document.getElementById('sl-deeplink-config');
+      if (!toggle || !config) return;
+      const update = () => {
+        const on = toggle.checked;
+        this._model.setProperty('/enableDeepLinks', on);
+        config.style.display = on ? 'block' : 'none';
+      };
+      toggle.addEventListener('change', update);
+      toggle.checked = !!this._model.getProperty('/enableDeepLinks');
+      update();
+      document.querySelectorAll('input[name=deepLinkType]').forEach(radio => {
+        radio.addEventListener('change', () => this._model.setProperty('/deepLinkType', radio.value));
+      });
     },
 
     _updatePasswordToggle(mode) {
@@ -197,10 +265,14 @@ sap.ui.define([
       try {
         const data = await Api.getConfig();
         if (!data || !data.destinationName) return;
-        this._model.setProperty('/destinationName', data.destinationName || 'S4D');
-        this._model.setProperty('/directUrl',       data.directUrl       || '');
-        this._model.setProperty('/odataPath',       data.odataPath       || '');
-        this._model.setProperty('/authMode',        data.authMode        || 'basic');
+        this._model.setProperty('/destinationName',  data.destinationName  || 'S4D');
+        this._model.setProperty('/directUrl',        data.directUrl        || '');
+        this._model.setProperty('/odataPath',        data.odataPath        || '');
+        this._model.setProperty('/authMode',         data.authMode         || 'basic');
+        this._model.setProperty('/enableDeepLinks',  !!data.enableDeepLinks);
+        this._model.setProperty('/deepLinkType',     data.deepLinkType     || 'sapgui');
+        this._model.setProperty('/deepLinkBaseUrl',  data.deepLinkBaseUrl  || '');
+        this._model.setProperty('/sapClient',        data.sapClient        || '');
         this._syncDomFromModel();
         this._selectAuthTile(data.authMode || 'basic');
         this._updatePasswordToggle(data.authMode || 'basic');
@@ -211,12 +283,24 @@ sap.ui.define([
     },
 
     _syncDomFromModel() {
-      const set = (id, prop) => { const el = document.getElementById(id); const v = this._model.getProperty(prop); if (el && v) el.value = v; };
-      set('sl-destinationName', '/destinationName');
-      set('sl-directUrl',       '/directUrl');
-      set('sl-odataPath',       '/odataPath');
+      const set = (id, prop) => { const el = document.getElementById(id); const v = this._model.getProperty(prop); if (el && v != null) el.value = v; };
+      set('sl-destinationName',  '/destinationName');
+      set('sl-directUrl',        '/directUrl');
+      set('sl-odataPath',        '/odataPath');
+      set('sl-deepLinkBaseUrl',  '/deepLinkBaseUrl');
+      set('sl-sapClient',        '/sapClient');
       const destEl = document.getElementById('sl-info-dest');
       if (destEl) destEl.textContent = this._model.getProperty('/destinationName') || '—';
+      // Sync deep link fields
+      const toggle = document.getElementById('sl-enableDeepLinks');
+      if (toggle) {
+        toggle.checked = !!this._model.getProperty('/enableDeepLinks');
+        const config = document.getElementById('sl-deeplink-config');
+        if (config) config.style.display = toggle.checked ? 'block' : 'none';
+      }
+      const dlType = this._model.getProperty('/deepLinkType') || 'sapgui';
+      const radio = document.getElementById(`sl-dlType-${dlType}`);
+      if (radio) radio.checked = true;
     },
 
     _selectAuthTile(key) {
@@ -236,7 +320,11 @@ sap.ui.define([
         odataPath:       document.getElementById('sl-odataPath')?.value || '',
         authMode:        this._model.getProperty('/authMode'),
         serviceUsername: document.getElementById('sl-svcUser')?.value || '',
-        servicePassword: document.getElementById('sl-svcPass')?.value || ''
+        servicePassword: document.getElementById('sl-svcPass')?.value || '',
+        enableDeepLinks: !!document.getElementById('sl-enableDeepLinks')?.checked,
+        deepLinkType:    this._model.getProperty('/deepLinkType') || 'sapgui',
+        deepLinkBaseUrl: document.getElementById('sl-deepLinkBaseUrl')?.value || '',
+        sapClient:       document.getElementById('sl-sapClient')?.value || ''
       };
       if (!body.destinationName) { this._showMsg(strip, 'error', 'Destination Name is required.'); return; }
       if (body.authMode === 'service' && !body.serviceUsername) { this._showMsg(strip, 'error', 'Service Username is required for Service User mode.'); return; }
@@ -246,6 +334,7 @@ sap.ui.define([
           method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
         });
         if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err?.error?.message || `HTTP ${res.status}`); }
+        DeepLinks.invalidate();
         this._showMsg(strip, 'success', 'Configuration saved successfully.');
         this.byId('lastSavedText').setText(`Saved ${new Date().toLocaleTimeString()}`);
         const destEl = document.getElementById('sl-info-dest');

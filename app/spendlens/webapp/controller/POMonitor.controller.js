@@ -2,8 +2,9 @@ sap.ui.define([
   'sap/ui/core/mvc/Controller',
   'spendlens/app/lib/ApiClient',
   'spendlens/app/lib/Formatters',
-  'spendlens/app/lib/DataLineage'
-], function (Controller, Api, Fmt, Lineage) {
+  'spendlens/app/lib/DataLineage',
+  'spendlens/app/lib/DeepLinks'
+], function (Controller, Api, Fmt, Lineage, DeepLinks) {
   'use strict';
 
   const TABS = [
@@ -79,6 +80,7 @@ sap.ui.define([
       if (!el) return;
       el.setAttribute('data-sl-po', '');
       el.__ctrl = this;
+      DeepLinks.preload();
 
       const tabHtml = TABS.map(t => `
         <button class="sl-dim-btn${t.key === this._activeTab ? ' active' : ''}"
@@ -179,7 +181,8 @@ sap.ui.define([
             $filter: headerFilter || undefined,
             $top: PAGE_SIZE,
             $orderby: `${this._sortField} desc`,
-            $select: 'PurchaseOrder,PurchaseOrderType,CompanyCode,PurchasingOrganization,PurchasingGroup,Supplier,DocumentCurrency,PurchasingProcessingStatus,ReleaseIsNotCompleted,PurchaseOrderDate,CreationDate,LastChangeDateTime'
+            $select: 'PurchaseOrder,PurchaseOrderType,CompanyCode,PurchasingOrganization,PurchasingGroup,Supplier,DocumentCurrency,PurchasingProcessingStatus,ReleaseIsNotCompleted,PurchaseOrderDate,CreationDate,LastChangeDateTime',
+            $expand: '_SupplierAddress($select=OrganizationName1)'
           }),
           Api.purchaseOrderItems({
             $filter: itemFilter || undefined,
@@ -229,6 +232,7 @@ sap.ui.define([
           });
           return {
             ...h,
+            _supplierName:  h._SupplierAddress?.OrganizationName1 || '',
             _netAmount:     agg.netAmount || 0,
             _currency:      agg.cur || h.DocumentCurrency,
             _plants:        [...(agg.plants || [])].join(', '),
@@ -286,9 +290,11 @@ sap.ui.define([
 
       const rowsHtml = rows.map(r => `
         <tr>
-          <td><strong>${r.PurchaseOrder || '—'}</strong></td>
+          <td>${DeepLinks.poCellSync(r.PurchaseOrder)}</td>
           <td>${Fmt.date(r.PurchaseOrderDate || r.CreationDate)}</td>
-          <td title="${r.Supplier}">${r.Supplier || '—'}</td>
+          <td title="${r.Supplier}">
+            ${r._supplierName ? `<div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px">${r._supplierName}</div><div style="font-size:10px;color:var(--sl-text-muted)">${r.Supplier}</div>` : (r.Supplier || '—')}
+          </td>
           <td>${r._plants || '—'}</td>
           <td>${r._materialGroups || '—'}</td>
           <td class="sl-amount">${Fmt.compact(r._netAmount, r._currency)}</td>
@@ -332,7 +338,8 @@ sap.ui.define([
         const q = this._search;
         filtered = filtered.filter(r =>
           (r.PurchaseOrder || '').toLowerCase().includes(q) ||
-          (r.Supplier || '').toLowerCase().includes(q)
+          (r.Supplier || '').toLowerCase().includes(q) ||
+          (r._supplierName || '').toLowerCase().includes(q)
         );
       }
       return filtered;
