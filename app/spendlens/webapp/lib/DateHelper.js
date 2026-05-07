@@ -21,12 +21,6 @@ sap.ui.define([], function () {
     return r;
   }
 
-  /**
-   * Returns { dateFrom, dateTo } ISO strings for a named preset or custom range.
-   * @param {string} preset  One of: ROLLING90D|MTD|LM|QTD|LQ|YTD|LY|CUSTOM
-   * @param {string} [from]  ISO date string, required for CUSTOM
-   * @param {string} [to]    ISO date string, required for CUSTOM
-   */
   function resolve(preset, from, to) {
     const today = new Date();
     today.setHours(0,0,0,0);
@@ -36,63 +30,48 @@ sap.ui.define([], function () {
         const s = new Date(today); s.setDate(s.getDate() - 89);
         return { dateFrom: fmt(s), dateTo: fmt(today) };
       }
-      case 'MTD': {
+      case 'MTD':
         return { dateFrom: fmt(startOf('month', today)), dateTo: fmt(today) };
-      }
       case 'LM': {
-        const lm = new Date(today); lm.setDate(0); // last day of prev month
+        const lm = new Date(today); lm.setDate(0);
         return { dateFrom: fmt(startOf('month', lm)), dateTo: fmt(lm) };
       }
-      case 'QTD': {
+      case 'QTD':
         return { dateFrom: fmt(startOf('quarter', today)), dateTo: fmt(today) };
-      }
       case 'LQ': {
         const lq = new Date(today); lq.setMonth(Math.floor(lq.getMonth()/3)*3 - 1, 1);
         return { dateFrom: fmt(startOf('quarter', lq)), dateTo: fmt(endOf('quarter', lq)) };
       }
-      case 'YTD': {
+      case 'YTD':
         return { dateFrom: fmt(startOf('year', today)), dateTo: fmt(today) };
-      }
       case 'LY': {
         const ly = new Date(today); ly.setFullYear(ly.getFullYear()-1);
         return { dateFrom: fmt(startOf('year', ly)), dateTo: fmt(endOf('year', ly)) };
       }
       case 'CUSTOM':
         return { dateFrom: from || fmt(today), dateTo: to || fmt(today) };
-      default: {
-        // Default: rolling 90 days
-        const s = new Date(today); s.setDate(s.getDate() - 89);
-        return { dateFrom: fmt(s), dateTo: fmt(today) };
-      }
+      default:
+        return { dateFrom: fmt(startOf('year', today)), dateTo: fmt(today) };
     }
   }
 
-  function label(preset) {
-    const map = {
-      ROLLING90D: 'Last 90 Days',
-      MTD:        'Month to Date',
-      LM:         'Last Month',
-      QTD:        'Quarter to Date',
-      LQ:         'Last Quarter',
-      YTD:        'Year to Date',
-      LY:         'Last Year',
-      CUSTOM:     'Custom Range',
-    };
+  /** Human-readable label for a preset key. */
+  function presetLabel(preset) {
+    const map = { MTD:'This Month', QTD:'This Quarter', YTD:'This Year',
+                  ROLLING90D:'Last 90 Days', LM:'Last Month', LQ:'Last Quarter',
+                  LY:'Last Year', CUSTOM:'Custom' };
     return map[preset] || preset;
   }
 
-  function presetItems() {
-    return [
-      { key: 'ROLLING90D', text: 'Last 90 Days (default)' },
-      { key: 'MTD',        text: 'Month to Date' },
-      { key: 'LM',         text: 'Last Month' },
-      { key: 'QTD',        text: 'Quarter to Date' },
-      { key: 'LQ',         text: 'Last Quarter' },
-      { key: 'YTD',        text: 'Year to Date' },
-      { key: 'LY',         text: 'Last Year' },
-      { key: 'CUSTOM',     text: 'Custom Range…' },
-    ];
+  /** Compute prior-period range equal in length to the given range, ending just before dateFrom. */
+  function priorPeriod(dateFrom, dateTo) {
+    const from = new Date(dateFrom);
+    const to   = new Date(dateTo);
+    const days = Math.round((to - from) / 86400000);
+    const pTo  = new Date(from); pTo.setDate(pTo.getDate() - 1);
+    const pFrom = new Date(pTo); pFrom.setDate(pFrom.getDate() - days);
+    return { dateFrom: fmt(pFrom), dateTo: fmt(pTo) };
   }
 
-  return { resolve, label, presetItems, fmt, MONTHS };
+  return { resolve, presetLabel, priorPeriod, fmt };
 });

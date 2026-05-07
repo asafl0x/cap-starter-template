@@ -1,0 +1,83 @@
+sap.ui.define([], function () {
+  'use strict';
+
+  function currency(value, cur, decimals = 0) {
+    if (value == null || isNaN(value)) return '—';
+    const n = Number(value);
+    const c = cur || 'EUR';
+    try {
+      return new Intl.NumberFormat('de-DE', {
+        style: 'currency', currency: c,
+        minimumFractionDigits: decimals, maximumFractionDigits: decimals
+      }).format(n);
+    } catch {
+      return `${n.toLocaleString('de-DE', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })} ${c}`;
+    }
+  }
+
+  function compact(value, cur) {
+    if (value == null || isNaN(value)) return '—';
+    const n = Number(value);
+    if (Math.abs(n) >= 1e9) return currency(n / 1e9, cur, 2).replace(/\s*[A-Z]{3}/, '') + 'B ' + (cur || '');
+    if (Math.abs(n) >= 1e6) return currency(n / 1e6, cur, 2).replace(/\s*[A-Z]{3}/, '') + 'M ' + (cur || '');
+    if (Math.abs(n) >= 1e3) return currency(n / 1e3, cur, 1).replace(/\s*[A-Z]{3}/, '') + 'K ' + (cur || '');
+    return currency(n, cur, 0);
+  }
+
+  function number(value, decimals = 0) {
+    if (value == null || isNaN(value)) return '—';
+    return Number(value).toLocaleString('de-DE', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  }
+
+  function percent(value, decimals = 1) {
+    if (value == null || isNaN(value)) return '—';
+    return `${Number(value).toFixed(decimals)} %`;
+  }
+
+  function date(value) {
+    if (!value) return '—';
+    const d = new Date(value);
+    if (isNaN(d)) return value;
+    return d.toLocaleDateString('de-DE');
+  }
+
+  function relativeDate(value) {
+    if (!value) return '—';
+    const d = new Date(value);
+    if (isNaN(d)) return value;
+    const diff = Math.round((d - new Date()) / 86400000);
+    if (diff === 0) return 'Today';
+    if (diff === -1) return 'Yesterday';
+    if (diff < 0) return `${Math.abs(diff)}d ago`;
+    return `in ${diff}d`;
+  }
+
+  function delta(current, prior) {
+    if (prior == null || prior === 0 || current == null) return null;
+    return ((Number(current) - Number(prior)) / Math.abs(Number(prior))) * 100;
+  }
+
+  function deltaBadge(current, prior, invertColors) {
+    const pct = delta(current, prior);
+    if (pct == null) return '';
+    const up = pct >= 0;
+    const good = invertColors ? !up : up;
+    const cls = good ? 'sl-delta-up' : 'sl-delta-down';
+    const arrow = up ? '▲' : '▼';
+    return `<span class="${cls}" aria-label="${up ? 'up' : 'down'} ${Math.abs(pct).toFixed(1)} percent">${arrow} ${Math.abs(pct).toFixed(1)} %</span>`;
+  }
+
+  function poStatusBadge(row) {
+    if (row.ReleaseIsNotCompleted) return { text: 'Pending Release', cls: 'sl-badge-warning' };
+    if (row.IsCompletelyDelivered && row.IsFinallyInvoiced) return { text: 'Closed', cls: 'sl-badge-neutral' };
+    if (row.IsCompletelyDelivered) return { text: 'Delivered', cls: 'sl-badge-success' };
+    if (row.IsFinallyInvoiced) return { text: 'Invoiced', cls: 'sl-badge-info' };
+    const today = new Date().toISOString().split('T')[0];
+    if (row.GoodsReceiptLatestCreationDate && row.GoodsReceiptLatestCreationDate < today) {
+      return { text: 'Overdue', cls: 'sl-badge-error' };
+    }
+    return { text: 'Open', cls: 'sl-badge-info' };
+  }
+
+  return { currency, compact, number, percent, date, relativeDate, delta, deltaBadge, poStatusBadge };
+});

@@ -1,0 +1,333 @@
+sap.ui.define([
+  'sap/ui/core/mvc/Controller',
+  'spendlens/app/lib/ApiClient',
+  'spendlens/app/lib/Formatters'
+], function (Controller, Api, Fmt) {
+  'use strict';
+
+  const DIMENSIONS = [
+    { key: 'Supplier',              label: 'Supplier' },
+    { key: 'CompanyCode',           label: 'Company Code' },
+    { key: 'MaterialGroup',         label: 'Material Group' },
+    { key: 'Plant',                 label: 'Plant' },
+    { key: 'PurchasingGroup',       label: 'Purchasing Group' },
+    { key: 'PurchasingOrganization',label: 'Purchasing Org' }
+  ];
+
+  const CHART_PALETTE = [
+    '#0064B0','#00A9E0','#7B2FA0','#E76500','#107E3E',
+    '#BB0000','#2B6CB0','#D69E2E','#38A169','#805AD5',
+    '#DD6B20','#319795','#E53E3E','#553C9A','#B7791F'
+  ];
+
+  function buildFilters(af) {
+    const out = {};
+    Object.entries(af || {}).forEach(([k, v]) => { if (Array.isArray(v) && v.length) out[k] = v; });
+    return Object.keys(out).length ? JSON.stringify(out) : '';
+  }
+
+  return Controller.extend('spendlens.app.controller.Analytics', {
+
+    onInit() {
+      this._chart = null;
+      this._data  = [];
+      this._activeDim = 'Supplier';
+      this._compareEnabled = false;
+      this._loading = false;
+
+      const router = this.getOwnerComponent().getRouter();
+      router.getRoute('analytics').attachPatternMatched(this._onMatched, this);
+      sap.ui.getCore().getEventBus().subscribe('spendlens', 'filtersChanged', this._onFiltersChanged, this);
+    },
+
+    onExit() {
+      sap.ui.getCore().getEventBus().unsubscribe('spendlens', 'filtersChanged', this._onFiltersChanged, this);
+      if (this._chart) { try { this._chart.destroy(); } catch {} }
+    },
+
+    _onFiltersChanged() {
+      if (document.getElementById('sl-analytics')) this._load();
+    },
+
+    async _onMatched() {
+      await this._ensureDom();
+      this._renderShell();
+      this._load();
+    },
+
+    _ensureDom() {
+      return new Promise(resolve => {
+        const check = () => { document.getElementById('sl-analytics') ? resolve() : setTimeout(check, 60); };
+        check();
+      });
+    },
+
+    _state() { return this.getOwnerComponent().getModel('state'); },
+
+    _params() {
+      const s = this._state();
+      return {
+        dimension: this._activeDim,
+        dateFrom:  s.getProperty('/dateFrom'),
+        dateTo:    s.getProperty('/dateTo'),
+        dateField: s.getProperty('/dateField'),
+        filters:   buildFilters(s.getProperty('/activeFilters'))
+      };
+    },
+
+    // ── Shell rendering (dim buttons, compare toggle, placeholders) ───────────
+
+    _renderShell() {
+      const el = document.getElementById('sl-analytics');
+      if (!el) return;
+
+      const dimButtons = DIMENSIONS.map(d =>
+        `<button class="sl-dim-btn${d.key === this._activeDim ? ' active' : ''}"
+          data-dim="${d.key}" aria-pressed="${d.key === this._activeDim}"
+          onclick="document.querySelector('[data-sl-analytics]').__ctrl._onDimClick('${d.key}')">${d.label}</button>`
+      ).join('');
+
+      el.setAttribute('data-sl-analytics', '');
+      el.__ctrl = this;
+
+      el.innerHTML = `
+        <div class="sl-page-header">
+          <div><h1 class="sl-page-title">Spend Analytics</h1><p class="sl-page-subtitle" id="sl-ana-period"></p></div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <label class="sl-compare-toggle">
+              <input type="checkbox" id="sl-ana-compare" onchange="document.querySelector('[data-sl-analytics]').__ctrl._onCompareToggle(this.checked)">
+              Compare to prior period
+            </label>
+            <button class="sl-btn sl-btn-ghost" onclick="document.querySelector('[data-sl-analytics]').__ctrl._export()" aria-label="Export CSV">
+              ⬇ Export CSV
+            </button>
+          </div>
+        </div>
+
+        <div class="sl-dim-buttons" role="group" aria-label="Group by dimension">
+          ${dimButtons}
+        </div>
+
+        <div class="sl-chart-grid" style="margin-bottom:16px">
+          <div class="sl-card sl-card-full">
+            <div class="sl-card-header">
+              <div class="sl-card-title" id="sl-ana-chart-title">Spend by ${this._activeDim}</div>
+            </div>
+            <div class="sl-card-body"><div class="sl-chart-wrap" style="height:320px"><canvas id="sl-ana-chart"></canvas></div></div>
+          </div>
+        </div>
+
+        <div class="sl-card">
+          <div class="sl-card-header">
+            <div class="sl-card-title">Detail Table</div>
+          </div>
+          <div class="sl-card-body" style="padding:0" id="sl-ana-table"></div>
+        </div>`;
+
+      const s = this._state();
+      const pEl = document.getElementById('sl-ana-period');
+      if (pEl) pEl.textContent = `${s.getProperty('/dateFrom')} – ${s.getProperty('/dateTo')}`;
+    },
+
+    // ── Dimension + compare ───────────────────────────────────────────────────
+
+    _onDimClick(dim) {
+      this._activeDim = dim;
+      document.querySelectorAll('.sl-dim-btn').forEach(b => {
+        const isActive = b.dataset.dim === dim;
+        b.classList.toggle('active', isActive);
+        b.setAttribute('aria-pressed', String(isActive));
+      });
+      const title = document.getElementById('sl-ana-chart-title');
+      if (title) title.textContent = `Spend by ${DIMENSIONS.find(d => d.key === dim)?.label || dim}`;
+      this._load();
+    },
+
+    _onCompareToggle(enabled) {
+      this._compareEnabled = enabled;
+      this._load();
+    },
+
+    // ── Load data ─────────────────────────────────────────────────────────────
+
+    async _load() {
+      if (this._loading) return;
+      this._loading = true;
+      this._setTableLoading();
+
+      const p = this._params();
+
+      try {
+        const calls = [Api.spendByDimension(p)];
+        if (this._compareEnabled) {
+          const s = this._state();
+          const { dateFrom: pFrom, dateTo: pTo } = this._priorPeriod(s.getProperty('/dateFrom'), s.getProperty('/dateTo'));
+          calls.push(Api.spendByDimension({ ...p, dateFrom: pFrom, dateTo: pTo }));
+        }
+
+        const [cur, prior] = await Promise.all(calls);
+        const curRows   = cur?.value   ?? cur   ?? [];
+        const priorRows = prior?.value ?? prior ?? [];
+
+        this._data = curRows;
+        this._renderChart(curRows, priorRows, p);
+        this._renderTable(curRows, priorRows, p.dimension);
+      } catch (e) {
+        console.error('Analytics load failed', e);
+        this._renderTableError(e.message);
+      } finally {
+        this._loading = false;
+      }
+    },
+
+    _priorPeriod(dateFrom, dateTo) {
+      const from  = new Date(dateFrom), to = new Date(dateTo);
+      const days  = Math.round((to - from) / 86400000);
+      const pTo   = new Date(from); pTo.setDate(pTo.getDate() - 1);
+      const pFrom = new Date(pTo);  pFrom.setDate(pFrom.getDate() - days);
+      const fmt   = d => d.toISOString().split('T')[0];
+      return { dateFrom: fmt(pFrom), dateTo: fmt(pTo) };
+    },
+
+    // ── Chart ─────────────────────────────────────────────────────────────────
+
+    _renderChart(curRows, priorRows, params) {
+      const canvas = document.getElementById('sl-ana-chart');
+      if (!canvas || typeof Chart === 'undefined') return;
+      if (this._chart) { try { this._chart.destroy(); } catch {} }
+
+      const sorted = [...curRows].sort((a, b) => Number(b.netAmount) - Number(a.netAmount)).slice(0, 15);
+      if (!sorted.length) {
+        canvas.parentElement.innerHTML = '<div class="sl-empty" style="padding:40px"><div class="sl-empty-icon">📊</div><div class="sl-empty-title">No data for selected filters</div></div>';
+        return;
+      }
+      const cur  = sorted[0]?.currency || '';
+      const labels = sorted.map(r => r.dimensionLabel || r.dimensionValue || '—');
+      const values = sorted.map(r => Number(r.netAmount || 0));
+
+      const datasets = [{
+        label: 'Current period',
+        data: values,
+        backgroundColor: CHART_PALETTE[0],
+        borderRadius: 4,
+        borderSkipped: false
+      }];
+
+      if (this._compareEnabled && priorRows.length) {
+        const priorMap = new Map(priorRows.map(r => [r.dimensionValue, Number(r.netAmount || 0)]));
+        datasets.push({
+          label: 'Prior period',
+          data: sorted.map(r => priorMap.get(r.dimensionValue) || 0),
+          backgroundColor: CHART_PALETTE[1] + '99',
+          borderRadius: 4,
+          borderSkipped: false
+        });
+      }
+
+      this._chart = new Chart(canvas, {
+        type: 'bar',
+        data: { labels, datasets },
+        options: {
+          indexAxis: 'y',
+          responsive: true, maintainAspectRatio: false,
+          plugins: {
+            legend: { display: this._compareEnabled, position: 'top' },
+            tooltip: { callbacks: { label: ctx => ` ${Fmt.compact(ctx.raw, cur)}` } }
+          },
+          scales: {
+            x: { grid: { color: '#eee' }, ticks: { font: { size: 11 }, callback: v => Fmt.compact(v, '') } },
+            y: { grid: { display: false }, ticks: { font: { size: 12 } } }
+          }
+        }
+      });
+    },
+
+    // ── Table ─────────────────────────────────────────────────────────────────
+
+    _setTableLoading() {
+      const t = document.getElementById('sl-ana-table');
+      if (t) t.innerHTML = '<div class="sl-empty" style="padding:24px"><div class="sl-empty-icon">⏳</div><div>Loading…</div></div>';
+    },
+
+    _renderTableError(msg) {
+      const t = document.getElementById('sl-ana-table');
+      if (t) t.innerHTML = `<div class="sl-empty" style="padding:24px"><div class="sl-empty-icon">⚠</div><div>${msg || 'Error loading data'}</div></div>`;
+    },
+
+    _renderTable(rows, priorRows, dimension) {
+      const t = document.getElementById('sl-ana-table');
+      if (!t) return;
+      if (!rows || !rows.length) {
+        t.innerHTML = '<div class="sl-empty" style="padding:32px"><div class="sl-empty-icon">📊</div><div class="sl-empty-title">No data available</div></div>';
+        return;
+      }
+      const sorted = [...rows].sort((a, b) => Number(b.netAmount) - Number(a.netAmount));
+      const priorMap = new Map((priorRows || []).map(r => [r.dimensionValue, r]));
+      const cur = sorted[0]?.currency || '';
+      const total = sorted.reduce((s, r) => s + Number(r.netAmount || 0), 0);
+
+      const showCompare = this._compareEnabled && priorRows.length > 0;
+      const compareTh = showCompare ? '<th>Prior Period</th><th>Change</th>' : '';
+
+      const rowsHtml = sorted.map(r => {
+        const prior = priorMap.get(r.dimensionValue);
+        const share = total > 0 ? ((Number(r.netAmount) / total) * 100).toFixed(1) : '0.0';
+        const nav   = `onclick="document.querySelector('[data-sl-analytics]').__ctrl._drillToPO('${dimension}','${r.dimensionValue}')"`;
+        const compareHtml = showCompare
+          ? `<td class="sl-amount">${prior ? Fmt.compact(prior.netAmount, cur) : '—'}</td><td>${Fmt.deltaBadge(r.netAmount, prior?.netAmount, false)}</td>`
+          : '';
+        return `
+          <tr ${nav} style="cursor:pointer" title="Open PO Monitor for ${r.dimensionLabel || r.dimensionValue}">
+            <td><strong>${r.dimensionLabel || r.dimensionValue || '—'}</strong></td>
+            <td class="sl-amount">${Fmt.compact(r.netAmount, cur)}</td>
+            <td>
+              <div style="display:flex;align-items:center;gap:8px">
+                <div class="sl-share-bar" style="width:80px" aria-label="${share}% share"><div class="sl-share-fill" style="width:${share}%"></div></div>
+                <span style="font-size:12px;color:var(--sl-text-muted)">${share} %</span>
+              </div>
+            </td>
+            <td>${Fmt.number(r.poCount)}</td>
+            ${compareHtml}
+          </tr>`;
+      }).join('');
+
+      t.innerHTML = `
+        <div class="sl-table-wrap" style="border:none;border-radius:0">
+          <table class="sl-table" aria-label="Spend by ${dimension}">
+            <thead><tr><th>${DIMENSIONS.find(d=>d.key===dimension)?.label||dimension}</th><th>Net Spend</th><th>Share</th><th>POs</th>${compareTh}</tr></thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>`;
+    },
+
+    // ── Drill to PO Monitor ───────────────────────────────────────────────────
+
+    _drillToPO(dimension, value) {
+      const router = this.getOwnerComponent().getRouter();
+      router.navTo('pomonitor', { '?query': { dim: dimension, val: value } });
+    },
+
+    // ── Export ────────────────────────────────────────────────────────────────
+
+    async _export() {
+      const s = this._state();
+      try {
+        const csv = await Api.exportPOItems({
+          dateFrom:  s.getProperty('/dateFrom'),
+          dateTo:    s.getProperty('/dateTo'),
+          dateField: s.getProperty('/dateField'),
+          filters:   buildFilters(s.getProperty('/activeFilters')),
+          maxRows:   10000
+        });
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url  = URL.createObjectURL(blob);
+        const a    = document.createElement('a');
+        a.href = url; a.download = `SpendLens_Export_${new Date().toISOString().split('T')[0]}.csv`;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      } catch (e) {
+        sap.m.MessageToast.show('Export failed: ' + e.message);
+      }
+    }
+  });
+});

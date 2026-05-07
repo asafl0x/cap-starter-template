@@ -1,0 +1,15 @@
+<mvc:View
+  controllerName="spendlens.app.controller.POMonitor"
+  xmlns:mvc="sap.ui.core.mvc"
+  xmlns="sap.m"
+  xmlns:core="sap.ui.core"
+  displayBlock="true">
+
+  <Page showHeader="false" class="sapUiNoContentPadding">
+    <content>
+      <core:HTML id="poContent" sanitizeContent="false"
+        content="&lt;div class='sl-page' id='sl-pomonitor'&gt;&lt;/div&gt;"/>
+    </content>
+  </Page>
+
+</mvc:View>

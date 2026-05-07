@@ -1,0 +1,27 @@
+<mvc:View
+  controllerName="spendlens.app.controller.Settings"
+  xmlns:mvc="sap.ui.core.mvc"
+  xmlns="sap.m"
+  xmlns:core="sap.ui.core"
+  displayBlock="true">
+
+  <Page id="settingsPage" showHeader="false" class="sapUiNoContentPadding">
+    <content>
+      <MessageStrip id="msgStrip" showCloseButton="true" showIcon="true"
+        visible="false" class="sapUiSmallMarginBeginEnd sapUiSmallMarginTop"/>
+      <core:HTML id="cardGrid" sanitizeContent="false"
+        content="&lt;div class='sl-page' id='sl-card-grid'&gt;&lt;/div&gt;"/>
+    </content>
+    <footer>
+      <OverflowToolbar>
+        <Button id="btnSave" text="Save Configuration" type="Emphasized"
+          icon="sap-icon://save" press="onSave"/>
+        <Button id="btnTest" text="Test Connection"
+          icon="sap-icon://connected" press="onTest"/>
+        <ToolbarSpacer/>
+        <Text id="lastSavedText" text=""/>
+      </OverflowToolbar>
+    </footer>
+  </Page>
+
+</mvc:View>

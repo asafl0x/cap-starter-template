@@ -3,6 +3,7 @@ sap.ui.define([], function () {
 
   const BASE_SPEND  = '/spend';
   const BASE_CONFIG = '/config';
+  const BASE_ALERTS = '/alerts';
 
   function _qs(obj) {
     return Object.entries(obj)
@@ -19,9 +20,9 @@ sap.ui.define([], function () {
 
   async function _post(url, body) {
     const res = await fetch(url, {
-      method:  'POST',
+      method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body:    JSON.stringify(body),
+      body:   JSON.stringify(body)
     });
     if (!res.ok) {
       const txt = await res.text().catch(() => '');
@@ -34,15 +35,20 @@ sap.ui.define([], function () {
 
   async function _patch(url, body) {
     const res = await fetch(url, {
-      method:  'PATCH',
+      method: 'PATCH',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body:    JSON.stringify(body),
+      body:   JSON.stringify(body)
     });
     if (!res.ok) throw new Error(`PATCH ${url} → ${res.status}`);
     return res.json().catch(() => null);
   }
 
-  // ─── Spend Service ──────────────────────────────────────────────────────────
+  async function _delete(url) {
+    const res = await fetch(url, { method: 'DELETE' });
+    if (!res.ok) throw new Error(`DELETE ${url} → ${res.status}`);
+  }
+
+  // ── Spend Service ──────────────────────────────────────────────────────────
 
   function kpiSummary({ dateFrom, dateTo, dateField, filters, search } = {}) {
     const q = _qs({ dateFrom, dateTo, dateField, filters, search });
@@ -64,31 +70,37 @@ sap.ui.define([], function () {
     return _get(`${BASE_SPEND}/TopSuppliers()?${q}`);
   }
 
-  function filterValues({ dateFrom, dateTo, dateField, search } = {}) {
-    const q = _qs({ dateFrom, dateTo, dateField, search });
+  function filterValues({ dateFrom, dateTo, dateField } = {}) {
+    const q = _qs({ dateFrom, dateTo, dateField });
     return _get(`${BASE_SPEND}/FilterValues()?${q}`).then(r => r?.value ?? r ?? {});
   }
 
   async function exportPOItems({ dateFrom, dateTo, dateField, filters, maxRows, search } = {}) {
     const q = _qs({ dateFrom, dateTo, dateField, filters, maxRows, search });
-    const res = await fetch(`${BASE_SPEND}/ExportPOItems()?${q}`, { headers: { Accept: 'text/plain,application/json' } });
+    const res = await fetch(`${BASE_SPEND}/ExportPOItems()?${q}`, {
+      headers: { Accept: 'text/plain,application/json' }
+    });
     if (!res.ok) throw new Error(`ExportPOItems → ${res.status}`);
     const text = await res.text();
-    try {
-      const json = JSON.parse(text);
-      return json?.value ?? text;
-    } catch {
-      return text;
-    }
+    try { const j = JSON.parse(text); return j?.value ?? text; } catch { return text; }
+  }
+
+  function purchaseOrders({ $filter, $top, $skip, $orderby, $select, $expand, $search } = {}) {
+    const q = _qs({ $filter, $top, $skip, $orderby, $select, $expand, $search });
+    return _get(`${BASE_SPEND}/PurchaseOrders${q ? '?' + q : ''}`);
   }
 
   function purchaseOrderItems({ $filter, $top, $skip, $orderby, $select, $search } = {}) {
     const q = _qs({ $filter, $top, $skip, $orderby, $select, $search });
-    return _get(`${BASE_SPEND}/PurchaseOrderItems?${q}`);
+    return _get(`${BASE_SPEND}/PurchaseOrderItems${q ? '?' + q : ''}`);
   }
 
+  function accountAssignments({ $filter, $top, $select } = {}) {
+    const q = _qs({ $filter, $top, $select });
+    return _get(`${BASE_SPEND}/AccountAssignments${q ? '?' + q : ''}`);
+  }
 
-  // ─── Config Service ─────────────────────────────────────────────────────────
+  // ── Config Service ─────────────────────────────────────────────────────────
 
   function getConfig() {
     return _get(`${BASE_CONFIG}/Config`).then(r => r?.value?.[0] ?? r?.value ?? {});
@@ -98,43 +110,51 @@ sap.ui.define([], function () {
     return _patch(`${BASE_CONFIG}/Config('main')`, data);
   }
 
-  function testConnection() {
-    return _post(`${BASE_CONFIG}/TestConnection`, {});
+  function testConnection(body) {
+    return _post(`${BASE_CONFIG}/TestConnection`, body || {});
   }
 
   function listDestinations() {
     return _post(`${BASE_CONFIG}/ListDestinations`, {});
   }
 
-  // ─── Alert Service ──────────────────────────────────────────────────────────
+  // ── Alert Service ──────────────────────────────────────────────────────────
 
-  const BASE_ALERTS = '/alerts';
-
-  function getAlerts({ $filter } = {}) {
-    const q = _qs({ $filter });
+  function getAlerts({ $filter, $orderby } = {}) {
+    const q = _qs({ $filter, $orderby });
     return _get(`${BASE_ALERTS}/Alerts${q ? '?' + q : ''}`);
   }
 
-  function getAlertHistory() {
-    return _get(`${BASE_ALERTS}/AlertHistory?$expand=alert&$orderby=triggeredAt desc&$top=50`);
+  function getAlertHistory({ $top } = {}) {
+    const q = _qs({ $expand: 'alert', $orderby: 'triggeredAt desc', $top: $top || 50 });
+    return _get(`${BASE_ALERTS}/AlertHistory?${q}`);
   }
 
   function createAlert(body) {
     return _post(`${BASE_ALERTS}/Alerts`, body);
   }
 
-  function dismissAlert(alertId) {
-    return _post(`${BASE_ALERTS}/AlertHistory(${alertId})/AlertService.DismissAlert`, {});
+  function updateAlert(id, body) {
+    return _patch(`${BASE_ALERTS}/Alerts(${id})`, body);
   }
-  
+
+  function deleteAlert(id) {
+    return _delete(`${BASE_ALERTS}/Alerts(${id})`);
+  }
+
   function evaluateAlerts() {
     return _post(`${BASE_ALERTS}/EvaluateAlerts`, {});
   }
 
+  function dismissAlert(alertId) {
+    return _post(`${BASE_ALERTS}/DismissAlert`, { alertId });
+  }
+
   return {
     kpiSummary, spendByDimension, spendTrend, topSuppliers, filterValues,
-    exportPOItems, purchaseOrderItems,
+    exportPOItems, purchaseOrders, purchaseOrderItems, accountAssignments,
     getConfig, saveConfig, testConnection, listDestinations,
-    getAlerts, getAlertHistory, createAlert, dismissAlert, evaluateAlerts
+    getAlerts, getAlertHistory, createAlert, updateAlert, deleteAlert,
+    evaluateAlerts, dismissAlert
   };
 });

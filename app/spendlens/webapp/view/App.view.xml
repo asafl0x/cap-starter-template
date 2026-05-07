@@ -1,0 +1,104 @@
+<mvc:View
+  controllerName="spendlens.app.controller.App"
+  xmlns:mvc="sap.ui.core.mvc"
+  xmlns="sap.m"
+  xmlns:tnt="sap.tnt"
+  xmlns:core="sap.ui.core"
+  displayBlock="true">
+
+  <tnt:ToolPage id="toolPage" sideExpanded="false">
+
+    <!-- ── Header ─────────────────────────────────────────────────────── -->
+    <tnt:header>
+      <tnt:ToolHeader>
+        <Button icon="sap-icon://menu2" press=".onToggleSideNav"
+          type="Transparent" tooltip="Toggle navigation"/>
+        <Title text="SpendLens" class="sl-brand-title" titleStyle="H5"/>
+        <ToolbarSpacer/>
+        <Button id="alertBtn" icon="sap-icon://bell" type="Transparent"
+          text="{state>/alertCount}" press=".onAlertsPress"
+          tooltip="Active alerts"/>
+        <Button icon="sap-icon://filter" type="Transparent"
+          press=".onToggleFilter" tooltip="Toggle filter bar"/>
+      </tnt:ToolHeader>
+    </tnt:header>
+
+    <!-- ── Side Navigation ────────────────────────────────────────────── -->
+    <tnt:sideContent>
+      <tnt:SideNavigation id="sideNav" itemSelect=".onNavItemSelect">
+        <tnt:NavigationList>
+          <tnt:NavigationListItem text="Dashboard"  key="dashboard"  icon="sap-icon://home"/>
+          <tnt:NavigationListItem text="Analytics"  key="analytics"  icon="sap-icon://chart-bar-rank"/>
+          <tnt:NavigationListItem text="PO Monitor" key="pomonitor"  icon="sap-icon://detail-view"/>
+          <tnt:NavigationListItem text="Suppliers"  key="suppliers"  icon="sap-icon://supplier"/>
+          <tnt:NavigationListItem text="Alerts"     key="alerts"     icon="sap-icon://alert"/>
+        </tnt:NavigationList>
+        <tnt:fixedItem>
+          <tnt:NavigationList>
+            <tnt:NavigationListItem text="Settings" key="settings" icon="sap-icon://action-settings"/>
+          </tnt:NavigationList>
+        </tnt:fixedItem>
+      </tnt:SideNavigation>
+    </tnt:sideContent>
+
+    <!-- ── Main Content ───────────────────────────────────────────────── -->
+    <tnt:mainContents>
+
+      <!-- Global Filter Panel -->
+      <Panel id="filterPanel" visible="true" backgroundDesign="Solid" class="sl-filter-panel">
+        <content>
+          <OverflowToolbar id="filterBar" style="Clear">
+
+            <!-- Date preset selector -->
+            <Select id="datePresetSel" width="140px" change=".onDatePresetChange" tooltip="Date range preset">
+              <core:Item key="ROLLING90D" text="Last 90 Days"/>
+              <core:Item key="MTD"        text="This Month"/>
+              <core:Item key="QTD"        text="This Quarter"/>
+              <core:Item key="YTD"        text="This Year"/>
+              <core:Item key="LM"         text="Last Month"/>
+              <core:Item key="LQ"         text="Last Quarter"/>
+              <core:Item key="LY"         text="Last Year"/>
+              <core:Item key="CUSTOM"     text="Custom…"/>
+            </Select>
+
+            <!-- Custom date pickers — only shown for CUSTOM preset -->
+            <DatePicker id="dpFrom" placeholder="From" width="130px"
+              visible="false" change=".onCustomDateChange"/>
+            <DatePicker id="dpTo"   placeholder="To"   width="130px"
+              visible="false" change=".onCustomDateChange"/>
+
+            <!-- Date field -->
+            <Select id="dateFieldSel" width="148px" change=".onFilterChange" tooltip="Which date field to apply the range to">
+              <core:Item key="CreationDate"      text="By Creation Date"/>
+              <core:Item key="PurchaseOrderDate" text="By PO Date"/>
+            </Select>
+
+            <ToolbarSeparator/>
+
+            <!-- Dimension filters — populated programmatically -->
+            <MultiComboBox id="mcbCompanyCode"     placeholder="Company Code"    width="160px" selectionChange=".onFilterChange"/>
+            <MultiComboBox id="mcbPurchasingOrg"   placeholder="Purchasing Org"  width="160px" selectionChange=".onFilterChange"/>
+            <MultiComboBox id="mcbPurchasingGroup" placeholder="Purch. Group"    width="148px" selectionChange=".onFilterChange"/>
+            <MultiComboBox id="mcbPlant"           placeholder="Plant"           width="120px" selectionChange=".onFilterChange"/>
+            <MultiComboBox id="mcbSupplier"        placeholder="Supplier"        width="148px" selectionChange=".onFilterChange"/>
+            <MultiComboBox id="mcbMaterialGroup"   placeholder="Material Group"  width="148px" selectionChange=".onFilterChange"/>
+
+            <ToolbarSpacer/>
+            <Button id="btnApply" text="Apply" type="Emphasized"
+              icon="sap-icon://search" press=".onApplyFilters"/>
+            <Button id="btnClear" text="Clear"  type="Transparent"
+              icon="sap-icon://clear-filter" press=".onClearFilters"/>
+          </OverflowToolbar>
+
+          <!-- Active filter chips (rendered by controller into this HTML block) -->
+          <core:HTML id="filterChipsHtml" sanitizeContent="false" content="&lt;div class='sl-filter-chips-row' id='sl-filter-chips'&gt;&lt;/div&gt;"/>
+        </content>
+      </Panel>
+
+      <!-- Page container -->
+      <NavContainer id="navContainer" height="100%"/>
+
+    </tnt:mainContents>
+  </tnt:ToolPage>
+
+</mvc:View>
