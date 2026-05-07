@@ -2,8 +2,9 @@ sap.ui.define([
   'sap/ui/core/mvc/Controller',
   'spendlens/app/lib/ApiClient',
   'spendlens/app/lib/Formatters',
-  'spendlens/app/lib/DateHelper'
-], function (Controller, Api, Fmt, DateHelper) {
+  'spendlens/app/lib/DateHelper',
+  'spendlens/app/lib/DataLineage'
+], function (Controller, Api, Fmt, DateHelper, Lineage) {
   'use strict';
 
   const CHART_PALETTE = [
@@ -193,7 +194,7 @@ sap.ui.define([
       el.innerHTML = `
         <div class="sl-page-header">
           <div>
-            <h1 class="sl-page-title">Dashboard</h1>
+            <h1 class="sl-page-title">Dashboard ${Lineage.infoBtn('kpiSummary')}</h1>
             <p class="sl-page-subtitle">${stat}</p>
           </div>
         </div>
@@ -202,19 +203,19 @@ sap.ui.define([
         <div class="sl-chart-grid">
           <div class="sl-card sl-card-full">
             <div class="sl-card-header">
-              <div><div class="sl-card-title">Monthly Spend Trend</div><div class="sl-card-subtitle">Net amount by month</div></div>
+              <div><div class="sl-card-title">Monthly Spend Trend ${Lineage.infoBtn('spendTrend')}</div><div class="sl-card-subtitle">Net amount by month</div></div>
             </div>
             <div class="sl-card-body"><div class="sl-chart-wrap"><canvas id="sl-trend-chart"></canvas></div></div>
           </div>
           <div class="sl-card">
             <div class="sl-card-header">
-              <div><div class="sl-card-title">Top 5 Suppliers</div><div class="sl-card-subtitle">By net spend</div></div>
+              <div><div class="sl-card-title">Top 5 Suppliers ${Lineage.infoBtn('topSuppliers')}</div><div class="sl-card-subtitle">By net spend</div></div>
             </div>
             <div class="sl-card-body"><div class="sl-chart-wrap"><canvas id="sl-supplier-chart"></canvas></div></div>
           </div>
           <div class="sl-card">
             <div class="sl-card-header">
-              <div><div class="sl-card-title">Top Suppliers — Details</div></div>
+              <div><div class="sl-card-title">Top Suppliers — Details ${Lineage.infoBtn('topSuppliers')}</div></div>
             </div>
             <div class="sl-card-body" style="padding:0">
               ${this._renderSupplierTable(suppliers, cur)}

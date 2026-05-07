@@ -1,8 +1,9 @@
 sap.ui.define([
   'sap/ui/core/mvc/Controller',
   'spendlens/app/lib/ApiClient',
-  'spendlens/app/lib/Formatters'
-], function (Controller, Api, Fmt) {
+  'spendlens/app/lib/Formatters',
+  'spendlens/app/lib/DataLineage'
+], function (Controller, Api, Fmt, Lineage) {
   'use strict';
 
   const DIMENSIONS = [
@@ -116,7 +117,7 @@ sap.ui.define([
         <div class="sl-chart-grid" style="margin-bottom:16px">
           <div class="sl-card sl-card-full">
             <div class="sl-card-header">
-              <div class="sl-card-title" id="sl-ana-chart-title">Spend by ${this._activeDim}</div>
+              <div class="sl-card-title" id="sl-ana-chart-title">Spend by ${this._activeDim} ${Lineage.infoBtn('spendByDimension')}</div>
             </div>
             <div class="sl-card-body"><div class="sl-chart-wrap" style="height:320px"><canvas id="sl-ana-chart"></canvas></div></div>
           </div>
@@ -124,7 +125,7 @@ sap.ui.define([
 
         <div class="sl-card">
           <div class="sl-card-header">
-            <div class="sl-card-title">Detail Table</div>
+            <div class="sl-card-title">Detail Table ${Lineage.infoBtn('spendByDimension')}</div>
           </div>
           <div class="sl-card-body" style="padding:0" id="sl-ana-table"></div>
         </div>`;

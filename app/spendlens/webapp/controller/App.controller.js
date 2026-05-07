@@ -235,12 +235,18 @@ sap.ui.define([
       Object.entries(af).forEach(([dim, vals]) => {
         const mcbId = MCB_MAP[dim];
         (vals || []).forEach(v => {
-          // Show MCB item text (may include name) instead of raw key
+          // Show MCB item text; reformat "ID – Name" → "Name (ID)" for partner entries
           let display = v;
           if (mcbId) {
             const mcb = this.byId(mcbId);
             const item = mcb && mcb.getItems().find(i => i.getKey() === v);
-            if (item) display = item.getText();
+            if (item) {
+              const text = item.getText();
+              const sep = text.indexOf(' – ');
+              display = sep >= 0
+                ? `${text.slice(sep + 3)} (${text.slice(0, sep)})`
+                : text;
+            }
           }
           chips.push(`<span class="sl-filter-chip" role="status">${DIM_LABELS[dim] || dim}: <strong>${display}</strong>
             <button type="button" aria-label="Remove filter ${DIM_LABELS[dim] || dim} ${v}"

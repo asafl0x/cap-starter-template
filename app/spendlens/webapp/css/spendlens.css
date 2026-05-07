@@ -390,3 +390,47 @@
 /* ── Header system info ──────────────────────────────────────────────────── */
 .sl-sys-status { margin-right: 4px; }
 .sl-sys-requests { font-size: 12px; color: rgba(255,255,255,.65); margin-right: 8px; white-space: nowrap; }
+
+/* ── Data lineage ────────────────────────────────────────────────────────── */
+.sl-lineage-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; border-radius: 50%;
+  background: none; border: none; cursor: pointer; padding: 0;
+  font-size: 14px; color: var(--sl-text-muted); opacity: 0.6;
+  vertical-align: middle; margin-left: 6px; transition: opacity var(--sl-transition);
+}
+.sl-lineage-btn:hover { opacity: 1; color: var(--sl-brand); }
+
+#sl-lineage-popover {
+  display: none; position: absolute; z-index: 9999;
+  background: var(--sl-surface); border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius); box-shadow: 0 8px 24px rgba(0,0,0,.14);
+  font-size: 12px; max-height: 420px; overflow-y: auto;
+}
+.sl-lineage-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 14px 8px; border-bottom: 1px solid var(--sl-border);
+  background: var(--sl-bg); border-radius: var(--sl-radius) var(--sl-radius) 0 0;
+}
+.sl-lineage-title { font-weight: 600; font-size: 13px; }
+.sl-lineage-close {
+  background: none; border: none; cursor: pointer; font-size: 16px;
+  color: var(--sl-text-muted); line-height: 1; padding: 0 2px;
+}
+.sl-lineage-table { width: 100%; border-collapse: collapse; }
+.sl-lineage-table th, .sl-lineage-table td { padding: 7px 14px; vertical-align: top; }
+.sl-lineage-table th {
+  width: 110px; text-align: left; color: var(--sl-text-muted);
+  font-weight: 500; white-space: nowrap;
+  border-bottom: 1px solid var(--sl-border);
+}
+.sl-lineage-table td { border-bottom: 1px solid var(--sl-border); }
+.sl-lineage-table tr:last-child th,
+.sl-lineage-table tr:last-child td { border-bottom: none; }
+.sl-lineage-table code { font-family: monospace; font-size: 11px; background: var(--sl-bg); padding: 1px 4px; border-radius: 3px; }
+.sl-lineage-table ul { margin: 0; padding-left: 16px; }
+.sl-lineage-table ul li { margin-bottom: 2px; }
+.sl-lineage-endpoint { font-family: monospace; font-size: 10px; word-break: break-all; margin-bottom: 3px; color: var(--sl-text-muted); }
+
+/* ── Supplier list ID subtitle ───────────────────────────────────────────── */
+.sl-supplier-id { font-size: 10px; color: var(--sl-text-muted); margin-top: 1px; }

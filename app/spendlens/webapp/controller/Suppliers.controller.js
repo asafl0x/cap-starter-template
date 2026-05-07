@@ -2,8 +2,9 @@ sap.ui.define([
   'sap/ui/core/mvc/Controller',
   'spendlens/app/lib/ApiClient',
   'spendlens/app/lib/Formatters',
-  'spendlens/app/lib/DateHelper'
-], function (Controller, Api, Fmt, DateHelper) {
+  'spendlens/app/lib/DateHelper',
+  'spendlens/app/lib/DataLineage'
+], function (Controller, Api, Fmt, DateHelper, Lineage) {
   'use strict';
 
   const CHART_PALETTE = ['#0064B0','#00A9E0','#7B2FA0','#E76500','#107E3E',
@@ -72,7 +73,7 @@ sap.ui.define([
 
       el.innerHTML = `
         <div class="sl-page-header">
-          <div><h1 class="sl-page-title">Suppliers</h1><p class="sl-page-subtitle">Select a supplier to view details</p></div>
+          <div><h1 class="sl-page-title">Suppliers ${Lineage.infoBtn('topSuppliers')}</h1><p class="sl-page-subtitle">Select a supplier to view details</p></div>
         </div>
         <div class="sl-supplier-grid">
           <div class="sl-supplier-list-panel" id="sl-sup-list">
@@ -126,6 +127,7 @@ sap.ui.define([
             <div class="sl-supplier-rank">#${i+1}</div>
             <div style="flex:1;min-width:0">
               <div class="sl-supplier-name" title="${s.supplierName || s.supplier}">${s.supplierName || s.supplier || '—'}</div>
+              ${s.supplierName && s.supplierName !== s.supplier ? `<div class="sl-supplier-id">${s.supplier}</div>` : ''}
               <div class="sl-share-bar" style="width:100%;margin-top:4px" aria-label="${Fmt.percent(s.sharePercent)} share">
                 <div class="sl-share-fill" style="width:${pct}%;background:${isActive ? 'var(--sl-brand-dark)' : 'var(--sl-brand)'}"></div>
               </div>
@@ -189,12 +191,12 @@ sap.ui.define([
             </div>
 
             <div class="sl-card" style="margin-bottom:16px">
-              <div class="sl-card-header"><div class="sl-card-title">Spend Trend</div></div>
+              <div class="sl-card-header"><div class="sl-card-title">Spend Trend ${Lineage.infoBtn('spendTrend')}</div></div>
               <div class="sl-card-body"><div class="sl-chart-wrap"><canvas id="sl-sup-trend-chart"></canvas></div></div>
             </div>
 
             <div class="sl-card">
-              <div class="sl-card-header"><div class="sl-card-title">Recent Purchase Orders</div></div>
+              <div class="sl-card-header"><div class="sl-card-title">Recent Purchase Orders ${Lineage.infoBtn('poList')}</div></div>
               <div class="sl-card-body" style="padding:0">${this._renderPOTable(poData)}</div>
             </div>
           </div>`;
