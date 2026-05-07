@@ -560,3 +560,83 @@
 .sapTntToolPageMain .sapMNavCon .sapMPageFooter {
   flex-shrink: 0;
 }
+
+/* ── Sort indicators ─────────────────────────────────────────────────────── */
+.sl-sortable { cursor: pointer !important; user-select: none; }
+.sl-sortable:hover { color: var(--sl-brand) !important; }
+.sl-sort-asc, .sl-sort-desc { color: var(--sl-brand) !important; }
+
+/* ── Pagination bar ──────────────────────────────────────────────────────── */
+.sl-pagination-bar {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 8px 16px; font-size: 12px; color: var(--sl-text-muted);
+  border-top: 1px solid var(--sl-border); background: var(--sl-surface);
+}
+.sl-page-btn {
+  min-width: 30px; height: 28px; border-radius: 4px;
+  border: 1px solid var(--sl-border); background: var(--sl-surface);
+  color: var(--sl-text-muted); font-size: 12px; cursor: pointer;
+  padding: 0 8px; transition: all var(--sl-transition);
+}
+.sl-page-btn:hover:not(:disabled) { border-color: var(--sl-brand); color: var(--sl-brand); }
+.sl-page-btn.active { background: var(--sl-brand); color: #fff; border-color: var(--sl-brand); }
+.sl-page-btn:disabled { opacity: 0.4; cursor: default; }
+.sl-page-ellipsis { padding: 0 4px; color: var(--sl-text-muted); }
+.sl-page-info { margin-left: auto; white-space: nowrap; }
+.sl-btn-sm { padding: 4px 10px !important; font-size: 12px !important; height: 28px !important; }
+
+/* ── Audit / formula card ────────────────────────────────────────────────── */
+.sl-audit-card {
+  border: 1px solid var(--sl-border); border-radius: var(--sl-radius);
+  background: var(--sl-surface); margin-top: 16px; overflow: hidden;
+}
+.sl-audit-card-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 16px; cursor: pointer; background: var(--sl-bg);
+  user-select: none;
+}
+.sl-audit-card-header:hover { background: var(--sl-brand-light); }
+.sl-audit-card-title { font-size: 11px; font-weight: 600; color: var(--sl-text-muted); text-transform: uppercase; letter-spacing: .06em; }
+.sl-audit-card-chevron { font-size: 10px; color: var(--sl-text-muted); transition: transform var(--sl-transition); }
+.sl-audit-card.open .sl-audit-card-chevron { transform: rotate(180deg); }
+.sl-audit-card-body { padding: 14px 16px; font-size: 12px; display: none; }
+.sl-audit-card.open .sl-audit-card-body { display: block; }
+.sl-audit-formula {
+  font-family: monospace; font-size: 11px; background: var(--sl-bg);
+  padding: 8px 12px; border-radius: var(--sl-radius-sm); margin: 6px 0; line-height: 1.6;
+  border: 1px solid var(--sl-border);
+}
+.sl-audit-source { color: var(--sl-text-muted); margin: 4px 0; line-height: 1.5; }
+.sl-audit-caveat {
+  background: var(--sl-warning-bg); border-left: 3px solid var(--sl-warning);
+  padding: 6px 10px; margin-top: 8px; border-radius: 0 4px 4px 0; font-size: 11px;
+}
+.sl-audit-section-label { font-weight: 600; color: var(--sl-text); margin: 10px 0 4px; font-size: 12px; }
+
+/* ── Supplier infoboard — relationship metrics ───────────────────────────── */
+.sl-infoboard-metrics {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 10px; margin-top: 12px;
+}
+.sl-infoboard-metric {
+  text-align: center; padding: 8px; background: var(--sl-bg);
+  border-radius: var(--sl-radius-sm); border: 1px solid var(--sl-border);
+}
+.sl-infoboard-metric-value { font-size: 16px; font-weight: 700; color: var(--sl-text); }
+.sl-infoboard-metric-label { font-size: 10px; color: var(--sl-text-muted); margin-top: 2px; text-transform: uppercase; letter-spacing: .04em; }
+.sl-infoboard-address { font-size: 12px; color: var(--sl-text-muted); margin-top: 6px; line-height: 1.6; }
+
+/* ── Print / PDF export ──────────────────────────────────────────────────── */
+@media print {
+  .sapTntToolHeader, .sl-filter-panel, .sl-dim-buttons, .sl-page-header .sl-btn,
+  .sl-lineage-btn, #sl-lineage-popover, .sl-pagination-bar button,
+  .sl-audit-card-header, .sl-export-hide { display: none !important; }
+  .sl-audit-card-body { display: block !important; }
+  .sl-page { padding: 0 12px !important; }
+  .sl-card { box-shadow: none !important; border: 1px solid #ccc !important; page-break-inside: avoid; }
+  .sl-kpi-grid { grid-template-columns: repeat(4, 1fr) !important; gap: 8px !important; }
+  .sl-chart-grid { grid-template-columns: 1fr !important; }
+  body { background: #fff !important; }
+  .sl-export-show { display: block !important; }
+  .sl-table-wrap { overflow: visible !important; }
+}

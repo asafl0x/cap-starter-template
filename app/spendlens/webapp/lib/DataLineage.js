@@ -189,5 +189,33 @@ sap.ui.define([], function () {
       onclick="event.stopPropagation();sap.ui.require(['spendlens/app/lib/DataLineage'],function(L){L.show('${key}',event.currentTarget)})">ⓘ</button>`;
   }
 
-  return { show, infoBtn, REGISTRY };
+  /**
+   * Render a collapsible Audit card inline in a page.
+   * Shows: entities, CAP function, calculation steps, S/4 endpoints, cache policy.
+   * Toggle is CSS-only (class "open") so no JS dependency at render time.
+   */
+  function auditCard(key) {
+    const entry = REGISTRY[key];
+    if (!entry) return '';
+    return `
+      <div class="sl-audit-card">
+        <div class="sl-audit-card-header" onclick="this.closest('.sl-audit-card').classList.toggle('open')"
+          role="button" aria-expanded="false">
+          <span class="sl-audit-card-title">Data Source &amp; Formula — ${entry.title}</span>
+          <span class="sl-audit-card-chevron">▼</span>
+        </div>
+        <div class="sl-audit-card-body">
+          <div class="sl-audit-source"><strong>Entities:</strong> ${entry.entities.join(', ')}</div>
+          <div class="sl-audit-source"><strong>CAP Function:</strong> <code>${entry.capFunction}</code></div>
+          <div class="sl-audit-section-label">Calculation</div>
+          <div class="sl-audit-formula">${entry.aggregation.map(a => `• ${a}`).join('<br>')}</div>
+          <div class="sl-audit-section-label">S/4HANA API Calls</div>
+          ${entry.s4Endpoints.map(e => `<div class="sl-lineage-endpoint">• ${_shortPath(e)}</div>`).join('')}
+          <div class="sl-audit-section-label">Caching</div>
+          <div class="sl-audit-source">${entry.cache}</div>
+        </div>
+      </div>`;
+  }
+
+  return { show, infoBtn, auditCard, REGISTRY };
 });

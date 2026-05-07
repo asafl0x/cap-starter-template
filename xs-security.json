@@ -1,6 +1,46 @@
 {
-  "scopes": [],
+  "xsappname": "cap-spend-app",
+  "tenant-mode": "dedicated",
+  "scopes": [
+    {
+      "name": "$XSAPPNAME.View",
+      "description": "Read-only access to SpendLens dashboards, analytics, PO Monitor, and Suppliers"
+    },
+    {
+      "name": "$XSAPPNAME.Admin",
+      "description": "Full access: configure connections, manage alerts, view all data"
+    }
+  ],
   "attributes": [],
-  "role-templates": [],
-  "authorities-inheritance": false
+  "role-templates": [
+    {
+      "name": "SpendLensViewer",
+      "description": "Read-only SpendLens user — can view all dashboards and export data",
+      "scope-references": ["$XSAPPNAME.View"],
+      "attribute-references": []
+    },
+    {
+      "name": "SpendLensAdmin",
+      "description": "SpendLens administrator — full access including settings and alert management",
+      "scope-references": ["$XSAPPNAME.View", "$XSAPPNAME.Admin"],
+      "attribute-references": []
+    }
+  ],
+  "role-collections": [
+    {
+      "name": "SpendLens Viewer",
+      "description": "Grants read-only access to SpendLens",
+      "role-template-references": ["$XSAPPNAME.SpendLensViewer"]
+    },
+    {
+      "name": "SpendLens Administrator",
+      "description": "Grants full administrative access to SpendLens",
+      "role-template-references": ["$XSAPPNAME.SpendLensAdmin"]
+    }
+  ],
+  "authorities-inheritance": false,
+  "oauth2-configuration": {
+    "credential-types": ["binding-secret", "x509"],
+    "redirect-uris": ["https://*.hana.ondemand.com/**"]
+  }
 }

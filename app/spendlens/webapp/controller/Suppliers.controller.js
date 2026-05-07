@@ -4,8 +4,9 @@ sap.ui.define([
   'spendlens/app/lib/Formatters',
   'spendlens/app/lib/DateHelper',
   'spendlens/app/lib/DataLineage',
-  'spendlens/app/lib/DeepLinks'
-], function (Controller, Api, Fmt, DateHelper, Lineage, DeepLinks) {
+  'spendlens/app/lib/DeepLinks',
+  'spendlens/app/lib/SupplierUtils'
+], function (Controller, Api, Fmt, DateHelper, Lineage, DeepLinks, SupplierUtils) {
   'use strict';
 
   const CHART_PALETTE = ['#0064B0','#00A9E0','#7B2FA0','#E76500','#107E3E',
@@ -282,7 +283,8 @@ sap.ui.define([
             $filter: poFilter,
             $top: 50,
             $orderby: 'PurchaseOrderDate desc',
-            $select: 'PurchaseOrder,PurchaseOrderDate,PurchasingGroup,DocumentCurrency,ReleaseIsNotCompleted'
+            $select: 'PurchaseOrder,PurchaseOrderDate,PurchasingGroup,DocumentCurrency,ReleaseIsNotCompleted',
+            $expand: '_SupplierAddress($select=OrganizationName1,StreetName,PostalCode,CityName,Country)'
           }),
           Api.spendByDimension({ ...p, dimension: 'Plant' }),
           Api.spendByDimension({ ...p, dimension: 'MaterialGroup' }),
@@ -296,9 +298,12 @@ sap.ui.define([
         const matGrps   = byMatGrp.status === 'fulfilled' ? (byMatGrp.value?.value ?? byMatGrp.value ?? []) : [];
         const entities  = byEntity.status === 'fulfilled' ? (byEntity.value?.value ?? byEntity.value ?? []) : [];
 
+        const addr    = poData[0]?._SupplierAddress || null;
+        const profile = SupplierUtils.buildProfile(kpiData, poData, dtFrom, dtTo);
+
         detailEl.innerHTML = `
           <div style="padding:0 4px">
-            ${this._renderInfoboard(supplier, null, kpiData, cur)}
+            ${this._renderInfoboard(supplier, addr, kpiData, cur, profile)}
 
             <div class="sl-kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:16px">
               ${this._kpiTile('Total Spend', Fmt.compact(kpiData.totalNetAmount, kpiData.currency || cur), `${Fmt.number(kpiData.totalPOCount)} POs`, '')}
@@ -306,6 +311,7 @@ sap.ui.define([
               ${this._kpiTile('Share of Wallet', Fmt.percent(supplier.sharePercent), '', 'kpi-success')}
               ${this._kpiTile('Overdue POs', Fmt.number(kpiData.overduePOCount), '', kpiData.overduePOCount > 0 ? 'kpi-error' : 'kpi-success')}
               ${supplier.avgLeadDays != null ? this._kpiTile('Avg Lead Time', `${supplier.avgLeadDays} days`, 'planned delivery', '') : ''}
+              ${profile.onTimeDeliveryPct != null ? this._kpiTile('On-Time Delivery', `${profile.onTimeDeliveryPct} %`, 'within GR deadline', profile.onTimeDeliveryPct >= 80 ? 'kpi-success' : 'kpi-warning') : ''}
             </div>
 
             <div class="sl-chart-grid" style="margin-bottom:16px">
@@ -325,6 +331,8 @@ sap.ui.define([
               <div class="sl-card-header"><div class="sl-card-title">Recent Purchase Orders ${Lineage.infoBtn('poList')}</div></div>
               <div class="sl-card-body" style="padding:0">${this._renderPOTable(poData)}</div>
             </div>
+
+            ${Lineage.auditCard('topSuppliers')}
           </div>`;
 
         setTimeout(() => this._renderTrendChart(trendData, kpiData.currency || cur), 50);
@@ -333,18 +341,44 @@ sap.ui.define([
       }
     },
 
-    _renderInfoboard(supplier, addr, kpiData, cur) {
-      const name = supplier.supplierName || supplier.supplier;
-      const id   = supplier.supplier;
+    _renderInfoboard(supplier, addr, kpiData, cur, profile) {
+      const name    = supplier.supplierName || supplier.supplier;
+      const id      = supplier.supplier;
+      const addrHtml = SupplierUtils.formatAddress(addr);
+      const avgValYr = profile?.avgValuePerYear > 0
+        ? Fmt.compact(profile.avgValuePerYear, kpiData.currency || cur) + ' / yr'
+        : null;
+      const ordersYr = profile?.ordersPerYear > 0
+        ? Math.round(profile.ordersPerYear) + ' / yr'
+        : null;
+
+      const metrics = [
+        { label: 'Avg Spend / Year', value: avgValYr },
+        { label: 'Orders / Year',    value: ordersYr },
+        { label: 'First PO in Period', value: profile?.firstPOInPeriod ? Fmt.date(profile.firstPOInPeriod) : null },
+        { label: 'Most Recent PO',   value: profile?.lastPOInPeriod  ? Fmt.date(profile.lastPOInPeriod)  : null },
+      ].filter(m => m.value);
+
+      const metricsHtml = metrics.length
+        ? `<div class="sl-infoboard-metrics">${metrics.map(m => `
+            <div class="sl-infoboard-metric">
+              <div class="sl-infoboard-metric-value">${m.value}</div>
+              <div class="sl-infoboard-metric-label">${m.label}</div>
+            </div>`).join('')}
+          </div>`
+        : '';
+
       return `
         <div class="sl-supplier-infoboard">
           <div class="sl-infoboard-identity">
             <div class="sl-infoboard-avatar">${name.charAt(0).toUpperCase()}</div>
             <div style="flex:1;min-width:0">
               <h2 class="sl-infoboard-name">${name}</h2>
-              <div class="sl-infoboard-id">ID: ${id}</div>
+              <div class="sl-infoboard-id">Supplier ID: ${id}</div>
+              ${addrHtml ? `<div class="sl-infoboard-address">${addrHtml}</div>` : ''}
             </div>
           </div>
+          ${metricsHtml}
         </div>`;
     },
 

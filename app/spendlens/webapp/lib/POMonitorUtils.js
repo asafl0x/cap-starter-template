@@ -105,6 +105,8 @@
     if (activeTab === 'overdue')        filtered = filtered.filter(r => r._isOverdue);
     if (activeTab === 'pendingRelease') filtered = filtered.filter(r => r.ReleaseIsNotCompleted);
     if (activeTab === 'unacknowledged') filtered = filtered.filter(r => r._isUnack);
+    if (activeTab === 'blocked')        filtered = filtered.filter(r => r.PurchasingProcessingStatus === 'B');
+    if (activeTab === 'notInvoiced')    filtered = filtered.filter(r => !r._isFinallyInvoiced);
     if (search) {
       const q = search.toLowerCase();
       filtered = filtered.filter(r =>

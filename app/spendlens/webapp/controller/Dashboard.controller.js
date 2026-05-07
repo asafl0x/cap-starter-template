@@ -184,19 +184,19 @@ sap.ui.define([
 
       const avgPoValue = kpi.totalPOCount > 0 ? kpi.totalNetAmount / kpi.totalPOCount : 0;
       const tiles = [
-        { key: 'totalSpend',         label: 'Total Spend',               value: Fmt.compact(kpi.totalNetAmount, cur),              count: `${Fmt.number(kpi.totalPOCount)} POs`,            prior: prior.totalNetAmount,              cur_raw: kpi.totalNetAmount,              cls: '',                                                              nav: 'analytics' },
-        { key: 'avgPoValue',         label: 'Avg PO Value',              value: Fmt.compact(avgPoValue, cur),                      count: 'per PO',                                         prior: prior.totalPOCount > 0 ? prior.totalNetAmount / prior.totalPOCount : 0, cur_raw: avgPoValue, cls: '',                                           nav: null },
+        { key: 'totalSpend',         label: 'Total Spend',               value: Fmt.compact(kpi.totalNetAmount, cur),              count: `${Fmt.number(kpi.totalPOCount)} POs`,            prior: prior.totalNetAmount,              cur_raw: kpi.totalNetAmount,              cls: '',                                                              nav: 'pomonitor' },
+        { key: 'avgPoValue',         label: 'Avg PO Value',              value: Fmt.compact(avgPoValue, cur),                      count: 'per PO',                                         prior: prior.totalPOCount > 0 ? prior.totalNetAmount / prior.totalPOCount : 0, cur_raw: avgPoValue, cls: '',                                           nav: 'pomonitor' },
         { key: 'openPO',             label: 'Open PO Value',             value: Fmt.compact(kpi.openPOValue, cur),                 count: null,                                             prior: prior.openPOValue,                 cur_raw: kpi.openPOValue,                 cls: '',                                                              nav: 'pomonitor' },
-        { key: 'outstandingInvoice', label: 'GR/IR Exposure',            value: Fmt.compact(kpi.outstandingInvoiceValue, cur),     count: 'goods received, invoice pending',                prior: prior.outstandingInvoiceValue,     cur_raw: kpi.outstandingInvoiceValue,     cls: kpi.outstandingInvoiceValue > 0 ? 'kpi-warning' : '',            nav: 'pomonitor' },
+        { key: 'outstandingInvoice', label: 'GR/IR Exposure',            value: Fmt.compact(kpi.outstandingInvoiceValue, cur),     count: 'goods received, invoice pending',                prior: prior.outstandingInvoiceValue,     cur_raw: kpi.outstandingInvoiceValue,     cls: kpi.outstandingInvoiceValue > 0 ? 'kpi-warning' : '',            nav: 'pomonitor?tab=notInvoiced' },
         { key: 'pendingRelease',     label: 'Pending Release',           value: Fmt.compact(kpi.pendingReleaseValue, cur),         count: `${Fmt.number(kpi.pendingReleaseCount)} POs`,     prior: prior.pendingReleaseValue,         cur_raw: kpi.pendingReleaseValue,         cls: kpi.pendingReleaseCount > 0 ? 'kpi-warning' : '',                nav: 'pomonitor?tab=pendingRelease' },
-        { key: 'blockedPOs',         label: 'Blocked POs',               value: Fmt.compact(kpi.blockedPOValue, cur),              count: `${Fmt.number(kpi.blockedPOCount)} POs blocked`,  prior: prior.blockedPOValue,              cur_raw: kpi.blockedPOValue,              cls: kpi.blockedPOCount > 0 ? 'kpi-error' : 'kpi-success',            nav: 'pomonitor' },
+        { key: 'blockedPOs',         label: 'Blocked POs',               value: Fmt.compact(kpi.blockedPOValue, cur),              count: `${Fmt.number(kpi.blockedPOCount)} POs blocked`,  prior: prior.blockedPOValue,              cur_raw: kpi.blockedPOValue,              cls: kpi.blockedPOCount > 0 ? 'kpi-error' : 'kpi-success',            nav: 'pomonitor?tab=blocked' },
         { key: 'unacknowledged',     label: 'Unacknowledged POs',        value: Fmt.number(kpi.unacknowledgedPOCount),             count: 'awaiting supplier ack',                          prior: prior.unacknowledgedPOCount,       cur_raw: kpi.unacknowledgedPOCount,       cls: kpi.unacknowledgedPOCount > 0 ? 'kpi-warning' : 'kpi-success',  nav: 'pomonitor?tab=unacknowledged' },
-        { key: 'cashDiscount',          label: 'Cash Discount Opportunity', value: Fmt.compact(kpi.cashDiscountOpportunity, cur),            count: 'if paid within discount window', prior: prior.cashDiscountOpportunity,        cur_raw: kpi.cashDiscountOpportunity,        cls: kpi.cashDiscountOpportunity > 0 ? 'kpi-success' : '',                                   nav: null },
+        { key: 'cashDiscount',          label: 'Cash Discount Opportunity', value: Fmt.compact(kpi.cashDiscountOpportunity, cur),            count: 'if paid within discount window', prior: prior.cashDiscountOpportunity,        cur_raw: kpi.cashDiscountOpportunity,        cls: kpi.cashDiscountOpportunity > 0 ? 'kpi-success' : '',                                   nav: 'pomonitor' },
         { key: 'overduePos',            label: 'Overdue POs',               value: Fmt.compact(kpi.overduePOValue, cur),                     count: `${Fmt.number(kpi.overduePOCount)} POs past deadline`, prior: prior.overduePOValue, cur_raw: kpi.overduePOValue, cls: kpi.overduePOCount > 0 ? 'kpi-error' : 'kpi-success',                                     nav: 'pomonitor?tab=overdue' },
         { key: 'activeSuppliers',       label: 'Active Suppliers',          value: Fmt.number(kpi.activeSupplierCount),                      count: 'in period',                      prior: prior.activeSupplierCount,            cur_raw: kpi.activeSupplierCount,            cls: '',                                                                                     nav: 'suppliers' },
-        { key: 'supplierConcentration', label: 'Supplier Concentration',    value: `${(kpi.supplierConcentrationPct || 0).toFixed(1)} %`,    count: 'top 3 suppliers',                prior: prior.supplierConcentrationPct,       cur_raw: kpi.supplierConcentrationPct,       cls: kpi.supplierConcentrationPct > 70 ? 'kpi-warning' : '',                                 nav: null },
-        { key: 'fullyInvoiced',         label: '% Spend Invoiced',          value: `${(kpi.fullyInvoicedPct || 0).toFixed(1)} %`,           count: 'of total net spend',             prior: prior.fullyInvoicedPct,               cur_raw: kpi.fullyInvoicedPct,               cls: '',                                                                                     nav: null,       deltaMode: 'pp' },
-        { key: 'deliveryCompletion',    label: 'Delivery Completion',       value: `${(kpi.deliveryCompletionPct || 0).toFixed(1)} %`,       count: 'of spend delivered',             prior: prior.deliveryCompletionPct,          cur_raw: kpi.deliveryCompletionPct,          cls: kpi.deliveryCompletionPct >= 80 ? 'kpi-success' : kpi.deliveryCompletionPct < 50 ? 'kpi-warning' : '', nav: null, deltaMode: 'pp' },
+        { key: 'supplierConcentration', label: 'Supplier Concentration',    value: `${(kpi.supplierConcentrationPct || 0).toFixed(1)} %`,    count: 'top 3 suppliers',                prior: prior.supplierConcentrationPct,       cur_raw: kpi.supplierConcentrationPct,       cls: kpi.supplierConcentrationPct > 70 ? 'kpi-warning' : '',                                 nav: 'suppliers' },
+        { key: 'fullyInvoiced',         label: '% Spend Invoiced',          value: `${(kpi.fullyInvoicedPct || 0).toFixed(1)} %`,           count: 'of total net spend',             prior: prior.fullyInvoicedPct,               cur_raw: kpi.fullyInvoicedPct,               cls: '',                                                                                     nav: 'pomonitor?tab=notInvoiced', deltaMode: 'pp' },
+        { key: 'deliveryCompletion',    label: 'Delivery Completion',       value: `${(kpi.deliveryCompletionPct || 0).toFixed(1)} %`,       count: 'of spend delivered',             prior: prior.deliveryCompletionPct,          cur_raw: kpi.deliveryCompletionPct,          cls: kpi.deliveryCompletionPct >= 80 ? 'kpi-success' : kpi.deliveryCompletionPct < 50 ? 'kpi-warning' : '', nav: 'pomonitor', deltaMode: 'pp' },
       ];
 
       const tileHtml = tiles.map(t => {
@@ -222,8 +222,9 @@ sap.ui.define([
             <h1 class="sl-page-title">Dashboard ${Lineage.infoBtn('kpiSummary')}</h1>
             <p class="sl-page-subtitle">${stat}${filterSummary ? ` &nbsp;·&nbsp; ${filterSummary}` : ''}</p>
           </div>
-          <div style="font-size:11px;color:var(--sl-text-muted);align-self:flex-end;padding-bottom:2px">
-            Data loaded at ${loadedAt} &nbsp;<span title="Cache TTL: 5 min KPIs, 15 min raw data">ℹ</span>
+          <div style="display:flex;gap:8px;align-items:flex-end;padding-bottom:2px">
+            <span style="font-size:11px;color:var(--sl-text-muted)">Data loaded at ${loadedAt} &nbsp;<span title="Cache TTL: 5 min KPIs, 15 min raw data">ℹ</span></span>
+            <button class="sl-btn sl-btn-ghost sl-btn-sm sl-export-hide" onclick="window.print()" aria-label="Print / PDF">⎙ Print</button>
           </div>
         </div>
         ${alertsStrip}
@@ -252,7 +253,8 @@ sap.ui.define([
           </div>
         </div>
 
-        ${this._renderTopDimShell()}`;
+        ${this._renderTopDimShell()}
+        ${Lineage.auditCard('kpiSummary')}`;
 
 
       // Register nav helper (shared across views)

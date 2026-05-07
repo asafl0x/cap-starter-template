@@ -13,10 +13,13 @@ sap.ui.define([
     { key: 'all',            label: 'All POs',         icon: null },
     { key: 'overdue',        label: 'Overdue',         icon: 'error' },
     { key: 'pendingRelease', label: 'Pending Release', icon: 'warning' },
-    { key: 'unacknowledged', label: 'Unacknowledged',  icon: null }
+    { key: 'unacknowledged', label: 'Unacknowledged',  icon: null },
+    { key: 'blocked',        label: 'Blocked',         icon: 'error' },
+    { key: 'notInvoiced',    label: 'Not Invoiced',    icon: null }
   ];
 
-  const PAGE_SIZE = 500;
+  const PAGE_SIZE    = 500;
+  const CLIENT_PAGE  = 50;
 
   return Controller.extend('spendlens.app.controller.POMonitor', {
 
@@ -29,6 +32,8 @@ sap.ui.define([
       this._search     = '';
       this._loading    = false;
       this._pendingRefresh = false;
+      this._page       = 1;
+      this._pageSize   = CLIENT_PAGE;
 
       const router = this.getOwnerComponent().getRouter();
       router.getRoute('pomonitor').attachPatternMatched(this._onMatched, this);
@@ -41,6 +46,7 @@ sap.ui.define([
 
     _onFiltersChanged() {
       this._skip = 0;
+      this._page = 1;
       if (this._loading) {
         this._pendingRefresh = true;
       } else if (document.getElementById('sl-pomonitor')) {
@@ -51,8 +57,8 @@ sap.ui.define([
     async _onMatched(evt) {
       const query = evt.getParameter('arguments')?.['?query'] || {};
       this._skip = 0;
+      this._page = 1;
       if (query.tab) this._activeTab = query.tab;
-      // Pre-filter: if dim+val passed from Analytics drilldown, set state filter
       if (query.dim && query.val) {
         this._drillFilter = { dim: query.dim, val: query.val };
       } else {
@@ -99,12 +105,15 @@ sap.ui.define([
               style="height:34px;padding:0 10px;border:1px solid var(--sl-border);border-radius:4px;font-size:13px;width:220px"
               aria-label="Search purchase orders"
               oninput="document.querySelector('[data-sl-po]').__ctrl._onSearch(this.value)"/>
+            <button class="sl-btn sl-btn-ghost" aria-label="Print / Export PDF"
+              onclick="window.print()">⎙ Print</button>
             <button class="sl-btn sl-btn-ghost" aria-label="Export CSV"
-              onclick="document.querySelector('[data-sl-po]').__ctrl._export()">⬇ Export</button>
+              onclick="document.querySelector('[data-sl-po]').__ctrl._export()">⬇ Export CSV</button>
           </div>
         </div>
         <div class="sl-dim-buttons" role="tablist" aria-label="Filter purchase orders">${tabHtml}</div>
-        <div id="sl-po-table-wrap"></div>`;
+        <div id="sl-po-table-wrap"></div>
+        ${Lineage.auditCard('poMonitor')}`;
 
       const s = this._state();
       const pEl = document.getElementById('sl-po-period');
@@ -113,6 +122,7 @@ sap.ui.define([
 
     _onTabClick(tab) {
       this._activeTab = tab;
+      this._page = 1;
       document.querySelectorAll('[data-tab]').forEach(b => {
         const isActive = b.dataset.tab === tab;
         b.classList.toggle('active', isActive);
@@ -123,7 +133,43 @@ sap.ui.define([
 
     _onSearch(val) {
       this._search = (val || '').toLowerCase().trim();
+      this._page = 1;
       this._renderTable();
+    },
+
+    // ── Sort ──────────────────────────────────────────────────────────────────
+
+    _onSortClick(field) {
+      if (this._sortField === field) {
+        this._sortDesc = !this._sortDesc;
+      } else {
+        this._sortField = field;
+        this._sortDesc  = true;
+      }
+      this._page = 1;
+      this._sortRows();
+      this._renderTable();
+    },
+
+    _sortRows() {
+      const f = this._sortField;
+      const d = this._sortDesc ? -1 : 1;
+      this._allRows.sort((a, b) => {
+        const av = a[f] ?? '';
+        const bv = b[f] ?? '';
+        if (typeof av === 'number' && typeof bv === 'number') return (av - bv) * d;
+        return String(av).localeCompare(String(bv), undefined, { numeric: true }) * d;
+      });
+    },
+
+    // ── Pagination ────────────────────────────────────────────────────────────
+
+    _onPageClick(page) {
+      this._page = page;
+      this._renderTable();
+      // Scroll table into view
+      const wrap = document.getElementById('sl-po-table-wrap');
+      if (wrap) wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
     },
 
     // ── Load ──────────────────────────────────────────────────────────────────
@@ -194,9 +240,8 @@ sap.ui.define([
           })
         }));
 
-        // Append on Load More, replace on initial load
         this._allRows = this._skip > 0 ? [...this._allRows, ...newRows] : newRows;
-
+        this._sortRows();
         this._updateTabCounts();
         this._renderTable();
       } catch (e) {
@@ -216,16 +261,18 @@ sap.ui.define([
         all:            this._allRows.length,
         overdue:        this._allRows.filter(r => r._isOverdue).length,
         pendingRelease: this._allRows.filter(r => r.ReleaseIsNotCompleted).length,
-        unacknowledged: this._allRows.filter(r => r._isUnack).length
+        unacknowledged: this._allRows.filter(r => r._isUnack).length,
+        blocked:        this._allRows.filter(r => r.PurchasingProcessingStatus === 'B').length,
+        notInvoiced:    this._allRows.filter(r => !r._isFinallyInvoiced).length
       };
       TABS.forEach(t => {
         const badge = document.getElementById(`sl-po-count-${t.key}`);
         if (!badge) return;
         badge.textContent = counts[t.key];
         badge.style.display = counts[t.key] > 0 ? 'inline-flex' : 'none';
-        if (t.key === 'overdue')             badge.className = 'sl-tab-count error';
-        else if (t.key === 'pendingRelease') badge.className = 'sl-tab-count warning';
-        else                                 badge.className = 'sl-tab-count';
+        if (t.key === 'overdue' || t.key === 'blocked') badge.className = 'sl-tab-count error';
+        else if (t.key === 'pendingRelease')            badge.className = 'sl-tab-count warning';
+        else                                            badge.className = 'sl-tab-count';
       });
     },
 
@@ -235,16 +282,38 @@ sap.ui.define([
       const wrap = document.getElementById('sl-po-table-wrap');
       if (!wrap) return;
 
-      const rows = POMonitorUtils.filterRows(this._allRows, this._activeTab, this._search);
+      const filtered   = POMonitorUtils.filterRows(this._allRows, this._activeTab, this._search);
+      const total      = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(total / this._pageSize));
+      this._page       = Math.min(Math.max(1, this._page), totalPages);
+      const start      = (this._page - 1) * this._pageSize;
+      const pageRows   = filtered.slice(start, start + this._pageSize);
 
-      if (!rows.length) {
+      if (!total) {
         wrap.innerHTML = '<div class="sl-empty" style="padding:40px"><div class="sl-empty-icon">📋</div><div class="sl-empty-title">No purchase orders found</div><div style="color:var(--sl-text-muted)">Adjust filters or date range to see results.</div></div>';
         return;
       }
 
-      const rowsHtml = rows.map(r => `
+      // Helper: sortable <th>
+      const ctrl = this;
+      function th(label, field, opts) {
+        opts = opts || {};
+        if (opts.noSort || !field) {
+          const titleAttr = opts.title ? ` title="${opts.title}"` : '';
+          return `<th${titleAttr}>${label}</th>`;
+        }
+        const isActive = ctrl._sortField === field;
+        const dir      = isActive ? (ctrl._sortDesc ? 'desc' : 'asc') : '';
+        const arrow    = dir === 'desc' ? ' ↓' : dir === 'asc' ? ' ↑' : '';
+        const cls      = `sl-sortable${dir ? ' sl-sort-' + dir : ''}`;
+        const titleAttr = opts.title ? ` title="${opts.title}"` : '';
+        return `<th class="${cls}"${titleAttr}
+          onclick="document.querySelector('[data-sl-po]').__ctrl._onSortClick('${field}')">${label}${arrow}</th>`;
+      }
+
+      const rowsHtml = pageRows.map(r => `
         <tr>
-          <td>
+          <td title="Description: ${r._description || 'none'}">
             <strong>${r.PurchaseOrder}</strong>
             ${r._description ? `<div class="sl-po-desc">${r._description}</div>` : ''}
           </td>
@@ -264,36 +333,68 @@ sap.ui.define([
           <td title="${r.CreatedByUser}">${r.CreatedByUser || '—'}</td>
         </tr>`).join('');
 
-      const loadMoreBtn = this._hasMore
-        ? `<button class="sl-btn sl-btn-ghost" style="margin:8px 16px"
-             onclick="document.querySelector('[data-sl-po]').__ctrl._loadMore()">Load more…</button>`
-        : '';
-
       wrap.innerHTML = `
         <div class="sl-table-wrap">
-          <table class="sl-table" aria-label="Purchase orders — ${rows.length} rows">
+          <table class="sl-table" aria-label="Purchase orders — ${total} rows">
             <thead>
               <tr>
-                <th>PO Number</th>
-                <th></th>
-                <th>PO Date</th>
-                <th>Supplier</th>
-                <th>Co. Code</th>
-                <th>Plant</th>
-                <th>Material Group</th>
-                <th>Net Amount</th>
-                <th>Currency</th>
-                <th>Pmt Terms</th>
-                <th>Status</th>
-                <th>GR Deadline</th>
-                <th>Created By</th>
+                ${th('PO Number', 'PurchaseOrder', { title: 'Description from first line item' })}
+                ${th('', null, { noSort: true })}
+                ${th('PO Date', 'PurchaseOrderDate')}
+                ${th('Supplier', '_supplierName')}
+                ${th('Co. Code', 'CompanyCode')}
+                ${th('Plant', null, { noSort: true, title: 'Empty for service/blanket POs' })}
+                ${th('Material Group', null, { noSort: true })}
+                ${th('Net Amount', '_netAmount')}
+                ${th('Currency', null, { noSort: true })}
+                ${th('Pmt Terms', 'NetPaymentDays')}
+                ${th('Status', null, { noSort: true })}
+                ${th('GR Deadline', '_grlcDate')}
+                ${th('Created By', 'CreatedByUser')}
               </tr>
             </thead>
             <tbody>${rowsHtml}</tbody>
           </table>
         </div>
-        <div style="padding:8px 16px;font-size:12px;color:var(--sl-text-muted);border-top:1px solid var(--sl-border);display:flex;align-items:center;gap:16px">
-          <span>Showing ${this._allRows.length}${this._hasMore ? '+' : ''} purchase orders</span>
+        ${this._renderPagination(total, totalPages)}`;
+    },
+
+    _renderPagination(total, totalPages) {
+      const cur  = this._page;
+      const PAGE = this._pageSize;
+      const from = (cur - 1) * PAGE + 1;
+      const to   = Math.min(cur * PAGE, total);
+
+      const loadMoreBtn = this._hasMore
+        ? `<button class="sl-btn sl-btn-ghost sl-btn-sm" onclick="document.querySelector('[data-sl-po]').__ctrl._loadMore()">Load more from S/4…</button>`
+        : '';
+
+      if (totalPages <= 1) {
+        return `<div class="sl-pagination-bar"><span>${total}${this._hasMore ? '+' : ''} purchase orders</span>${loadMoreBtn}</div>`;
+      }
+
+      // Build page number list with ellipsis
+      const pages = [];
+      pages.push(1);
+      if (cur > 3) pages.push('…');
+      for (let i = Math.max(2, cur - 1); i <= Math.min(totalPages - 1, cur + 1); i++) pages.push(i);
+      if (cur < totalPages - 2) pages.push('…');
+      if (totalPages > 1) pages.push(totalPages);
+
+      const pageButtons = pages.map(p => {
+        if (p === '…') return `<span class="sl-page-ellipsis">…</span>`;
+        return `<button class="sl-page-btn${p === cur ? ' active' : ''}"
+          onclick="document.querySelector('[data-sl-po]').__ctrl._onPageClick(${p})">${p}</button>`;
+      }).join('');
+
+      return `
+        <div class="sl-pagination-bar">
+          <button class="sl-page-btn" ${cur <= 1 ? 'disabled' : ''}
+            onclick="document.querySelector('[data-sl-po]').__ctrl._onPageClick(${cur - 1})">←</button>
+          ${pageButtons}
+          <button class="sl-page-btn" ${cur >= totalPages ? 'disabled' : ''}
+            onclick="document.querySelector('[data-sl-po]').__ctrl._onPageClick(${cur + 1})">→</button>
+          <span class="sl-page-info">Showing ${from}–${to} of ${total}${this._hasMore ? '+' : ''}</span>
           ${loadMoreBtn}
         </div>`;
     },

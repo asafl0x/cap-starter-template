@@ -104,6 +104,9 @@ sap.ui.define([
               <input type="checkbox" id="sl-ana-compare" onchange="document.querySelector('[data-sl-analytics]').__ctrl._onCompareToggle(this.checked)">
               Compare to prior period
             </label>
+            <button class="sl-btn sl-btn-ghost" onclick="window.print()" aria-label="Print / PDF">
+              ⎙ Print
+            </button>
             <button class="sl-btn sl-btn-ghost" onclick="document.querySelector('[data-sl-analytics]').__ctrl._export()" aria-label="Export CSV">
               ⬇ Export CSV
             </button>
@@ -128,7 +131,9 @@ sap.ui.define([
             <div class="sl-card-title">Detail Table ${Lineage.infoBtn('spendByDimension')}</div>
           </div>
           <div class="sl-card-body" style="padding:0" id="sl-ana-table"></div>
-        </div>`;
+        </div>
+
+        ${Lineage.auditCard('spendByDimension')}`;
 
       const s = this._state();
       const pEl = document.getElementById('sl-ana-period');

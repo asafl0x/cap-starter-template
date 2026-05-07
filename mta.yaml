@@ -1,7 +1,7 @@
 _schema-version: 3.3.0
 ID: cap-spend-app
-version: 1.0.0
-description: "A simple CAP project."
+version: 3.8.0
+description: "SpendLens — SAP S/4HANA Procurement Intelligence"
 parameters:
   enable-parallel-deployments: true
 build-parameters:
@@ -10,6 +10,7 @@ build-parameters:
       commands:
         - npm ci
         - npx cds build --production
+
 modules:
   - name: cap-spend-app-srv
     type: nodejs
@@ -17,10 +18,12 @@ modules:
     parameters:
       instances: 1
       buildpack: nodejs_buildpack
+      memory: 512M
+      disk-quota: 1024M
     build-parameters:
       builder: npm-ci
     provides:
-      - name: srv-api # required by consumers of CAP services (e.g. approuter)
+      - name: srv-api
         properties:
           srv-url: ${default-url}
     requires:
@@ -50,13 +53,17 @@ resources:
           credential-types:
             - "binding-secret"
             - "x509"
+
   - name: cap-spend-app-db
     type: com.sap.xs.hdi-container
     parameters:
       service: hana
       service-plan: hdi-shared
+
   - name: cap-spend-app-destination
     type: org.cloudfoundry.managed-service
     parameters:
       service: destination
       service-plan: lite
+    # Tag S/4HANA destination with spendLensDest=true in BTP cockpit to restrict
+    # to only SpendLens-relevant destinations (optional — falls back to all if none tagged)
