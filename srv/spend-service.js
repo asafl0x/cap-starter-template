@@ -364,11 +364,18 @@ module.exports = class SpendService extends cds.ApplicationService {
     let pendingReleaseValue = 0;
     for (const po of pendingReleaseSet) pendingReleaseValue += poTotals.get(po) || 0;
 
+    // Use the actual PO net spend (from items) as the discount base, not the down payment amount.
     const cashDiscountOpportunity = headerRows.reduce((sum, r) => {
-      if (!(Number(r.CashDiscount1Percent || 0) > 0)) return sum;
-      const base = Number(r.DownPaymentAmount || 0);
       const pct = Number(r.CashDiscount1Percent || 0);
-      return sum + (base * pct / 100);
+      if (!(pct > 0)) return sum;
+      const poNet = poTotals.get(r.PurchaseOrder) || 0;
+      return sum + (poNet * pct / 100);
+    }, 0);
+
+    // Down payment amounts on open POs (DownPaymentAmount header field, sum for non-fully-invoiced POs)
+    const downPaymentExposure = headerRows.reduce((sum, r) => {
+      const dpAmt = Number(r.DownPaymentAmount || 0);
+      return dpAmt > 0 && poOpen.has(r.PurchaseOrder) ? sum + dpAmt : sum;
     }, 0);
 
     const activeSupplierCount = new Set(headerRows.map(r => r.Supplier).filter(Boolean)).size;
@@ -398,7 +405,7 @@ module.exports = class SpendService extends cds.ApplicationService {
       pendingReleaseCount:      pendingReleaseSet.size,
       outstandingInvoiceValue:  outstandingValue,
       cashDiscountOpportunity,
-      downPaymentExposure:      0,
+      downPaymentExposure,
       overduePOCount:           poOverdue.size,
       overduePOValue:           overdueValue,
       unacknowledgedPOCount:    poUnack.size,
@@ -593,7 +600,7 @@ module.exports = class SpendService extends cds.ApplicationService {
 
     const raw = await this._safeOdata4Get('PurchaseOrderItem', {
       $filter:  filter,
-      $select:  'PurchaseOrder,PurchaseOrderItem,CompanyCode,Plant,Supplier,MaterialGroup,PurchaseOrderType,DocumentCurrency,OrderQuantity,NetAmount,GrossAmount,GoodsReceiptLatestCreationDate,IsCompletelyDelivered,IsFinallyInvoiced',
+      $select:  'PurchaseOrder,PurchaseOrderItem,CompanyCode,Plant,Supplier,MaterialGroup,PurchaseOrderType,DocumentCurrency,OrderQuantity,BaseUnit,NetAmount,GrossAmount,GoodsReceiptLatestCreationDate,IsCompletelyDelivered,IsFinallyInvoiced',
       $top:     Math.min(maxRows, 10000),
       $orderby: `${effectiveDateField} desc`,
     });
@@ -601,11 +608,13 @@ module.exports = class SpendService extends cds.ApplicationService {
     const rows = raw?.value || [];
     if (!rows.length) return 'No data found for the selected filters.\n';
 
-    const headers = [
-      'PO Number','Item','Company Code','Plant','Purch. Org','Purch. Group',
+    // Column set: item-level fields only.
+    // PurchasingOrganization/PurchasingGroup/CreatedByUser are header fields — not available per item line.
+    const csvHeaders = [
+      'PO Number','Item','Company Code','Plant',
       'Supplier','Material Group','PO Type','Net Amount','Currency',
-      'Quantity','UOM','Gross Amount','Creation Date','Last Changed',
-      'Fully Delivered','Finally Invoiced','Pending Release'
+      'Quantity','UOM','Gross Amount','GR Deadline',
+      'Fully Delivered','Finally Invoiced',
     ];
 
     const escape = v => {
@@ -613,17 +622,16 @@ module.exports = class SpendService extends cds.ApplicationService {
       return s.includes(',') || s.includes('"') || s.includes('\n') ? `"${s.replace(/"/g, '""')}"` : s;
     };
 
-    const lines = [headers.join(',')];
+    const lines = [csvHeaders.join(',')];
     for (const r of rows) {
       lines.push([
         r.PurchaseOrder, r.PurchaseOrderItem, r.CompanyCode, r.Plant,
-        r.PurchasingOrganization, r.PurchasingGroup, r.Supplier, r.MaterialGroup,
-        r.PurchaseOrderType, r.NetAmount, r.DocumentCurrency, r.OrderQuantity,
-        '', r.GrossAmount, r.GoodsReceiptLatestCreationDate,
-        '',
+        r.Supplier, r.MaterialGroup,
+        r.PurchaseOrderType, r.NetAmount, r.DocumentCurrency,
+        r.OrderQuantity, r.BaseUnit, r.GrossAmount,
+        r.GoodsReceiptLatestCreationDate,
         r.IsCompletelyDelivered ? 'Yes' : 'No',
         r.IsFinallyInvoiced     ? 'Yes' : 'No',
-        '',
       ].map(escape).join(','));
     }
 

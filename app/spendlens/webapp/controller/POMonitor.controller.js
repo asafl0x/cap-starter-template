@@ -16,17 +16,18 @@ sap.ui.define([
     { key: 'unacknowledged', label: 'Unacknowledged',  icon: null }
   ];
 
-  const PAGE_SIZE = 200;
+  const PAGE_SIZE = 500;
 
   return Controller.extend('spendlens.app.controller.POMonitor', {
 
     onInit() {
-      this._allRows  = [];
-      this._activeTab = 'all';
-      this._sortField = 'PurchaseOrderDate';
-      this._sortDesc  = true;
-      this._search    = '';
-      this._loading   = false;
+      this._allRows    = [];
+      this._hasMore    = false;
+      this._activeTab  = 'all';
+      this._sortField  = 'PurchaseOrderDate';
+      this._sortDesc   = true;
+      this._search     = '';
+      this._loading    = false;
       this._pendingRefresh = false;
 
       const router = this.getOwnerComponent().getRouter();
@@ -39,6 +40,7 @@ sap.ui.define([
     },
 
     _onFiltersChanged() {
+      this._skip = 0;
       if (this._loading) {
         this._pendingRefresh = true;
       } else if (document.getElementById('sl-pomonitor')) {
@@ -48,6 +50,7 @@ sap.ui.define([
 
     async _onMatched(evt) {
       const query = evt.getParameter('arguments')?.['?query'] || {};
+      this._skip = 0;
       if (query.tab) this._activeTab = query.tab;
       // Pre-filter: if dim+val passed from Analytics drilldown, set state filter
       if (query.dim && query.val) {
@@ -125,10 +128,16 @@ sap.ui.define([
 
     // ── Load ──────────────────────────────────────────────────────────────────
 
+    _loadMore() {
+      this._skip = (this._skip || 0) + PAGE_SIZE;
+      this._load();
+    },
+
     async _load() {
       if (this._loading) return;
       this._loading = true;
       this._pendingRefresh = false;
+      if (!this._skip) this._skip = 0;
 
       const tableWrap = document.getElementById('sl-po-table-wrap');
       if (tableWrap) tableWrap.innerHTML = '<div class="sl-empty" style="padding:24px"><div class="sl-empty-icon">⏳</div><div>Loading purchase orders…</div></div>';
@@ -151,6 +160,7 @@ sap.ui.define([
           Api.purchaseOrders({
             $filter:  headerFilter || undefined,
             $top:     PAGE_SIZE,
+            $skip:    this._skip || 0,
             $orderby: `${this._sortField} desc`,
             $select:  'PurchaseOrder,PurchaseOrderType,CompanyCode,PurchasingOrganization,PurchasingGroup,Supplier,DocumentCurrency,PurchasingProcessingStatus,ReleaseIsNotCompleted,PurchaseOrderDate,CreationDate,LastChangeDateTime,CreatedByUser',
             $expand:  '_SupplierAddress($select=OrganizationName1)'
@@ -165,9 +175,10 @@ sap.ui.define([
         const headers = headerRes?.value ?? [];
         const items   = itemRes?.value   ?? [];
         const today   = new Date().toISOString().split('T')[0];
+        this._hasMore = headers.length >= PAGE_SIZE;
 
-        const poItems = POMonitorUtils.aggregateItems(items);
-        this._allRows = POMonitorUtils.mergeRows(headers, poItems, today).map(r => ({
+        const poItems   = POMonitorUtils.aggregateItems(items);
+        const newRows   = POMonitorUtils.mergeRows(headers, poItems, today).map(r => ({
           ...r,
           _badge: Fmt.poStatusBadge({
             ReleaseIsNotCompleted:          r.ReleaseIsNotCompleted,
@@ -176,6 +187,9 @@ sap.ui.define([
             GoodsReceiptLatestCreationDate: r._grlcDate
           })
         }));
+
+        // Append on Load More, replace on initial load
+        this._allRows = this._skip > 0 ? [...this._allRows, ...newRows] : newRows;
 
         this._updateTabCounts();
         this._renderTable();
@@ -229,6 +243,7 @@ sap.ui.define([
           <td title="${r.Supplier}">
             ${r._supplierName ? `<div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px">${r._supplierName}</div><div style="font-size:10px;color:var(--sl-text-muted)">${r.Supplier}</div>` : (r.Supplier || '—')}
           </td>
+          <td>${r.CompanyCode || '—'}</td>
           <td>${r._plants || '—'}</td>
           <td>${r._materialGroups || '—'}</td>
           <td class="sl-amount">${Fmt.compact(r._netAmount, r._currency)}</td>
@@ -238,6 +253,11 @@ sap.ui.define([
           <td title="${r.CreatedByUser}">${r.CreatedByUser || '—'}</td>
         </tr>`).join('');
 
+      const loadMoreBtn = this._hasMore
+        ? `<button class="sl-btn sl-btn-ghost" style="margin:8px 16px"
+             onclick="document.querySelector('[data-sl-po]').__ctrl._loadMore()">Load more…</button>`
+        : '';
+
       wrap.innerHTML = `
         <div class="sl-table-wrap">
           <table class="sl-table" aria-label="Purchase orders — ${rows.length} rows">
@@ -246,20 +266,22 @@ sap.ui.define([
                 <th>PO Number</th>
                 <th>PO Date</th>
                 <th>Supplier</th>
+                <th>Co. Code</th>
                 <th>Plant</th>
                 <th>Material Group</th>
                 <th>Net Amount</th>
                 <th>Currency</th>
                 <th>Status</th>
-                <th>Delivery Date</th>
+                <th>GR Deadline</th>
                 <th>Created By</th>
               </tr>
             </thead>
             <tbody>${rowsHtml}</tbody>
           </table>
         </div>
-        <div style="padding:8px 16px;font-size:12px;color:var(--sl-text-muted);border-top:1px solid var(--sl-border)">
-          Showing ${rows.length}${this._allRows.length >= PAGE_SIZE ? '+' : ''} purchase orders
+        <div style="padding:8px 16px;font-size:12px;color:var(--sl-text-muted);border-top:1px solid var(--sl-border);display:flex;align-items:center;gap:16px">
+          <span>Showing ${this._allRows.length}${this._hasMore ? '+' : ''} purchase orders</span>
+          ${loadMoreBtn}
         </div>`;
     },
 
