@@ -179,13 +179,13 @@ sap.ui.define([
         { key: 'overduePos',            label: 'Overdue POs',               value: Fmt.number(kpi.overduePOCount),                           count: `Value: ${Fmt.compact(kpi.overduePOValue, cur)}`, prior: prior.overduePOCount,              cur_raw: kpi.overduePOCount,              cls: kpi.overduePOCount > 0 ? 'kpi-error' : 'kpi-success',                                  nav: 'pomonitor?tab=overdue' },
         { key: 'activeSuppliers',       label: 'Active Suppliers',          value: Fmt.number(kpi.activeSupplierCount),                      count: 'in period',                      prior: prior.activeSupplierCount,            cur_raw: kpi.activeSupplierCount,            cls: '',                                                                                     nav: 'suppliers' },
         { key: 'supplierConcentration', label: 'Supplier Concentration',    value: `${(kpi.supplierConcentrationPct || 0).toFixed(1)} %`,    count: 'top 3 suppliers',                prior: prior.supplierConcentrationPct,       cur_raw: kpi.supplierConcentrationPct,       cls: kpi.supplierConcentrationPct > 70 ? 'kpi-warning' : '',                                 nav: null },
-        { key: 'fullyInvoiced',         label: 'Invoiced Rate',             value: `${(kpi.fullyInvoicedPct || 0).toFixed(1)} %`,           count: 'of spend invoiced',              prior: prior.fullyInvoicedPct,               cur_raw: kpi.fullyInvoicedPct,               cls: '',                                                                                     nav: null },
-        { key: 'deliveryCompletion',    label: 'Delivery Completion',       value: `${(kpi.deliveryCompletionPct || 0).toFixed(1)} %`,       count: 'of spend delivered',             prior: prior.deliveryCompletionPct,          cur_raw: kpi.deliveryCompletionPct,          cls: kpi.deliveryCompletionPct >= 80 ? 'kpi-success' : kpi.deliveryCompletionPct < 50 ? 'kpi-warning' : '', nav: null },
+        { key: 'fullyInvoiced',         label: 'Invoiced Rate',             value: `${(kpi.fullyInvoicedPct || 0).toFixed(1)} %`,           count: 'of spend invoiced',              prior: prior.fullyInvoicedPct,               cur_raw: kpi.fullyInvoicedPct,               cls: '',                                                                                     nav: null,       deltaMode: 'pp' },
+        { key: 'deliveryCompletion',    label: 'Delivery Completion',       value: `${(kpi.deliveryCompletionPct || 0).toFixed(1)} %`,       count: 'of spend delivered',             prior: prior.deliveryCompletionPct,          cur_raw: kpi.deliveryCompletionPct,          cls: kpi.deliveryCompletionPct >= 80 ? 'kpi-success' : kpi.deliveryCompletionPct < 50 ? 'kpi-warning' : '', nav: null, deltaMode: 'pp' },
       ];
 
       const tileHtml = tiles.map(t => {
         const invertDelta = t.key === 'overduePos' || t.key === 'pendingRelease' || t.key === 'supplierConcentration';
-        const delta = Fmt.deltaBadge(t.cur_raw, t.prior, invertDelta);
+        const delta = Fmt.deltaBadge(t.cur_raw, t.prior, invertDelta, t.deltaMode);
         const nav   = t.nav ? `onclick="window.sl_navTo('${t.nav}')" tabindex="0" role="button"` : '';
         return `
           <div class="sl-kpi-tile ${t.cls}" ${nav} aria-label="${t.label}: ${t.value}">

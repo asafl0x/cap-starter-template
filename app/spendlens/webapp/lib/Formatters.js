@@ -57,14 +57,24 @@ sap.ui.define([], function () {
     return ((Number(current) - Number(prior)) / Math.abs(Number(prior))) * 100;
   }
 
-  function deltaBadge(current, prior, invertColors) {
-    const pct = delta(current, prior);
-    if (pct == null) return '';
-    const up = pct >= 0;
+  function deltaBadge(current, prior, invertColors, mode) {
+    if (current == null || prior == null || prior === 0) return '';
+    let label, up;
+    if (mode === 'pp') {
+      const diff = Number(current) - Number(prior);
+      if (!isFinite(diff)) return '';
+      up = diff >= 0;
+      label = `${Math.abs(diff).toFixed(1)} pp`;
+    } else {
+      const pct = delta(current, prior);
+      if (pct == null) return '';
+      up = pct >= 0;
+      label = `${Math.abs(pct).toFixed(1)} %`;
+    }
     const good = invertColors ? !up : up;
     const cls = good ? 'sl-delta-up' : 'sl-delta-down';
     const arrow = up ? '▲' : '▼';
-    return `<span class="${cls}" aria-label="${up ? 'up' : 'down'} ${Math.abs(pct).toFixed(1)} percent">${arrow} ${Math.abs(pct).toFixed(1)} %</span>`;
+    return `<span class="${cls}" aria-label="${up ? 'up' : 'down'} ${label}">${arrow} ${label}</span>`;
   }
 
   function poStatusBadge(row) {
