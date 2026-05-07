@@ -34,6 +34,7 @@ sap.ui.define([
       this._activeDim = 'Supplier';
       this._compareEnabled = false;
       this._loading = false;
+      this._pendingRefresh = false;
 
       const router = this.getOwnerComponent().getRouter();
       router.getRoute('analytics').attachPatternMatched(this._onMatched, this);
@@ -46,7 +47,11 @@ sap.ui.define([
     },
 
     _onFiltersChanged() {
-      if (document.getElementById('sl-analytics')) this._load();
+      if (this._loading) {
+        this._pendingRefresh = true;
+      } else if (document.getElementById('sl-analytics')) {
+        this._load();
+      }
     },
 
     async _onMatched() {
@@ -153,6 +158,7 @@ sap.ui.define([
     async _load() {
       if (this._loading) return;
       this._loading = true;
+      this._pendingRefresh = false;
       this._setTableLoading();
 
       const p = this._params();
@@ -177,6 +183,10 @@ sap.ui.define([
         this._renderTableError(e.message);
       } finally {
         this._loading = false;
+        if (this._pendingRefresh) {
+          this._pendingRefresh = false;
+          this._load();
+        }
       }
     },
 
@@ -198,7 +208,8 @@ sap.ui.define([
 
       const sorted = [...curRows].sort((a, b) => Number(b.netAmount) - Number(a.netAmount)).slice(0, 15);
       if (!sorted.length) {
-        canvas.parentElement.innerHTML = '<div class="sl-empty" style="padding:40px"><div class="sl-empty-icon">📊</div><div class="sl-empty-title">No data for selected filters</div></div>';
+        const p = this._params();
+        canvas.parentElement.innerHTML = `<div class="sl-empty" style="padding:40px"><div class="sl-empty-icon">📊</div><div class="sl-empty-title">No data for this period</div><div style="color:var(--sl-text-muted);font-size:0.85rem;margin-top:6px">No spend data from <strong>${p.dateFrom||'—'}</strong> to <strong>${p.dateTo||'—'}</strong>.<br>Try <em>Last Year</em> or <em>This Year</em>.</div></div>`;
         return;
       }
       const cur  = sorted[0]?.currency || '';
@@ -258,7 +269,8 @@ sap.ui.define([
       const t = document.getElementById('sl-ana-table');
       if (!t) return;
       if (!rows || !rows.length) {
-        t.innerHTML = '<div class="sl-empty" style="padding:32px"><div class="sl-empty-icon">📊</div><div class="sl-empty-title">No data available</div></div>';
+        const p = this._params();
+        t.innerHTML = `<div class="sl-empty" style="padding:32px"><div class="sl-empty-icon">📊</div><div class="sl-empty-title">No data available</div><div style="color:var(--sl-text-muted);font-size:0.85rem;margin-top:6px">No POs from <strong>${p.dateFrom||'—'}</strong> to <strong>${p.dateTo||'—'}</strong>.<br>Try <em>Last Year</em> or <em>This Year</em>.</div></div>`;
         return;
       }
       const sorted = [...rows].sort((a, b) => Number(b.netAmount) - Number(a.netAmount));

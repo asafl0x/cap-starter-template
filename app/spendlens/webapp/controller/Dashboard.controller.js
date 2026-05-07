@@ -23,6 +23,7 @@ sap.ui.define([
     onInit() {
       this._charts = {};
       this._loading = false;
+      this._pendingRefresh = false;
 
       const router = this.getOwnerComponent().getRouter();
       router.getRoute('dashboard').attachPatternMatched(this._onMatched, this);
@@ -37,7 +38,10 @@ sap.ui.define([
     },
 
     _onFiltersChanged() {
-      if (this.byId('dashboardContent') && document.getElementById('sl-dashboard')) {
+      if (this._loading) {
+        // A load is running — queue a refresh so the latest filters are applied once it completes
+        this._pendingRefresh = true;
+      } else if (document.getElementById('sl-dashboard')) {
         this._load();
       }
     },
@@ -74,6 +78,7 @@ sap.ui.define([
     async _load() {
       if (this._loading) return;
       this._loading = true;
+      this._pendingRefresh = false;
       this._renderSkeleton();
 
       const p = this._params();
@@ -100,6 +105,10 @@ sap.ui.define([
         this._renderError(e.message);
       } finally {
         this._loading = false;
+        if (this._pendingRefresh) {
+          this._pendingRefresh = false;
+          this._load();
+        }
       }
     },
 
@@ -133,6 +142,26 @@ sap.ui.define([
       this._destroyCharts();
       const el = document.getElementById('sl-dashboard');
       if (!el) return;
+
+      // Show informative empty state when no POs found (e.g. date range outside available data)
+      if (!kpi.totalPOCount && !kpi.totalNetAmount) {
+        const stat = this._getDateLabel(params);
+        const field = params.dateField || 'CreationDate';
+        el.innerHTML = `
+          <div class="sl-page-header">
+            <div><h1 class="sl-page-title">Dashboard</h1><p class="sl-page-subtitle">${stat}</p></div>
+          </div>
+          <div class="sl-empty" style="margin:48px auto;max-width:480px;text-align:center">
+            <div class="sl-empty-icon" style="font-size:2.5rem">📭</div>
+            <div class="sl-empty-title" style="margin-top:12px">No purchase orders found</div>
+            <div style="color:var(--sl-text-muted);font-size:0.875rem;margin-top:8px;line-height:1.5">
+              No POs with <strong>${field}</strong> between
+              <strong>${params.dateFrom || '—'}</strong> and <strong>${params.dateTo || '—'}</strong>.
+              <br>Try selecting <strong>Last Year</strong> or <strong>This Year</strong> in the date filter.
+            </div>
+          </div>`;
+        return;
+      }
 
       const cur  = kpi.currency || '';
       const stat = this._getDateLabel(params);

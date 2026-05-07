@@ -109,7 +109,8 @@ sap.ui.define([
       const listEl = document.getElementById('sl-sup-list');
       if (!listEl) return;
       if (!this._suppliers.length) {
-        listEl.innerHTML = '<div class="sl-empty" style="padding:32px"><div class="sl-empty-icon">🏭</div><div class="sl-empty-title">No suppliers found</div></div>';
+        const p = this._params();
+        listEl.innerHTML = `<div class="sl-empty" style="padding:32px"><div class="sl-empty-icon">🏭</div><div class="sl-empty-title">No suppliers found</div><div style="color:var(--sl-text-muted);font-size:0.85rem;margin-top:6px">No POs from <strong>${p.dateFrom||'—'}</strong> to <strong>${p.dateTo||'—'}</strong>.<br>Try <em>Last Year</em> or <em>This Year</em>.</div></div>`;
         return;
       }
       const maxSpend = Number(this._suppliers[0]?.netAmount || 1);

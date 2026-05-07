@@ -29,6 +29,7 @@ sap.ui.define([
       this._sortDesc  = true;
       this._search    = '';
       this._loading   = false;
+      this._pendingRefresh = false;
 
       const router = this.getOwnerComponent().getRouter();
       router.getRoute('pomonitor').attachPatternMatched(this._onMatched, this);
@@ -40,7 +41,11 @@ sap.ui.define([
     },
 
     _onFiltersChanged() {
-      if (document.getElementById('sl-pomonitor')) this._load();
+      if (this._loading) {
+        this._pendingRefresh = true;
+      } else if (document.getElementById('sl-pomonitor')) {
+        this._load();
+      }
     },
 
     async _onMatched(evt) {
@@ -124,47 +129,59 @@ sap.ui.define([
     async _load() {
       if (this._loading) return;
       this._loading = true;
+      this._pendingRefresh = false;
 
       const tableWrap = document.getElementById('sl-po-table-wrap');
       if (tableWrap) tableWrap.innerHTML = '<div class="sl-empty" style="padding:24px"><div class="sl-empty-icon">⏳</div><div>Loading purchase orders…</div></div>';
 
       const s  = this._state();
       const af = s.getProperty('/activeFilters') || {};
-      let filters = buildFilters(af);
 
-      // Apply drill-down filter if present
-      if (this._drillFilter) {
-        const df = JSON.parse(filters || '{}');
-        df[this._drillFilter.dim] = [this._drillFilter.val];
-        filters = JSON.stringify(df);
-      }
-
-      // Build OData $filter for date range
+      // Build OData $filter for date range (applied to header)
       const dateFrom  = s.getProperty('/dateFrom');
       const dateTo    = s.getProperty('/dateTo');
       const dateField = s.getProperty('/dateField') || 'CreationDate';
 
-      let $filter = '';
-      if (dateFrom) $filter += `${dateField} ge ${dateFrom}`;
-      if (dateTo)   $filter += `${$filter ? ' and ' : ''}${dateField} le ${dateTo}`;
+      // ── Header-level OData $filter (fields that exist on PurchaseOrder) ───
+      const inList = vals => vals.map(v => `'${v}'`).join(',');
+      const headerParts = [];
+      if (dateFrom) headerParts.push(`${dateField} ge ${dateFrom}`);
+      if (dateTo)   headerParts.push(`${dateField} le ${dateTo}`);
+      if (af.CompanyCode?.length)            headerParts.push(`CompanyCode in (${inList(af.CompanyCode)})`);
+      if (af.PurchasingOrganization?.length) headerParts.push(`PurchasingOrganization in (${inList(af.PurchasingOrganization)})`);
+      if (af.PurchasingGroup?.length)        headerParts.push(`PurchasingGroup in (${inList(af.PurchasingGroup)})`);
+      if (af.Supplier?.length)               headerParts.push(`Supplier in (${inList(af.Supplier)})`);
+      // Drill-down from Analytics page
+      if (this._drillFilter) {
+        const d = this._drillFilter;
+        const headerDims = new Set(['CompanyCode','PurchasingOrganization','PurchasingGroup','Supplier']);
+        if (headerDims.has(d.dim)) headerParts.push(`${d.dim} eq '${d.val}'`);
+      }
+      const headerFilter = headerParts.join(' and ');
 
-      // Add dimension filters inline
-      if (af.CompanyCode?.length)            $filter += ` and CompanyCode in (${af.CompanyCode.map(v=>`'${v}'`).join(',')})`;
-      if (af.PurchasingOrganization?.length) $filter += ` and PurchasingOrganization in (${af.PurchasingOrganization.map(v=>`'${v}'`).join(',')})`;
-      if (af.PurchasingGroup?.length)        $filter += ` and PurchasingGroup in (${af.PurchasingGroup.map(v=>`'${v}'`).join(',')})`;
-      if (af.Supplier?.length)               $filter += ` and Supplier in (${af.Supplier.map(v=>`'${v}'`).join(',')})`;
-      if (this._drillFilter?.dim === 'Supplier') $filter += ` and Supplier eq '${this._drillFilter.val}'`;
+      // ── Item-level OData $filter (fields that exist on PurchaseOrderItem) ─
+      const itemParts = [];
+      if (af.CompanyCode?.length)   itemParts.push(`CompanyCode in (${inList(af.CompanyCode)})`);
+      if (af.Plant?.length)         itemParts.push(`Plant in (${inList(af.Plant)})`);
+      if (af.MaterialGroup?.length) itemParts.push(`MaterialGroup in (${inList(af.MaterialGroup)})`);
+      // Drill-down for item-level dimensions
+      if (this._drillFilter) {
+        const d = this._drillFilter;
+        const itemDims = new Set(['Plant','MaterialGroup']);
+        if (itemDims.has(d.dim)) itemParts.push(`${d.dim} eq '${d.val}'`);
+      }
+      const itemFilter = itemParts.join(' and ');
 
       try {
         const [headerRes, itemRes] = await Promise.all([
           Api.purchaseOrders({
-            $filter: $filter || undefined,
+            $filter: headerFilter || undefined,
             $top: PAGE_SIZE,
             $orderby: `${this._sortField} desc`,
             $select: 'PurchaseOrder,PurchaseOrderType,CompanyCode,PurchasingOrganization,PurchasingGroup,Supplier,DocumentCurrency,PurchasingProcessingStatus,ReleaseIsNotCompleted,PurchaseOrderDate,CreationDate,LastChangeDateTime'
           }),
           Api.purchaseOrderItems({
-            $filter: $filter ? $filter.replace(/\bPurchasingOrganization\b/g, 'CompanyCode') : undefined,
+            $filter: itemFilter || undefined,
             $top: PAGE_SIZE * 3,
             $select: 'PurchaseOrder,PurchaseOrderItem,Plant,MaterialGroup,NetAmount,DocumentCurrency,IsCompletelyDelivered,IsFinallyInvoiced,IsOrderAcknRqd,GoodsReceiptLatestCreationDate,InvoiceIsExpected'
           })
@@ -228,6 +245,10 @@ sap.ui.define([
         if (tableWrap) tableWrap.innerHTML = `<div class="sl-empty"><div class="sl-empty-icon">⚠</div><div class="sl-empty-title">Load failed</div><div>${e.message}</div></div>`;
       } finally {
         this._loading = false;
+        if (this._pendingRefresh) {
+          this._pendingRefresh = false;
+          this._load();
+        }
       }
     },
 

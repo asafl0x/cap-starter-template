@@ -347,8 +347,19 @@
 .sl-info-row:last-child { border-bottom: none; }
 
 /* ── Toolbar overrides ───────────────────────────────────────────────────── */
+.sapTntToolHeader { background: #0d1b2e !important; }
 .sl-brand-title { color: #fff !important; font-weight: 700 !important; }
-.sapTntToolHeader .sapMLabel { color: #fff !important; }
+.sapTntToolHeader .sapMLabel,
+.sapTntToolHeader .sapMText,
+.sapTntToolHeader .sapMTitle,
+.sapTntToolHeader .sapMBtnContent,
+.sapTntToolHeader .sapMBtnIcon,
+.sapTntToolHeader .sapUiIcon,
+.sapTntToolHeader button { color: #fff !important; }
+.sapTntToolHeader .sapMBtn:hover .sapMBtnContent,
+.sapTntToolHeader .sapMBtn:hover .sapMBtnIcon,
+.sapTntToolHeader .sapMBtn:hover .sapUiIcon { color: #fff !important; opacity: .85; }
+.sl-header-logo { height: 32px; width: auto; margin-right: 4px; }
 
 /* ── Responsive: compact text scaling ───────────────────────────────────── */
 @media (max-width: 1200px) {

@@ -13,6 +13,7 @@
       <tnt:ToolHeader>
         <Button icon="sap-icon://menu2" press=".onToggleSideNav"
           type="Transparent" tooltip="Toggle navigation"/>
+        <Image src="css/2025.1.ASAPIO_Box_150x150.png" class="sl-header-logo" tooltip="ASAPIO"/>
         <Title text="SpendLens" class="sl-brand-title" titleStyle="H5"/>
         <ToolbarSpacer/>
         <Button id="alertBtn" icon="sap-icon://bell" type="Transparent"

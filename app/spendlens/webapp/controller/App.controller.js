@@ -145,9 +145,14 @@ sap.ui.define([
       const from = this.byId('dpFrom').getDateValue();
       const to   = this.byId('dpTo').getDateValue();
       if (from && to) {
-        const fmtD = d => d.toISOString().split('T')[0];
-        this._state.setProperty('/dateFrom', fmtD(from));
-        this._state.setProperty('/dateTo',   fmtD(to));
+        // Use local date parts (not toISOString) to avoid UTC offset shifting the date
+        const fmtLocal = d => [
+          d.getFullYear(),
+          String(d.getMonth() + 1).padStart(2, '0'),
+          String(d.getDate()).padStart(2, '0')
+        ].join('-');
+        this._state.setProperty('/dateFrom', fmtLocal(from));
+        this._state.setProperty('/dateTo',   fmtLocal(to));
       }
     },
 

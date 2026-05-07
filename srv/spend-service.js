@@ -23,6 +23,37 @@ async function getConfig() {
   }
 }
 
+/**
+ * Read OData function parameters robustly from both CAP's req.data (path-level
+ * params, e.g. Function(dateFrom=2024-01-01,dateField='CreationDate')) AND the
+ * raw HTTP query string (legacy format: Function()?dateFrom=...).
+ *
+ * CAP only populates req.data from path-level OData function params.  Query-
+ * string params are NOT mapped to req.data for function calls.  This helper
+ * lets both URL formats work without a breaking change.
+ */
+function _fnParams(req) {
+  const d = req.data || {};
+  // If CAP already populated at least one recognised field, prefer req.data
+  if (d.dateFrom || d.dateTo || d.dimension || d.filters ||
+      d.top || d.groupBy || d.maxRows || d.search || d.dateField) {
+    return d;
+  }
+  // Fallback to raw Express query string
+  const q = req._.req?.query || {};
+  return {
+    dateFrom:   q.dateFrom   || undefined,
+    dateTo:     q.dateTo     || undefined,
+    dateField:  q.dateField  || undefined,
+    filters:    q.filters    || undefined,
+    search:     q.search     || undefined,
+    dimension:  q.dimension  || undefined,
+    groupBy:    q.groupBy    || undefined,
+    top:        q.top     != null ? Number(q.top)     : undefined,
+    maxRows:    q.maxRows != null ? Number(q.maxRows) : undefined,
+  };
+}
+
 module.exports = class SpendService extends cds.ApplicationService {
 
   async init() {
@@ -207,7 +238,7 @@ module.exports = class SpendService extends cds.ApplicationService {
   // ─── Function implementations ──────────────────────────────────────────────
 
   async _kpiSummary(req) {
-    const { dateFrom, dateTo, dateField = 'CreationDate', filters = '{}', search = '' } = req.data;
+    const { dateFrom, dateTo, dateField = 'CreationDate', filters = '{}', search = '' } = _fnParams(req);
     const extra = this._parseFilters(filters);
     const scope = await this._buildScopeFilter(req);
     const cacheKey = await this._cacheKey('kpi', { dateFrom, dateTo, dateField, extra, search }, req);
@@ -256,7 +287,8 @@ module.exports = class SpendService extends cds.ApplicationService {
         poOutstanding.add(po);
       }
       if (r.IsOrderAcknRqd) poUnack.add(po);
-      if (r.GoodsReceiptLatestCreationDate && r.GoodsReceiptLatestCreationDate < today && !r.IsCompletelyDelivered) {
+      const grDate = this._toIsoDate(r.GoodsReceiptLatestCreationDate);
+      if (grDate && grDate < today && !r.IsCompletelyDelivered) {
         poOverdue.add(po);
         overdueValue += net;
       }
@@ -293,7 +325,7 @@ module.exports = class SpendService extends cds.ApplicationService {
   }
 
   async _spendByDimension(req) {
-    const { dimension, dateFrom, dateTo, dateField = 'CreationDate', filters = '{}', search = '' } = req.data;
+    const { dimension, dateFrom, dateTo, dateField = 'CreationDate', filters = '{}', search = '' } = _fnParams(req);
     const extra = this._parseFilters(filters);
     const scope = await this._buildScopeFilter(req);
     const cacheKey = await this._cacheKey('spendByDim', { dimension, dateFrom, dateTo, dateField, extra, search }, req);
@@ -358,7 +390,7 @@ module.exports = class SpendService extends cds.ApplicationService {
   }
 
   async _spendTrend(req) {
-    const { dateFrom, dateTo, dateField = 'CreationDate', groupBy = '', filters = '{}', search = '' } = req.data;
+    const { dateFrom, dateTo, dateField = 'CreationDate', groupBy = '', filters = '{}', search = '' } = _fnParams(req);
     const extra = this._parseFilters(filters);
     const scope = await this._buildScopeFilter(req);
     const cacheKey = await this._cacheKey('trend', { dateFrom, dateTo, dateField, groupBy, extra, search }, req);
@@ -413,7 +445,7 @@ module.exports = class SpendService extends cds.ApplicationService {
   }
 
   async _topSuppliers(req) {
-    const { dateFrom, dateTo, dateField = 'CreationDate', filters = '{}', search = '' } = req.data;
+    const { dateFrom, dateTo, dateField = 'CreationDate', filters = '{}', search = '' } = _fnParams(req);
     const extra = this._parseFilters(filters);
     const scope = await this._buildScopeFilter(req);
     const cacheKey = await this._cacheKey('topSuppliers', { dateFrom, dateTo, dateField, extra, search }, req);
@@ -457,7 +489,7 @@ module.exports = class SpendService extends cds.ApplicationService {
   }
 
   async _exportPOItems(req) {
-    const { dateFrom, dateTo, dateField = 'CreationDate', filters = '{}', maxRows = 5000 } = req.data;
+    const { dateFrom, dateTo, dateField = 'CreationDate', filters = '{}', maxRows = 5000 } = _fnParams(req);
     const extra = this._parseFilters(filters);
     const scope = await this._buildScopeFilter(req);
     const effectiveDateField = this._resolveItemDateField(dateField);
@@ -515,7 +547,7 @@ module.exports = class SpendService extends cds.ApplicationService {
   }
 
   async _filterValues(req) {
-    const { dateFrom, dateTo, dateField = 'CreationDate' } = req.data;
+    const { dateFrom, dateTo, dateField = 'CreationDate' } = _fnParams(req);
     const scope = await this._buildScopeFilter(req);
     const cacheKey = await this._cacheKey('filterValues', { dateFrom, dateTo, dateField }, req);
 
@@ -558,7 +590,13 @@ module.exports = class SpendService extends cds.ApplicationService {
   // ─── Utilities ─────────────────────────────────────────────────────────────
 
   _parseFilters(filtersJson) {
-    try { return JSON.parse(filtersJson) || {}; } catch { return {}; }
+    try {
+      const s = (filtersJson == null ? '' : String(filtersJson)).trim();
+      if (!s || s === '{}') return {};
+      // Handle URL-encoded JSON (e.g. %7B%22Supplier%22%3A%5B%22A001%22%5D%7D)
+      const decoded = /%[0-9A-Fa-f]{2}/.test(s) ? decodeURIComponent(s) : s;
+      return JSON.parse(decoded) || {};
+    } catch { return {}; }
   }
 
   _pickFilters(allFilters, allowedKeys) {
@@ -607,10 +645,46 @@ module.exports = class SpendService extends cds.ApplicationService {
     return allowed.has(dateField) ? dateField : 'GoodsReceiptLatestCreationDate';
   }
 
+  /**
+   * Convert any SAP/OData date representation to a plain 'YYYY-MM-DD' string.
+   * Handles:
+   *   - ISO date            '2024-01-15'              → '2024-01-15'
+   *   - ISO datetime (UTC)  '2024-01-15T10:30:00Z'   → '2024-01-15'
+   *   - OData v2 /Date()    '/Date(1234567890000)/'   → parsed via Date()
+   *   - JavaScript Date     new Date(...)             → local date parts
+   *   - null / undefined                             → ''
+   */
+  _toIsoDate(val) {
+    if (!val) return '';
+    if (val instanceof Date) {
+      const y = val.getFullYear();
+      const m = String(val.getMonth() + 1).padStart(2, '0');
+      const d = String(val.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+    const s = String(val);
+    // OData v2 /Date(milliseconds+offset)/ format
+    const odataMatch = s.match(/^\/Date\(([-\d]+)(?:[+-]\d{4})?\)\//);
+    if (odataMatch) {
+      const dt = new Date(Number(odataMatch[1]));
+      return dt.toISOString().slice(0, 10);
+    }
+    // ISO datetime: '2024-01-15T10:30:00Z' or '2024-01-15T10:30:00.000Z'
+    if (s.length > 10 && s[10] === 'T') return s.slice(0, 10);
+    // Plain date
+    return s.slice(0, 10);
+  }
+
   _normalizeDateLiteral(dateField, value, edge) {
-    // S/4 requires full timestamp literals for DateTimeOffset fields.
-    if (dateField === 'LastChangeDateTime' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
-      return edge === 'to' ? `${value}T23:59:59Z` : `${value}T00:00:00Z`;
+    // S/4 requires full DateTimeOffset literals for DateTime fields.
+    if (dateField === 'LastChangeDateTime') {
+      const s = String(value || '');
+      // Already a full datetime literal – ensure Z suffix but don't double-add
+      if (s.includes('T')) return s.endsWith('Z') ? s : `${s}Z`;
+      // Bare date '2024-01-01' → expand to midnight / end-of-day UTC
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+        return edge === 'to' ? `${s}T23:59:59Z` : `${s}T00:00:00Z`;
+      }
     }
     return value;
   }
@@ -641,9 +715,9 @@ module.exports = class SpendService extends cds.ApplicationService {
   }
 
   _headerDateValue(header, dateField) {
-    if (dateField === 'LastChangeDateTime' && header.LastChangeDateTime) {
-      return String(header.LastChangeDateTime).slice(0, 10);
+    if (dateField === 'LastChangeDateTime') {
+      return this._toIsoDate(header.LastChangeDateTime) || this._toIsoDate(header.CreationDate);
     }
-    return header.CreationDate || String(header.LastChangeDateTime || '').slice(0, 10);
+    return this._toIsoDate(header.CreationDate) || this._toIsoDate(header.LastChangeDateTime);
   }
 };

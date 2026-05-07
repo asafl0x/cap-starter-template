@@ -5,11 +5,48 @@ sap.ui.define([], function () {
   const BASE_CONFIG = '/config';
   const BASE_ALERTS = '/alerts';
 
+  /**
+   * Build OData v4 system-query-option string (for entity reads: $filter, $top, …).
+   * These appear after the `?` in the URL: `/Entity?$filter=...&$top=100`
+   */
   function _qs(obj) {
     return Object.entries(obj)
       .filter(([, v]) => v != null && v !== '')
       .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
       .join('&');
+  }
+
+  /**
+   * Build an OData v4 function-call URL with parameters in the call parentheses.
+   * CAP only populates req.data from these path-level parameters, NOT from query-string params.
+   *
+   * Rules (OData v4 §5.1.1):
+   *   - Edm.Date  → bare:   dateFrom=2024-01-01
+   *   - Edm.Int32 → bare:   top=5
+   *   - Edm.String → quoted: dateField='CreationDate'
+   *     Internal single-quotes are escaped as ''.
+   *     The value is URL-encoded so {, }, ", [, ] etc. are safe in the path.
+   */
+  function _fn(path, params) {
+    const parts = [];
+    for (const [k, v] of Object.entries(params)) {
+      if (v == null || v === '') continue;
+      if (typeof v === 'number') {
+        parts.push(`${k}=${v}`);
+      } else {
+        const s = String(v);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+          // Edm.Date literal — no quotes
+          parts.push(`${k}=${s}`);
+        } else {
+          // Edm.String literal — single-quote wrap, escape internal ', URL-encode value
+          const escaped   = s.replace(/'/g, "''");
+          const urlSafe   = encodeURIComponent(escaped).replace(/%27%27/g, "''");
+          parts.push(`${k}='${urlSafe}'`);
+        }
+      }
+    }
+    return `${path}(${parts.join(',')})`;
   }
 
   async function _get(url) {
@@ -51,33 +88,29 @@ sap.ui.define([], function () {
   // ── Spend Service ──────────────────────────────────────────────────────────
 
   function kpiSummary({ dateFrom, dateTo, dateField, filters, search } = {}) {
-    const q = _qs({ dateFrom, dateTo, dateField, filters, search });
-    return _get(`${BASE_SPEND}/KpiSummary()?${q}`);
+    return _get(_fn(`${BASE_SPEND}/KpiSummary`, { dateFrom, dateTo, dateField, filters, search }));
   }
 
   function spendByDimension({ dimension, dateFrom, dateTo, dateField, filters, search } = {}) {
-    const q = _qs({ dimension, dateFrom, dateTo, dateField, filters, search });
-    return _get(`${BASE_SPEND}/SpendByDimension()?${q}`);
+    return _get(_fn(`${BASE_SPEND}/SpendByDimension`, { dimension, dateFrom, dateTo, dateField, filters, search }));
   }
 
   function spendTrend({ dateFrom, dateTo, dateField, groupBy, filters, search } = {}) {
-    const q = _qs({ dateFrom, dateTo, dateField, groupBy, filters, search });
-    return _get(`${BASE_SPEND}/SpendTrend()?${q}`);
+    return _get(_fn(`${BASE_SPEND}/SpendTrend`, { dateFrom, dateTo, dateField, groupBy, filters, search }));
   }
 
   function topSuppliers({ dateFrom, dateTo, dateField, top, filters, search } = {}) {
-    const q = _qs({ dateFrom, dateTo, dateField, top, filters, search });
-    return _get(`${BASE_SPEND}/TopSuppliers()?${q}`);
+    return _get(_fn(`${BASE_SPEND}/TopSuppliers`, { dateFrom, dateTo, dateField, top, filters, search }));
   }
 
   function filterValues({ dateFrom, dateTo, dateField } = {}) {
-    const q = _qs({ dateFrom, dateTo, dateField });
-    return _get(`${BASE_SPEND}/FilterValues()?${q}`).then(r => r?.value ?? r ?? {});
+    return _get(_fn(`${BASE_SPEND}/FilterValues`, { dateFrom, dateTo, dateField }))
+      .then(r => r?.value ?? r ?? {});
   }
 
   async function exportPOItems({ dateFrom, dateTo, dateField, filters, maxRows, search } = {}) {
-    const q = _qs({ dateFrom, dateTo, dateField, filters, maxRows, search });
-    const res = await fetch(`${BASE_SPEND}/ExportPOItems()?${q}`, {
+    const url = _fn(`${BASE_SPEND}/ExportPOItems`, { dateFrom, dateTo, dateField, filters, maxRows, search });
+    const res = await fetch(url, {
       headers: { Accept: 'text/plain,application/json' }
     });
     if (!res.ok) throw new Error(`ExportPOItems → ${res.status}`);
