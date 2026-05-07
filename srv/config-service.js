@@ -46,14 +46,14 @@ module.exports = class ConfigService extends cds.ApplicationService {
         try {
           const { getAllDestinationsFromDestinationService } = require('@sap-cloud-sdk/connectivity');
           const dests = await getAllDestinationsFromDestinationService();
-          destinations = dests
-            .filter(d => d.originalProperties?.spendLensDest === 'true')
-            .map(d => ({
-              name: d.name,
-              url:  d.url,
-              authentication: d.authentication,
-              proxyType: d.proxyType
-            }));
+          const tagged = dests.filter(d => d.originalProperties?.spendLensDest === 'true');
+          const source = tagged.length > 0 ? tagged : dests;
+          destinations = source.map(d => ({
+            name: d.name,
+            url:  d.url,
+            authentication: d.authentication,
+            proxyType: d.proxyType
+          }));
         } catch (e) {
           req.warn('Failed to fetch destinations from BTP Destination Service: ' + e.message);
         }
