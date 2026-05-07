@@ -42,16 +42,18 @@ module.exports = class ConfigService extends cds.ApplicationService {
           req.warn('Failed to parse default-env.json');
         }
       } else {
-        // Try BTP Destination Service
+        // Try BTP Destination Service — only return destinations tagged spendLensDest=true
         try {
           const { getAllDestinationsFromDestinationService } = require('@sap-cloud-sdk/connectivity');
           const dests = await getAllDestinationsFromDestinationService();
-          destinations = dests.map(d => ({
-            name: d.name,
-            url:  d.url,
-            authentication: d.authentication,
-            proxyType: d.proxyType
-          }));
+          destinations = dests
+            .filter(d => d.originalProperties?.spendLensDest === 'true')
+            .map(d => ({
+              name: d.name,
+              url:  d.url,
+              authentication: d.authentication,
+              proxyType: d.proxyType
+            }));
         } catch (e) {
           req.warn('Failed to fetch destinations from BTP Destination Service: ' + e.message);
         }

@@ -48,53 +48,65 @@
     <!-- ── Main Content ───────────────────────────────────────────────── -->
     <tnt:mainContents>
 
-      <!-- Global Filter Panel — always visible, two rows -->
-      <Panel id="filterPanel" backgroundDesign="Solid" class="sl-filter-panel">
-        <content>
+      <!-- Filter area — hidden entirely on Settings -->
+      <VBox id="filterArea">
 
-          <!-- Row 1: Date controls -->
-          <Toolbar style="Clear" class="sl-filter-row">
-            <Select id="datePresetSel" width="140px" change=".onDatePresetChange" tooltip="Date range preset">
-              <core:Item key="ROLLING90D" text="Last 90 Days"/>
-              <core:Item key="MTD"        text="This Month"/>
-              <core:Item key="QTD"        text="This Quarter"/>
-              <core:Item key="YTD"        text="This Year"/>
-              <core:Item key="LM"         text="Last Month"/>
-              <core:Item key="LQ"         text="Last Quarter"/>
-              <core:Item key="LY"         text="Last Year"/>
-              <core:Item key="CUSTOM"     text="Custom…"/>
-            </Select>
-            <DatePicker id="dpFrom" placeholder="From" width="130px"
-              visible="false" change=".onCustomDateChange"/>
-            <DatePicker id="dpTo"   placeholder="To"   width="130px"
-              visible="false" change=".onCustomDateChange"/>
-            <Select id="dateFieldSel" width="160px" change=".onFilterChange" tooltip="Which date field to apply the range to">
-              <core:Item key="CreationDate"      text="By Creation Date"/>
-              <core:Item key="PurchaseOrderDate" text="By PO Date"/>
-            </Select>
-          </Toolbar>
+        <!-- Compact always-visible bar: date + chips + actions -->
+        <Panel backgroundDesign="Solid" class="sl-filter-panel">
+          <content>
+            <Toolbar style="Clear" class="sl-filter-row">
+              <Select id="datePresetSel" width="140px" change=".onDatePresetChange" tooltip="Date range preset">
+                <core:Item key="ROLLING90D" text="Last 90 Days"/>
+                <core:Item key="MTD"        text="This Month"/>
+                <core:Item key="QTD"        text="This Quarter"/>
+                <core:Item key="YTD"        text="This Year"/>
+                <core:Item key="LM"         text="Last Month"/>
+                <core:Item key="LQ"         text="Last Quarter"/>
+                <core:Item key="LY"         text="Last Year"/>
+                <core:Item key="CUSTOM"     text="Custom…"/>
+              </Select>
+              <DatePicker id="dpFrom" placeholder="From" width="130px"
+                visible="false" change=".onCustomDateChange"/>
+              <DatePicker id="dpTo"   placeholder="To"   width="130px"
+                visible="false" change=".onCustomDateChange"/>
+              <Select id="dateFieldSel" width="160px" change=".onFilterChange" tooltip="Which date field to apply the range to">
+                <core:Item key="CreationDate"      text="By Creation Date"/>
+                <core:Item key="PurchaseOrderDate" text="By PO Date"/>
+              </Select>
+              <core:HTML id="filterChipsHtml" sanitizeContent="false" content="&lt;div class='sl-filter-chips-row' id='sl-filter-chips'&gt;&lt;/div&gt;"/>
+              <ToolbarSpacer/>
+              <Select id="presetSel" width="140px" change=".onPresetChange"
+                tooltip="Load a saved filter preset" forceSelection="false"/>
+              <Button id="btnFilterToggle" text="Filters" icon="sap-icon://filter"
+                type="Transparent" tooltip="Show/hide dimension filters" press=".onToggleFilters"/>
+              <Button id="btnApply" text="Apply" type="Emphasized"
+                icon="sap-icon://search" press=".onApplyFilters"/>
+              <Button id="btnClear" text="Clear" type="Transparent"
+                icon="sap-icon://clear-filter" press=".onClearFilters"/>
+            </Toolbar>
+          </content>
+        </Panel>
 
-          <!-- Row 2: Dimension filters + actions -->
-          <Toolbar style="Clear" class="sl-filter-row">
-            <MultiComboBox id="mcbCompanyCode"       placeholder="Company Code"    width="148px" selectionChange=".onFilterChange"/>
-            <MultiComboBox id="mcbPlant"             placeholder="Plant"           width="108px" selectionChange=".onFilterChange"/>
-            <MultiComboBox id="mcbPurchasingOrg"     placeholder="Purch. Org"      width="132px" selectionChange=".onFilterChange"/>
-            <MultiComboBox id="mcbPurchasingGroup"   placeholder="Purch. Group"    width="132px" selectionChange=".onFilterChange"/>
-            <MultiComboBox id="mcbMaterialGroup"     placeholder="Material Group"  width="140px" selectionChange=".onFilterChange"/>
-            <MultiComboBox id="mcbPurchaseOrderType" placeholder="PO Type"         width="108px" selectionChange=".onFilterChange"/>
-            <MultiComboBox id="mcbSupplier"          placeholder="Supplier"        width="160px" selectionChange=".onFilterChange"/>
-            <MultiComboBox id="mcbRequestor"         placeholder="Requestor"       width="136px" selectionChange=".onFilterChange"/>
-            <ToolbarSpacer/>
-            <Button id="btnApply" text="Apply" type="Emphasized"
-              icon="sap-icon://search" press=".onApplyFilters"/>
-            <Button id="btnClear" text="Clear" type="Transparent"
-              icon="sap-icon://clear-filter" press=".onClearFilters"/>
-          </Toolbar>
+        <!-- Expandable dimension filter row — hidden by default -->
+        <Panel id="filterPanel" backgroundDesign="Solid" visible="false" class="sl-filter-panel sl-filter-expansion">
+          <content>
+            <Toolbar style="Clear" class="sl-filter-row">
+              <MultiComboBox id="mcbCompanyCode"       placeholder="Company Code"    width="148px" selectionChange=".onFilterChange"/>
+              <MultiComboBox id="mcbPlant"             placeholder="Plant"           width="108px" selectionChange=".onFilterChange"/>
+              <MultiComboBox id="mcbPurchasingOrg"     placeholder="Purch. Org"      width="132px" selectionChange=".onFilterChange"/>
+              <MultiComboBox id="mcbPurchasingGroup"   placeholder="Purch. Group"    width="132px" selectionChange=".onFilterChange"/>
+              <MultiComboBox id="mcbMaterialGroup"     placeholder="Material Group"  width="140px" selectionChange=".onFilterChange"/>
+              <MultiComboBox id="mcbPurchaseOrderType" placeholder="PO Type"         width="108px" selectionChange=".onFilterChange"/>
+              <MultiComboBox id="mcbSupplier"          placeholder="Supplier"        width="160px" selectionChange=".onFilterChange"/>
+              <MultiComboBox id="mcbRequestor"         placeholder="Requestor"       width="136px" selectionChange=".onFilterChange"/>
+              <ToolbarSpacer/>
+              <Button id="btnSavePreset" icon="sap-icon://save" type="Transparent"
+                tooltip="Save current filters as a named preset" press=".onSavePreset"/>
+            </Toolbar>
+          </content>
+        </Panel>
 
-          <!-- Active filter chips -->
-          <core:HTML id="filterChipsHtml" sanitizeContent="false" content="&lt;div class='sl-filter-chips-row' id='sl-filter-chips'&gt;&lt;/div&gt;"/>
-        </content>
-      </Panel>
+      </VBox>
 
       <!-- Page container -->
       <NavContainer id="navContainer"/>

@@ -35,12 +35,19 @@ sap.ui.define([
       const router = this.getOwnerComponent().getRouter();
       router.attachRouteMatched(this._onRouteMatched, this);
 
+      // Restore filter expansion state from localStorage
+      this._filterExpanded = localStorage.getItem('sl_filter_expanded') === 'true';
+
       // Sync UI to initial state
       const preset = this._state.getProperty('/datePreset') || 'ROLLING90D';
       this.byId('datePresetSel').setSelectedKey(preset);
       this.byId('dateFieldSel').setSelectedKey(this._state.getProperty('/dateField') || 'CreationDate');
       this._updateCustomDateVisibility(preset);
 
+      this._refreshPresetSel();
+      const filterPanel = this.byId('filterPanel');
+      if (filterPanel) filterPanel.setVisible(this._filterExpanded);
+      this._updateFilterToggleBtn();
       this._loadFilterValues();
       this._loadSystemInfo();
     },
@@ -50,8 +57,12 @@ sap.ui.define([
     _onRouteMatched(evt) {
       const name = evt.getParameter('name');
       this._syncNavSelection(name);
+      const isSettings = name === 'settings';
+      const filterArea = this.byId('filterArea');
+      if (filterArea) filterArea.setVisible(!isSettings);
+      // Collapse MCB panel on every nav to avoid stale expanded state on new routes
       const filterPanel = this.byId('filterPanel');
-      if (filterPanel) filterPanel.setVisible(name !== 'settings');
+      if (filterPanel && !this._filterExpanded) filterPanel.setVisible(false);
     },
 
     _syncNavSelection(routeName) {
@@ -199,7 +210,84 @@ sap.ui.define([
       });
       this._updateCustomDateVisibility('ROLLING90D');
       this._renderFilterChips();
+      this._updateFilterToggleBtn();
       this._fireFiltersChanged();
+    },
+
+    onToggleFilters() {
+      this._filterExpanded = !this._filterExpanded;
+      localStorage.setItem('sl_filter_expanded', String(this._filterExpanded));
+      const panel = this.byId('filterPanel');
+      if (panel) panel.setVisible(this._filterExpanded);
+      this._updateFilterToggleBtn();
+    },
+
+    onSavePreset() {
+      const name = window.prompt('Preset name:');
+      if (!name || !name.trim()) return;
+      const presets = this._loadPresets();
+      const entry = {
+        name: name.trim(),
+        datePreset:    this._state.getProperty('/datePreset'),
+        dateFrom:      this._state.getProperty('/dateFrom'),
+        dateTo:        this._state.getProperty('/dateTo'),
+        dateField:     this._state.getProperty('/dateField'),
+        activeFilters: this._state.getProperty('/activeFilters'),
+      };
+      // Replace existing preset with same name
+      const idx = presets.findIndex(p => p.name === entry.name);
+      if (idx >= 0) presets[idx] = entry; else presets.push(entry);
+      localStorage.setItem('sl_filter_presets', JSON.stringify(presets));
+      this._refreshPresetSel();
+    },
+
+    onPresetChange(evt) {
+      const key = evt.getParameter('selectedItem') && evt.getParameter('selectedItem').getKey();
+      if (!key) return;
+      const presets = this._loadPresets();
+      const p = presets.find(pr => pr.name === key);
+      if (!p) return;
+      // Apply preset to state
+      this._state.setProperty('/datePreset', p.datePreset || 'ROLLING90D');
+      this._state.setProperty('/dateFrom',   p.dateFrom);
+      this._state.setProperty('/dateTo',     p.dateTo);
+      this._state.setProperty('/dateField',  p.dateField || 'CreationDate');
+      this._state.setProperty('/activeFilters', p.activeFilters || {});
+      this.byId('datePresetSel').setSelectedKey(p.datePreset || 'ROLLING90D');
+      this.byId('dateFieldSel').setSelectedKey(p.dateField || 'CreationDate');
+      this._updateCustomDateVisibility(p.datePreset || 'ROLLING90D');
+      // Sync MCB selections
+      const af = p.activeFilters || {};
+      Object.entries(MCB_MAP).forEach(([dim, mcbId]) => {
+        const mcb = this.byId(mcbId);
+        if (mcb) mcb.setSelectedKeys(af[dim] || []);
+      });
+      this._renderFilterChips();
+      this._fireFiltersChanged();
+    },
+
+    _loadPresets() {
+      try { return JSON.parse(localStorage.getItem('sl_filter_presets') || '[]'); }
+      catch { return []; }
+    },
+
+    _refreshPresetSel() {
+      const sel = this.byId('presetSel');
+      if (!sel) return;
+      sel.destroyItems();
+      this._loadPresets().forEach(p => {
+        sel.addItem(new ListItem({ key: p.name, text: p.name }));
+      });
+    },
+
+    _updateFilterToggleBtn() {
+      const btn = this.byId('btnFilterToggle');
+      if (!btn) return;
+      const af = this._state.getProperty('/activeFilters') || {};
+      const count = Object.values(af).reduce((s, v) => s + (Array.isArray(v) ? v.length : 0), 0);
+      const label = count > 0 ? `Filters (${count})` : 'Filters';
+      btn.setText(label);
+      btn.setType(this._filterExpanded ? 'Emphasized' : 'Transparent');
     },
 
     _applyFilters() {
@@ -219,6 +307,7 @@ sap.ui.define([
         Requestor:              getKeys('mcbRequestor'),
       });
       this._renderFilterChips();
+      this._updateFilterToggleBtn();
       this._fireFiltersChanged();
     },
 
@@ -259,6 +348,7 @@ sap.ui.define([
       const mcb = this.byId(MCB_MAP[dim]);
       if (mcb) mcb.setSelectedKeys(current);
       this._renderFilterChips();
+      this._updateFilterToggleBtn();
       this._fireFiltersChanged();
     },
 
