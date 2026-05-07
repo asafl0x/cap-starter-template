@@ -4,7 +4,7 @@
  *
  * Tests: buildFilters, buildFnUrl, buildPOFilters
  */
-const { buildFilters, buildFnUrl, buildPOFilters } = require('../app/spendlens/webapp/lib/FilterUtils');
+const { buildFilters, buildFnUrl, buildPOFilters, buildItemFilter } = require('../app/spendlens/webapp/lib/FilterUtils');
 
 // ── buildFilters ───────────────────────────────────────────────────────────
 
@@ -167,5 +167,52 @@ describe('buildPOFilters', () => {
       activeFilters: { Supplier: ['A001', 'B002'] }
     });
     expect(headerFilter).toContain("Supplier in ('A001','B002')");
+  });
+});
+
+// ── buildItemFilter ───────────────────────────────────────────────────────────
+
+describe('buildItemFilter', () => {
+  test('produces PurchaseOrder in() for given PO numbers', () => {
+    const result = buildItemFilter(['4500001', '4500002'], '');
+    expect(result).toBe("PurchaseOrder in ('4500001','4500002')");
+  });
+
+  test('prepends extraFilter before the PO in() clause', () => {
+    const result = buildItemFilter(['4500001'], "Plant in ('1000')");
+    expect(result).toBe("Plant in ('1000') and PurchaseOrder in ('4500001')");
+  });
+
+  test('returns only extraFilter when PO array is empty', () => {
+    const result = buildItemFilter([], "MaterialGroup in ('01')");
+    expect(result).toBe("MaterialGroup in ('01')");
+  });
+
+  test('returns empty string when both inputs are empty', () => {
+    expect(buildItemFilter([], '')).toBe('');
+  });
+
+  test('returns empty string when poNumbers is null and extraFilter is empty', () => {
+    expect(buildItemFilter(null, '')).toBe('');
+  });
+
+  test('handles 200+ PO numbers without errors', () => {
+    const pos = Array.from({ length: 250 }, (_, i) => `PO${String(i).padStart(7, '0')}`);
+    const result = buildItemFilter(pos, '');
+    expect(result).toContain("PurchaseOrder in (");
+    expect(result).toContain("'PO0000000'");
+    expect(result).toContain("'PO0000249'");
+  });
+
+  test('correctly quotes each PO number with single quotes', () => {
+    const result = buildItemFilter(['ABC', 'DEF'], '');
+    expect(result).toContain("'ABC'");
+    expect(result).toContain("'DEF'");
+    expect(result).not.toMatch(/PurchaseOrder in \([^']/);
+  });
+
+  test('null extraFilter is treated as absent', () => {
+    const result = buildItemFilter(['PO1'], null);
+    expect(result).toBe("PurchaseOrder in ('PO1')");
   });
 });

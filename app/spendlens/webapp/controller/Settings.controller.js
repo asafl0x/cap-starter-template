@@ -47,6 +47,7 @@ sap.ui.define([
             </div>
             <div class="sl-settings-section-body">
               ${this._connectionFields()}
+              ${this._statusFields()}
             </div>
           </section>
 
@@ -67,16 +68,6 @@ sap.ui.define([
             </div>
             <div class="sl-settings-section-body">
               ${this._deepLinksFields()}
-            </div>
-          </section>
-
-          <section class="sl-settings-section">
-            <div class="sl-settings-section-header">
-              <div class="sl-settings-section-title">Connection Status</div>
-              <div class="sl-settings-section-desc">Live system health and test result</div>
-            </div>
-            <div class="sl-settings-section-body">
-              ${this._statusFields()}
             </div>
           </section>
 
@@ -235,19 +226,20 @@ sap.ui.define([
 
     _statusFields() {
       return `
-        <div id="sl-test-result" class="sl-test-result">
-          <div class="sl-test-icon">🔌</div>
-          <div>
-            <div class="sl-test-title">Not yet tested</div>
-            <div class="sl-test-msg">Use the <strong>Test Connection</strong> button below to verify S/4HANA access.</div>
+        <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--sl-border)">
+          <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--sl-text-muted);margin-bottom:10px">Connection Test</div>
+          <div id="sl-test-result" class="sl-test-result">
+            <div class="sl-test-icon">🔌</div>
+            <div>
+              <div class="sl-test-title">Not yet tested</div>
+              <div class="sl-test-msg">Use the <strong>Test Connection</strong> button below to verify S/4HANA access.</div>
+            </div>
           </div>
-        </div>
-        <div style="margin-top:16px;display:grid;grid-template-columns:160px 1fr;gap:8px 12px;font-size:13px">
-          <span style="color:var(--sl-text-muted)">Destination</span><span id="sl-info-dest">—</span>
-          <span style="color:var(--sl-text-muted)">Auth Mode</span><span id="sl-info-auth">—</span>
-          <span style="color:var(--sl-text-muted)">Last Tested</span><span id="sl-info-tested">Never</span>
-          <span style="color:var(--sl-text-muted)">Response Time</span><span id="sl-info-ms">—</span>
-          <span style="color:var(--sl-text-muted)">System Info</span><span id="sl-info-sys" style="font-size:0.75rem">—</span>
+          <div style="margin-top:12px;display:grid;grid-template-columns:140px 1fr;gap:6px 12px;font-size:12px">
+            <span style="color:var(--sl-text-muted)">Last Tested</span><span id="sl-info-tested">Never</span>
+            <span style="color:var(--sl-text-muted)">Response Time</span><span id="sl-info-ms">—</span>
+            <span style="color:var(--sl-text-muted)">System Info</span><span id="sl-info-sys" style="font-size:0.75rem">—</span>
+          </div>
         </div>`;
     },
 
@@ -344,11 +336,6 @@ sap.ui.define([
       if (cred) {
         cred.classList.toggle('hidden', mode !== 'service');
       }
-      const authEl = document.getElementById('sl-info-auth');
-      if (authEl) {
-        const labels = { basic: 'Basic Auth (per user)', service: 'Service Account (shared)', principal: 'Principal Propagation' };
-        authEl.textContent = labels[mode] || mode;
-      }
     },
 
     _selectAuthTile(mode) {
@@ -401,8 +388,6 @@ sap.ui.define([
       set('sl-odataPath',        '/odataPath');
       set('sl-deepLinkBaseUrl',  '/deepLinkBaseUrl');
       set('sl-sapClient',        '/sapClient');
-      const destInfoEl = document.getElementById('sl-info-dest');
-      if (destInfoEl) destInfoEl.textContent = this._model.getProperty('/destinationName') || '—';
       const toggle = document.getElementById('sl-enableDeepLinks');
       if (toggle) {
         toggle.checked = !!this._model.getProperty('/enableDeepLinks');
@@ -441,8 +426,6 @@ sap.ui.define([
         DeepLinks.invalidate();
         this._showMsg(strip, 'success', 'Configuration saved.');
         this.byId('lastSavedText').setText(`Saved ${new Date().toLocaleTimeString()}`);
-        const destInfoEl = document.getElementById('sl-info-dest');
-        if (destInfoEl) destInfoEl.textContent = body.destinationName;
       } catch (e) { this._showMsg(strip, 'error', `Save failed: ${e.message}`); }
       finally { this.byId('btnSave').setBusy(false); }
     },

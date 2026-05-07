@@ -271,4 +271,47 @@ describe('filterRows', () => {
   test('search with no matches returns empty array', () => {
     expect(filterRows(rows, 'all', 'xyzzy')).toHaveLength(0);
   });
+
+  test('"blocked" tab returns only rows with PurchasingProcessingStatus=B', () => {
+    const mixed = [
+      ...rows,
+      { PurchaseOrder: 'PO5', Supplier: 'S005', _supplierName: 'Epsilon', _isOverdue: false, _isUnack: false, ReleaseIsNotCompleted: false, PurchasingProcessingStatus: 'B' },
+      { PurchaseOrder: 'PO6', Supplier: 'S006', _supplierName: 'Zeta',    _isOverdue: false, _isUnack: false, ReleaseIsNotCompleted: false, PurchasingProcessingStatus: 'B' },
+    ];
+    const result = filterRows(mixed, 'blocked', '');
+    expect(result).toHaveLength(2);
+    expect(result.every(r => r.PurchasingProcessingStatus === 'B')).toBe(true);
+  });
+
+  test('"blocked" tab returns nothing when no rows have status B', () => {
+    expect(filterRows(rows, 'blocked', '')).toHaveLength(0);
+  });
+
+  test('"notInvoiced" tab returns only rows where _isFinallyInvoiced is falsy', () => {
+    const mixed = [
+      { PurchaseOrder: 'PO1', Supplier: 'S001', _supplierName: 'Acme', _isOverdue: false, _isUnack: false, ReleaseIsNotCompleted: false, _isFinallyInvoiced: false },
+      { PurchaseOrder: 'PO2', Supplier: 'S002', _supplierName: 'Beta', _isOverdue: false, _isUnack: false, ReleaseIsNotCompleted: false, _isFinallyInvoiced: true  },
+      { PurchaseOrder: 'PO3', Supplier: 'S003', _supplierName: 'Gamma', _isOverdue: false, _isUnack: false, ReleaseIsNotCompleted: false, _isFinallyInvoiced: false },
+    ];
+    const result = filterRows(mixed, 'notInvoiced', '');
+    expect(result).toHaveLength(2);
+    expect(result.map(r => r.PurchaseOrder).sort()).toEqual(['PO1', 'PO3']);
+  });
+
+  test('"notInvoiced" tab returns nothing when all rows are finally invoiced', () => {
+    const invoiced = [
+      { PurchaseOrder: 'PO1', Supplier: 'S001', _supplierName: 'A', _isOverdue: false, _isUnack: false, ReleaseIsNotCompleted: false, _isFinallyInvoiced: true },
+    ];
+    expect(filterRows(invoiced, 'notInvoiced', '')).toHaveLength(0);
+  });
+
+  test('"blocked" tab combined with search filters correctly', () => {
+    const mixed = [
+      { PurchaseOrder: 'PO5', Supplier: 'S005', _supplierName: 'Epsilon', _isOverdue: false, _isUnack: false, ReleaseIsNotCompleted: false, PurchasingProcessingStatus: 'B' },
+      { PurchaseOrder: 'PO6', Supplier: 'S006', _supplierName: 'Zeta',    _isOverdue: false, _isUnack: false, ReleaseIsNotCompleted: false, PurchasingProcessingStatus: 'B' },
+    ];
+    const result = filterRows(mixed, 'blocked', 'PO5');
+    expect(result).toHaveLength(1);
+    expect(result[0].PurchaseOrder).toBe('PO5');
+  });
 });
