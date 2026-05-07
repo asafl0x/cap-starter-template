@@ -99,10 +99,22 @@ module.exports = class SpendService extends cds.ApplicationService {
 
   /** Forward READ requests directly to S/4HANA via CAP remote service. */
   async _delegateToS4(req) {
+    _trackS4Request();
     const svc = await cds.connect.to('API_PURCHASEORDER_2');
-    const isItemsRead = req.target?.name?.endsWith('PurchaseOrderItems');
 
-    if (isItemsRead) {
+    const entitySetMap = {
+      PurchaseOrders:     'PurchaseOrder',
+      PurchaseOrderItems: 'PurchaseOrderItem',
+      AccountAssignments: 'PurchaseOrderAccountAssignment',
+    };
+    const localName = req.target?.name?.split('.').pop();
+    const s4Entity  = entitySetMap[localName] || localName;
+
+    // req._.req.query is the Express-parsed query string — more reliable than the
+    // internal req._queryOptions which may be undefined in newer CAP versions.
+    const rawOpts = req._.req?.query || req._queryOptions || {};
+
+    if (localName === 'PurchaseOrderItems') {
       const safeDefaultSelect = [
         'PurchaseOrder', 'PurchaseOrderItem', 'CompanyCode', 'Plant',
         'MaterialGroup', 'NetAmount', 'DocumentCurrency',
@@ -111,28 +123,21 @@ module.exports = class SpendService extends cds.ApplicationService {
         'PurgSafetyDataSheetStatus', 'PurgProductMarketabilityStatus',
         'PurgProdCmplncDngrsGoodsStatus'
       ];
-
-      const options = { ...(req._queryOptions || {}) };
-      if (options.$select) {
-        const selected = options.$select
-          .split(',')
-          .map(s => s.trim())
-          .filter(Boolean)
-          .filter(s => s !== 'Supplier');
-        options.$select = selected.length ? selected.join(',') : safeDefaultSelect.join(',');
+      const options = { ...rawOpts };
+      if (options['$select']) {
+        const selected = options['$select'].split(',').map(s => s.trim()).filter(Boolean).filter(s => s !== 'Supplier');
+        options['$select'] = selected.length ? selected.join(',') : safeDefaultSelect.join(',');
       } else {
-        options.$select = safeDefaultSelect.join(',');
+        options['$select'] = safeDefaultSelect.join(',');
       }
-
-      const qs = Object.entries(options)
-        .filter(([, v]) => v !== undefined && v !== '')
-        .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
-        .join('&');
-
-      return svc.send({ method: 'GET', path: `/PurchaseOrderItem${qs ? `?${qs}` : ''}` });
+      const qs = Object.entries(options).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+      return svc.send({ method: 'GET', path: `/${s4Entity}${qs ? `?${qs}` : ''}` });
     }
 
-    return svc.run(req.query);
+    // Headers and AccountAssignments: forward the raw query string as-is so that
+    // $expand=_SupplierAddress(...) and other options reach S/4HANA unmodified.
+    const qs = Object.entries(rawOpts).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+    return svc.send({ method: 'GET', path: `/${s4Entity}${qs ? `?${qs}` : ''}` });
   }
 
   // ─── Auth scope injection ──────────────────────────────────────────────────

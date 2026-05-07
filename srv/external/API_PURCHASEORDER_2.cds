@@ -43,6 +43,25 @@ service API_PURCHASEORDER_2 {
         // Navigation
         to_Item                     : Composition of many PurchaseOrderItem
                                         on to_Item.PurchaseOrder = PurchaseOrder;
+        _SupplierAddress            : Association to SupplierAddress
+                                        on _SupplierAddress.BusinessPartner = Supplier;
+  }
+
+  // ─── Supplier Address (navigation target of _SupplierAddress) ───────────────
+  entity SupplierAddress {
+    key BusinessPartner   : String(10);
+    key AddressID         : String(10);
+        OrganizationName1 : String(40);
+        OrganizationName2 : String(40);
+        StreetName        : String(60);
+        HouseNumber       : String(10);
+        PostalCode        : String(10);
+        CityName          : String(40);
+        Region            : String(3);
+        Country           : String(3);
+        PhoneNumber       : String(30);
+        FaxNumber         : String(30);
+        EmailAddress      : String(241);
   }
 
   // ─── PO Item ────────────────────────────────────────────────────────────────
