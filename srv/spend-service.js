@@ -366,19 +366,43 @@ module.exports = class SpendService extends cds.ApplicationService {
       return sum + (base * pct / 100);
     }, 0);
 
+    const activeSupplierCount = new Set(headerRows.map(r => r.Supplier).filter(Boolean)).size;
+
+    const supplierSpendMap = new Map();
+    for (const r of headerRows) {
+      if (!r.Supplier) continue;
+      supplierSpendMap.set(r.Supplier, (supplierSpendMap.get(r.Supplier) || 0) + (poTotals.get(r.PurchaseOrder) || 0));
+    }
+    const top3Spend = [...supplierSpendMap.values()].sort((a, b) => b - a).slice(0, 3).reduce((s, v) => s + v, 0);
+    const supplierConcentrationPct = totalNet > 0 ? (top3Spend / totalNet) * 100 : 0;
+
+    let invoicedValue = 0;
+    let deliveredValue = 0;
+    for (const r of filteredItems) {
+      const net = Number(r.NetAmount || 0);
+      if (r.IsFinallyInvoiced)     invoicedValue  += net;
+      if (r.IsCompletelyDelivered) deliveredValue += net;
+    }
+    const fullyInvoicedPct      = totalNet > 0 ? (invoicedValue  / totalNet) * 100 : 0;
+    const deliveryCompletionPct = totalNet > 0 ? (deliveredValue / totalNet) * 100 : 0;
+
     const result = {
-      totalNetAmount:          totalNet,
-      openPOValue:             openValue,
-      pendingReleaseValue:     pendingReleaseValue,
-      pendingReleaseCount:     pendingReleaseSet.size,
-      outstandingInvoiceValue: outstandingValue,
+      totalNetAmount:           totalNet,
+      openPOValue:              openValue,
+      pendingReleaseValue:      pendingReleaseValue,
+      pendingReleaseCount:      pendingReleaseSet.size,
+      outstandingInvoiceValue:  outstandingValue,
       cashDiscountOpportunity,
-      downPaymentExposure:     0,
-      overduePOCount:          poOverdue.size,
-      overduePOValue:          overdueValue,
-      unacknowledgedPOCount:   poUnack.size,
-      totalPOCount:            new Set(filteredItems.map(r => r.PurchaseOrder)).size,
-      currency:                extra.DocumentCurrency || headerRows[0]?.DocumentCurrency || itemRows[0]?.DocumentCurrency || 'EUR',
+      downPaymentExposure:      0,
+      overduePOCount:           poOverdue.size,
+      overduePOValue:           overdueValue,
+      unacknowledgedPOCount:    poUnack.size,
+      totalPOCount:             new Set(filteredItems.map(r => r.PurchaseOrder)).size,
+      activeSupplierCount,
+      supplierConcentrationPct,
+      fullyInvoicedPct,
+      deliveryCompletionPct,
+      currency:                 extra.DocumentCurrency || headerRows[0]?.DocumentCurrency || itemRows[0]?.DocumentCurrency || 'EUR',
     };
 
     kpiCache.set(cacheKey, result);
