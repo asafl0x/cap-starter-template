@@ -89,5 +89,13 @@ sap.ui.define([], function () {
     return { text: 'Open', cls: 'sl-badge-info' };
   }
 
-  return { currency, compact, number, percent, date, relativeDate, delta, deltaBadge, poStatusBadge };
+  /** Format NetPaymentDays integer as "NET30", "NET60", etc. Returns "—" if absent. */
+  function paymentTerms(days) {
+    if (days == null || days === '' || isNaN(Number(days))) return '—';
+    const d = Number(days);
+    if (d === 0) return 'Immediate';
+    return `NET${d}`;
+  }
+
+  return { currency, compact, number, percent, date, relativeDate, delta, deltaBadge, poStatusBadge, paymentTerms };
 });

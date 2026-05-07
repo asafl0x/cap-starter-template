@@ -162,7 +162,7 @@ sap.ui.define([
             $top:     PAGE_SIZE,
             $skip:    this._skip || 0,
             $orderby: `${this._sortField} desc`,
-            $select:  'PurchaseOrder,PurchaseOrderType,CompanyCode,PurchasingOrganization,PurchasingGroup,Supplier,DocumentCurrency,PurchasingProcessingStatus,ReleaseIsNotCompleted,PurchaseOrderDate,CreationDate,LastChangeDateTime,CreatedByUser'
+            $select:  'PurchaseOrder,PurchaseOrderType,CompanyCode,PurchasingOrganization,PurchasingGroup,Supplier,DocumentCurrency,PurchasingProcessingStatus,ReleaseIsNotCompleted,PurchaseOrderDate,CreationDate,LastChangeDateTime,CreatedByUser,NetPaymentDays'
           }),
           Api.purchaseOrderItems({
             $filter: itemFilter || undefined,
@@ -251,6 +251,7 @@ sap.ui.define([
           <td>${r._materialGroups || '—'}</td>
           <td class="sl-amount">${Fmt.compact(r._netAmount, r._currency)}</td>
           <td>${r._currency || '—'}</td>
+          <td>${Fmt.paymentTerms(r.NetPaymentDays)}</td>
           <td><span class="sl-badge ${r._badge.cls}">${r._badge.text}</span></td>
           <td>${r._grlcDate ? Fmt.date(r._grlcDate) : '—'}</td>
           <td title="${r.CreatedByUser}">${r.CreatedByUser || '—'}</td>
@@ -275,6 +276,7 @@ sap.ui.define([
                 <th>Material Group</th>
                 <th>Net Amount</th>
                 <th>Currency</th>
+                <th>Pmt Terms</th>
                 <th>Status</th>
                 <th>GR Deadline</th>
                 <th>Created By</th>
