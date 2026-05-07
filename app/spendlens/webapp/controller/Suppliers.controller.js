@@ -265,11 +265,21 @@ sap.ui.define([
       const p   = this._params({ Supplier: [supplier.supplier] });
 
       try {
+        const s      = this._state();
+        const dtFrom = s.getProperty('/dateFrom');
+        const dtTo   = s.getProperty('/dateTo');
+        const dtFld  = s.getProperty('/dateField') || 'CreationDate';
+        const dateParts = [
+          dtFrom ? `${dtFld} ge ${dtFrom}` : '',
+          dtTo   ? `${dtFld} le ${dtTo}`   : '',
+        ].filter(Boolean).join(' and ');
+        const poFilter = [`Supplier eq '${supplier.supplier}'`, dateParts].filter(Boolean).join(' and ');
+
         const [kpi, trend, poRes, byPlant, byMatGrp, byEntity] = await Promise.allSettled([
           Api.kpiSummary(p),
           Api.spendTrend(p),
           Api.purchaseOrders({
-            $filter: `Supplier eq '${supplier.supplier}'`,
+            $filter: poFilter,
             $top: 50,
             $orderby: 'PurchaseOrderDate desc',
             $select: 'PurchaseOrder,PurchaseOrderDate,PurchasingGroup,DocumentCurrency,ReleaseIsNotCompleted'
@@ -290,11 +300,12 @@ sap.ui.define([
           <div style="padding:0 4px">
             ${this._renderInfoboard(supplier, null, kpiData, cur)}
 
-            <div class="sl-kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
+            <div class="sl-kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:16px">
               ${this._kpiTile('Total Spend', Fmt.compact(kpiData.totalNetAmount, kpiData.currency || cur), `${Fmt.number(kpiData.totalPOCount)} POs`, '')}
               ${this._kpiTile('Open PO Value', Fmt.compact(kpiData.openPOValue, kpiData.currency || cur), '', '')}
               ${this._kpiTile('Share of Wallet', Fmt.percent(supplier.sharePercent), '', 'kpi-success')}
               ${this._kpiTile('Overdue POs', Fmt.number(kpiData.overduePOCount), '', kpiData.overduePOCount > 0 ? 'kpi-error' : 'kpi-success')}
+              ${supplier.avgLeadDays != null ? this._kpiTile('Avg Lead Time', `${supplier.avgLeadDays} days`, 'planned delivery', '') : ''}
             </div>
 
             <div class="sl-chart-grid" style="margin-bottom:16px">

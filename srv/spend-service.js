@@ -196,7 +196,7 @@ module.exports = class SpendService extends cds.ApplicationService {
     const filter = this._buildFilter({ dateFrom, dateTo, dateField, scopeFilter: scope });
     const headers = await this._fetchAllOdata('PurchaseOrder', {
       $filter:  filter || undefined,
-      $select:  'PurchaseOrder,CreationDate,LastChangeDateTime,ReleaseIsNotCompleted,DocumentCurrency,DownPaymentAmount,CashDiscount1Percent,CompanyCode,PurchasingOrganization,PurchasingGroup,Supplier,PurchaseOrderType',
+      $select:  'PurchaseOrder,CreationDate,LastChangeDateTime,ReleaseIsNotCompleted,DocumentCurrency,DownPaymentAmount,CashDiscount1Percent,CashDiscount1Days,PurchasingProcessingStatus,CompanyCode,PurchasingOrganization,PurchasingGroup,Supplier,PurchaseOrderType',
       $expand:  '_SupplierAddress($select=OrganizationName1)',
     }, 10000);
 
@@ -215,7 +215,7 @@ module.exports = class SpendService extends cds.ApplicationService {
     if (cached && !req.headers?.['x-spend-refresh']) return cached;
 
     const items = await this._fetchAllOdata('PurchaseOrderItem', {
-      $select: 'PurchaseOrder,NetAmount,GrossAmount,DocumentCurrency,InvoiceIsExpected,IsFinallyInvoiced,IsCompletelyDelivered,IsOrderAcknRqd,GoodsReceiptLatestCreationDate,Plant,MaterialGroup,RequisitionerName',
+      $select: 'PurchaseOrder,NetAmount,GrossAmount,DocumentCurrency,InvoiceIsExpected,IsFinallyInvoiced,IsCompletelyDelivered,IsOrderAcknRqd,GoodsReceiptLatestCreationDate,PlannedDeliveryDurationInDays,Plant,MaterialGroup,RequisitionerName',
     }, 50000);
 
     rawDataCache.set(cacheKey, items);
@@ -364,19 +364,24 @@ module.exports = class SpendService extends cds.ApplicationService {
     let pendingReleaseValue = 0;
     for (const po of pendingReleaseSet) pendingReleaseValue += poTotals.get(po) || 0;
 
-    // Use the actual PO net spend (from items) as the discount base, not the down payment amount.
+    // Cash discount: only count POs where the discount window (CreationDate + CashDiscount1Days) is still open.
     const cashDiscountOpportunity = headerRows.reduce((sum, r) => {
-      const pct = Number(r.CashDiscount1Percent || 0);
+      const pct  = Number(r.CashDiscount1Percent || 0);
+      const days = Number(r.CashDiscount1Days    || 0);
       if (!(pct > 0)) return sum;
+      if (days > 0 && r.CreationDate) {
+        const expiry = new Date(r.CreationDate);
+        expiry.setDate(expiry.getDate() + Math.ceil(days));
+        if (expiry.toISOString().split('T')[0] < today) return sum; // window already closed
+      }
       const poNet = poTotals.get(r.PurchaseOrder) || 0;
       return sum + (poNet * pct / 100);
     }, 0);
 
-    // Down payment amounts on open POs (DownPaymentAmount header field, sum for non-fully-invoiced POs)
-    const downPaymentExposure = headerRows.reduce((sum, r) => {
-      const dpAmt = Number(r.DownPaymentAmount || 0);
-      return dpAmt > 0 && poOpen.has(r.PurchaseOrder) ? sum + dpAmt : sum;
-    }, 0);
+    // Blocked POs (PurchasingProcessingStatus = 'B')
+    const blockedSet = new Set(headerRows.filter(r => r.PurchasingProcessingStatus === 'B').map(r => r.PurchaseOrder));
+    let blockedValue = 0;
+    for (const po of blockedSet) blockedValue += poTotals.get(po) || 0;
 
     const activeSupplierCount = new Set(headerRows.map(r => r.Supplier).filter(Boolean)).size;
 
@@ -405,7 +410,8 @@ module.exports = class SpendService extends cds.ApplicationService {
       pendingReleaseCount:      pendingReleaseSet.size,
       outstandingInvoiceValue:  outstandingValue,
       cashDiscountOpportunity,
-      downPaymentExposure,
+      blockedPOCount:           blockedSet.size,
+      blockedPOValue:           blockedValue,
       overduePOCount:           poOverdue.size,
       overduePOValue:           overdueValue,
       unacknowledgedPOCount:    poUnack.size,
@@ -570,9 +576,11 @@ module.exports = class SpendService extends cds.ApplicationService {
     for (const it of items) {
       const supplier = po2sup.get(it.PurchaseOrder);
       if (!supplier) continue;
-      const cur = agg.get(supplier) || { supplier, netAmount: 0, pos: new Set(), currency: it.DocumentCurrency || 'EUR' };
+      const cur = agg.get(supplier) || { supplier, netAmount: 0, pos: new Set(), currency: it.DocumentCurrency || 'EUR', leadSum: 0, leadCount: 0 };
       cur.netAmount += Number(it.NetAmount || 0);
       cur.pos.add(it.PurchaseOrder);
+      const ld = Number(it.PlannedDeliveryDurationInDays || 0);
+      if (ld > 0) { cur.leadSum += ld; cur.leadCount += 1; }
       agg.set(supplier, cur);
     }
 
@@ -585,6 +593,7 @@ module.exports = class SpendService extends cds.ApplicationService {
       poCount: r.pos.size,
       sharePercent: total > 0 ? Math.round((r.netAmount / total) * 10000) / 100 : 0,
       currency: extra.DocumentCurrency || r.currency || 'EUR',
+      avgLeadDays: r.leadCount > 0 ? Math.round(r.leadSum / r.leadCount) : null,
     }));
 
     kpiCache.set(cacheKey, result);

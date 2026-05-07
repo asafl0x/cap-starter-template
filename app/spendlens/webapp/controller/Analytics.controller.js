@@ -207,7 +207,14 @@ sap.ui.define([
       if (!canvas || typeof Chart === 'undefined') return;
       if (this._chart) { try { this._chart.destroy(); } catch {} }
 
-      const sorted = [...curRows].sort((a, b) => Number(b.netAmount) - Number(a.netAmount)).slice(0, 15);
+      const allSorted = [...curRows].sort((a, b) => Number(b.netAmount) - Number(a.netAmount));
+      const sorted = allSorted.slice(0, 15);
+      // Update chart title to show truncation note
+      const chartTitle = document.getElementById('sl-ana-chart-title');
+      if (chartTitle && allSorted.length > 15) {
+        const dim = DIMENSIONS.find(d => d.key === this._activeDim)?.label || this._activeDim;
+        chartTitle.innerHTML = `Spend by ${dim} ${Lineage.infoBtn('spendByDimension')} <span style="font-size:11px;color:var(--sl-text-muted);font-weight:400">· top 15 of ${allSorted.length} shown</span>`;
+      }
       if (!sorted.length) {
         const p = this._params();
         canvas.parentElement.innerHTML = `<div class="sl-empty" style="padding:40px"><div class="sl-empty-icon">📊</div><div class="sl-empty-title">No data for this period</div><div style="color:var(--sl-text-muted);font-size:0.85rem;margin-top:6px">No spend data from <strong>${p.dateFrom||'—'}</strong> to <strong>${p.dateTo||'—'}</strong>.<br>Try <em>Last Year</em> or <em>This Year</em>.</div></div>`;
