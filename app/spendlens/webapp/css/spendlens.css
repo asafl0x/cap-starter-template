@@ -523,22 +523,40 @@
 }
 .sl-infoboard-section-body { font-size: 13px; color: var(--sl-text); line-height: 1.6; }
 
-/* ── Scroll fix: NavContainer fills remaining flex space in ToolPage ──────── */
-/* .sapTntToolPageMain is display:flex; flex-direction:column; overflow:hidden  */
+/* ── Scroll fix ───────────────────────────────────────────────────────────── */
+/* Force ToolPage main area to be a flex column so VBox (filters) + NavContainer
+   share vertical space correctly. SAPUI5 sets overflow:auto by default which
+   collapses the NavContainer's inner scroll.                                  */
+.sapTntToolPageMain {
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+/* Filter VBox: fixed height — never shrink into the NavContainer's space */
+.sapTntToolPageMain > .sapMVBox {
+  flex: 0 0 auto;
+}
+/* NavContainer: fill all remaining height */
 .sapTntToolPageMain .sapMNavCon {
   flex: 1 1 0;
   min-height: 0;
   overflow: hidden;
 }
-/* Use descendant selector (not >) — NavContainer may wrap pages in an inner div */
+/* SAPUI5 NavContainer wraps each Page in .sapMNavConPage — must also cascade height */
+.sapTntToolPageMain .sapMNavCon .sapMNavConPage {
+  height: 100%;
+  overflow: hidden;
+}
+/* Page fills NavConPage */
 .sapTntToolPageMain .sapMNavCon .sapMPage {
   height: 100%;
 }
-/* Ensure the scroll container fills the page minus any footer */
-.sapTntToolPageMain .sapMNavCon .sapMPage .sapMScrollContainer {
-  overflow-y: auto;
+/* Page scroll container: fill page, enable vertical scroll */
+.sapTntToolPageMain .sapMNavCon .sapMPage .sapMScrollContainerScroll {
+  overflow-y: auto !important;
+  height: 100% !important;
 }
-/* Ensure page footer stays in view */
+/* Footer stays docked */
 .sapTntToolPageMain .sapMNavCon .sapMPageFooter {
   flex-shrink: 0;
 }
