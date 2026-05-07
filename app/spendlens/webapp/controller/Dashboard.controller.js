@@ -12,6 +12,16 @@ sap.ui.define([
     '#BB0000','#2B6CB0','#D69E2E','#38A169','#805AD5'
   ];
 
+  const TOP_DIMS = [
+    { key: 'Plant',                  label: 'Plant' },
+    { key: 'PurchasingOrganization', label: 'Purch. Org' },
+    { key: 'PurchasingGroup',        label: 'Purch. Group' },
+    { key: 'MaterialGroup',          label: 'Material Group' },
+    { key: 'CompanyCode',            label: 'Company Code' },
+    { key: 'PurchaseOrderType',      label: 'PO Type' },
+  ];
+  const TOP_N_OPTIONS = [5, 10, 50, 100];
+
   // Build filters JSON string for API from activeFilters object
   function buildFilters(af) {
     const out = {};
@@ -25,6 +35,8 @@ sap.ui.define([
       this._charts = {};
       this._loading = false;
       this._pendingRefresh = false;
+      this._dashTopDim = 'Plant';
+      this._dashTopN   = 10;
 
       const router = this.getOwnerComponent().getRouter();
       router.getRoute('dashboard').attachPatternMatched(this._onMatched, this);
@@ -230,7 +242,10 @@ sap.ui.define([
               ${this._renderSupplierTable(suppliers, cur)}
             </div>
           </div>
-        </div>`;
+        </div>
+
+        ${this._renderTopDimShell()}`;
+
 
       // Register nav helper
       window.sl_navTo = (target) => {
@@ -250,6 +265,7 @@ sap.ui.define([
       setTimeout(() => {
         this._renderTrendChart(trendRows, cur);
         this._renderSupplierChart(suppliers, cur);
+        this._loadTopDim();
       }, 50);
     },
 
@@ -393,6 +409,91 @@ sap.ui.define([
           }
         }
       });
+    },
+
+    // ── Top-N dimension ranking ───────────────────────────────────────────────
+
+    _renderTopDimShell() {
+      const dimBtns = TOP_DIMS.map(d =>
+        `<button class="sl-dim-btn${d.key === this._dashTopDim ? ' active' : ''}" data-topdim="${d.key}"
+          onclick="document.getElementById('sl-dashboard').__dashCtrl._onTopDimClick('${d.key}')">${d.label}</button>`
+      ).join('');
+      const nBtns = TOP_N_OPTIONS.map(n =>
+        `<button class="sl-dim-btn sl-dim-btn-sm${n === this._dashTopN ? ' active' : ''}" data-topn="${n}"
+          onclick="document.getElementById('sl-dashboard').__dashCtrl._onTopNClick(${n})">Top ${n}</button>`
+      ).join('');
+      return `
+        <div class="sl-card sl-card-full" style="margin-top:16px">
+          <div class="sl-card-header" style="flex-wrap:wrap;gap:8px">
+            <div class="sl-card-title">Spend Rankings ${Lineage.infoBtn('spendByDimension')}</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <div class="sl-dim-buttons" role="group" aria-label="Group by dimension" id="sl-topdim-btns">${dimBtns}</div>
+              <div class="sl-dim-buttons" role="group" aria-label="Number of results" id="sl-topn-btns">${nBtns}</div>
+            </div>
+          </div>
+          <div class="sl-card-body" style="padding:0" id="sl-top-dim-table">
+            <div class="sl-empty" style="padding:24px"><div class="sl-empty-icon">⏳</div><div>Loading…</div></div>
+          </div>
+        </div>`;
+    },
+
+    async _loadTopDim() {
+      const el = document.getElementById('sl-top-dim-table');
+      if (!el) return;
+      el.innerHTML = '<div class="sl-empty" style="padding:24px"><div class="sl-empty-icon">⏳</div><div>Loading…</div></div>';
+      const dash = document.getElementById('sl-dashboard');
+      if (dash) dash.__dashCtrl = this;
+      try {
+        const p = this._params();
+        const res = await Api.spendByDimension({ ...p, dimension: this._dashTopDim });
+        const rows = (res?.value ?? res ?? []).sort((a, b) => Number(b.netAmount) - Number(a.netAmount)).slice(0, this._dashTopN);
+        const cur  = rows[0]?.currency || '';
+        el.innerHTML = this._renderTopDimTable(rows, cur);
+      } catch (e) {
+        el.innerHTML = `<div class="sl-empty" style="padding:24px"><div class="sl-empty-icon">⚠</div><div>${e.message}</div></div>`;
+      }
+    },
+
+    _onTopDimClick(dim) {
+      this._dashTopDim = dim;
+      document.querySelectorAll('[data-topdim]').forEach(b => b.classList.toggle('active', b.dataset.topdim === dim));
+      this._loadTopDim();
+    },
+
+    _onTopNClick(n) {
+      this._dashTopN = n;
+      document.querySelectorAll('[data-topn]').forEach(b => b.classList.toggle('active', Number(b.dataset.topn) === n));
+      this._loadTopDim();
+    },
+
+    _renderTopDimTable(rows, cur) {
+      if (!rows || !rows.length) return '<div class="sl-empty" style="padding:32px"><div class="sl-empty-icon">📊</div><div class="sl-empty-title">No data</div></div>';
+      const total  = rows.reduce((s, r) => s + Number(r.netAmount || 0), 0);
+      const maxAmt = Number(rows[0]?.netAmount || 1);
+      const dimLabel = TOP_DIMS.find(d => d.key === this._dashTopDim)?.label || this._dashTopDim;
+      const rowsHtml = rows.map((r, i) => {
+        const share = total > 0 ? ((Number(r.netAmount) / total) * 100).toFixed(1) : '0.0';
+        const bar   = Math.min(100, (Number(r.netAmount) / maxAmt) * 100).toFixed(1);
+        return `<tr>
+          <td style="width:36px;color:var(--sl-text-muted);font-size:12px">${i + 1}</td>
+          <td><strong>${r.dimensionLabel || r.dimensionValue || '—'}</strong></td>
+          <td class="sl-amount">${Fmt.compact(r.netAmount, cur)}</td>
+          <td style="min-width:100px">
+            <div style="display:flex;align-items:center;gap:8px">
+              <div class="sl-share-bar" style="flex:1" aria-label="${share}% share"><div class="sl-share-fill" style="width:${bar}%"></div></div>
+              <span style="font-size:12px;color:var(--sl-text-muted);width:40px;text-align:right">${share} %</span>
+            </div>
+          </td>
+          <td style="color:var(--sl-text-muted);font-size:13px">${Fmt.number(r.poCount)}</td>
+        </tr>`;
+      }).join('');
+      return `
+        <div class="sl-table-wrap" style="border:none;border-radius:0">
+          <table class="sl-table" aria-label="Top ${this._dashTopN} by ${dimLabel}">
+            <thead><tr><th>#</th><th>${dimLabel}</th><th>Net Spend</th><th>Share</th><th>POs</th></tr></thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>`;
     },
 
     _destroyCharts() {
