@@ -139,9 +139,8 @@ async function mockApis(page) {
  */
 async function goto(page, hash) {
   await mockApis(page);
-  await page.goto(`${APP_PATH}${hash ? '#' + hash : ''}`);
-  // Wait for SAPUI5 shell to render
-  await page.waitForSelector('.sapUiBody, [id*="toolPage"]', { timeout: 20_000 });
+  await page.goto(`${APP_PATH}${hash ? '#' + hash : ''}`, { waitUntil: 'domcontentloaded' });
+  // Each test's loadXxx() helper waits for its own view selector — no extra wait needed here.
 }
 
 module.exports = { goto, mockApis, APP_PATH, MOCK_KPI, MOCK_TOP_SUPPLIERS, MOCK_PO_ROWS };

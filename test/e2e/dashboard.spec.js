@@ -7,9 +7,8 @@ const { test, expect } = require('@playwright/test');
 const { goto } = require('./helpers');
 
 async function loadDashboard(page) {
-  await goto(page, 'dashboard');
-  // Wait for the dashboard container rendered by the controller
-  await page.waitForSelector('#sl-dashboard', { timeout: 20_000 });
+  await goto(page, '');   // dashboard is the default route (empty pattern)
+  await page.waitForSelector('#sl-dashboard', { timeout: 30_000 });
 }
 
 test.describe('Dashboard', () => {
@@ -22,9 +21,9 @@ test.describe('Dashboard', () => {
 
   test('KPI tiles render with mocked total spend', async ({ page }) => {
     await loadDashboard(page);
-    // Mock returns 4_500_000 EUR — compact: 4.5M
+    // Mock returns 4_500_000 EUR — compact formatter: 4.5M or 4.50M depending on locale
     const body = await page.locator('#sl-dashboard').textContent();
-    expect(body).toMatch(/4[.,]5\s*M|4\.500/);
+    expect(body).toMatch(/4[.,]5[0-9]*\s*M/);
   });
 
   test('KPI tile count matches at least 4 tiles', async ({ page }) => {

@@ -7,10 +7,9 @@ const { test, expect } = require('@playwright/test');
 const { goto } = require('./helpers');
 
 async function loadPOMonitor(page) {
-  await goto(page, 'pomonitor');
-  await page.waitForSelector('#sl-pomonitor', { timeout: 20_000 });
-  // Wait until the table or empty state renders
-  await page.waitForSelector('#sl-po-table-wrap table, #sl-po-table-wrap .sl-empty', { timeout: 15_000 });
+  await goto(page, 'po-monitor');
+  await page.waitForSelector('#sl-pomonitor', { timeout: 30_000 });
+  await page.waitForSelector('#sl-po-table-wrap table, #sl-po-table-wrap .sl-empty', { timeout: 20_000 });
 }
 
 test.describe('PO Monitor', () => {

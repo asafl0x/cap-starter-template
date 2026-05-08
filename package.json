@@ -20,8 +20,8 @@
     "start": "node server.js",
     "dev": "cds watch",
     "test": "jest --testPathPattern=test/",
-    "test:e2e": "playwright test",
-    "test:e2e:ui": "playwright test --ui"
+    "test:e2e": "node_modules/.bin/playwright test",
+    "test:e2e:ui": "node_modules/.bin/playwright test --ui"
   },
   "jest": {
     "testEnvironment": "node",
