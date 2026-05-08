@@ -384,6 +384,32 @@
 .sl-info-value { font-weight: 500; color: var(--sl-text); }
 .sl-info-row:last-child { border-bottom: none; }
 
+/* ── Admin view ──────────────────────────────────────────────────────────── */
+.sl-admin-mode-banner { margin-bottom: 16px; }
+.sl-admin-mode-info {
+  padding: 10px 14px; border-radius: var(--sl-radius); font-size: 13px;
+  border-left: 4px solid;
+}
+.sl-admin-mode-info.success { border-color: var(--sl-success); background: var(--sl-success-bg); }
+.sl-admin-mode-info.info    { border-color: var(--sl-info);    background: var(--sl-info-bg); }
+
+/* ── Modal dialogs ───────────────────────────────────────────────────────── */
+.sl-dialog-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,.45);
+  display: flex; align-items: center; justify-content: center; z-index: 9000;
+}
+.sl-dialog {
+  background: var(--sl-surface); border-radius: var(--sl-radius);
+  box-shadow: var(--sl-shadow-md); width: 100%; max-width: 420px;
+  border: 1px solid var(--sl-border);
+}
+.sl-dialog-header {
+  padding: 16px 20px; font-size: 15px; font-weight: 600;
+  border-bottom: 1px solid var(--sl-border);
+}
+.sl-dialog-body   { padding: 20px; }
+.sl-dialog-footer { padding: 14px 20px; display: flex; gap: 8px; border-top: 1px solid var(--sl-border); }
+
 /* ── Toolbar overrides ───────────────────────────────────────────────────── */
 .sapTntToolHeader { background: #0d1b2e !important; }
 .sl-brand-title { color: #fff !important; font-weight: 700 !important; }

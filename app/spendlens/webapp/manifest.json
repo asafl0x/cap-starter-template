@@ -52,7 +52,8 @@
         { "name": "pomonitor",  "pattern": "po-monitor:?query:", "target": "pomonitor" },
         { "name": "suppliers",  "pattern": "suppliers:?query:", "target": "suppliers" },
         { "name": "alerts",     "pattern": "alerts",            "target": "alerts"    },
-        { "name": "settings",   "pattern": "settings",          "target": "settings"  }
+        { "name": "settings",   "pattern": "settings",          "target": "settings"  },
+        { "name": "admin",      "pattern": "admin",             "target": "admin"     }
       ],
       "targets": {
         "dashboard": { "viewName": "Dashboard", "viewLevel": 1 },
@@ -60,7 +61,8 @@
         "pomonitor": { "viewName": "POMonitor",  "viewLevel": 1 },
         "suppliers": { "viewName": "Suppliers",  "viewLevel": 1 },
         "alerts":    { "viewName": "Alerts",     "viewLevel": 1 },
-        "settings":  { "viewName": "Settings",   "viewLevel": 1 }
+        "settings":  { "viewName": "Settings",   "viewLevel": 1 },
+        "admin":     { "viewName": "Admin",      "viewLevel": 1 }
       }
     }
   }

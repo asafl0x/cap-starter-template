@@ -41,6 +41,7 @@
         <tnt:fixedItem>
           <tnt:NavigationList>
             <tnt:NavigationListItem text="Settings" key="settings" icon="sap-icon://action-settings"/>
+            <tnt:NavigationListItem text="Users"    key="admin"    icon="sap-icon://group"/>
           </tnt:NavigationList>
         </tnt:fixedItem>
       </tnt:SideNavigation>
