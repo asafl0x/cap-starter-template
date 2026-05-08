@@ -34,6 +34,14 @@
       "[production]": {
         "auth": "xsuaa"
       },
+      "[development]": {
+        "auth": {
+          "kind": "mocked",
+          "users": {
+            "alice": { "roles": ["Admin"] }
+          }
+        }
+      },
       "API_PURCHASEORDER_2": {
         "kind": "odata-v4",
         "model": "srv/external/API_PURCHASEORDER_2",

@@ -61,6 +61,23 @@ sap.ui.define([], function () {
     try { return c.toDataURL('image/png'); } catch { return null; }
   }
 
+  /**
+   * Compute image placement preserving the canvas aspect ratio.
+   * Returns { data, x, y, w, h } or null if canvas not found.
+   * Centers the image vertically within [startY, startY + maxH].
+   */
+  function _chartImg(canvasId, x, startY, maxW, maxH) {
+    const c = document.getElementById(canvasId);
+    if (!c) return null;
+    const data = _canvasData(c);
+    if (!data) return null;
+    const ratio = c.height > 0 ? c.height / c.width : 0.5;
+    const w = maxW;
+    const h = Math.min(w * ratio, maxH);
+    const y = startY + (maxH - h) / 2;  // center vertically in allowed space
+    return { data, x, y, w, h };
+  }
+
   function _tableRows(tableEl, maxRows) {
     if (!tableEl) return [];
     const rows = [];
@@ -119,24 +136,22 @@ sap.ui.define([], function () {
     });
 
     // ── Slide 3: Spend Trend chart ───────────────────────────────────────────
-    const trendData = _canvasData('sl-trend-chart');
-    if (trendData) {
+    const trendImg = _chartImg('sl-trend-chart', 0.5, 0.72, 12.33, 6.05);
+    if (trendImg) {
       const s = pptx.addSlide();
       _slideTitle(s, 'Monthly Spend Trend');
-      s.addImage({ data: trendData, x: 0.5, y: 0.72, w: 12.33, h: 6.05 });
+      s.addImage(trendImg);
     }
 
     // ── Slide 4: Top Suppliers chart + table ─────────────────────────────────
-    const supChartData = _canvasData('sl-supplier-chart');
-    const supTableEl   = document.querySelector('#sl-dashboard .sl-table-wrap .sl-table, #sl-dashboard .sl-card-body .sl-table');
-    const supRows      = _tableRows(supTableEl, 20);
+    const supImg    = _chartImg('sl-supplier-chart', 0.4, 0.72, 5.8, 5.8);
+    const supTableEl = document.querySelector('#sl-dashboard .sl-table-wrap .sl-table, #sl-dashboard .sl-card-body .sl-table');
+    const supRows    = _tableRows(supTableEl, 20);
 
-    if (supChartData || supRows.length) {
+    if (supImg || supRows.length) {
       const s = pptx.addSlide();
       _slideTitle(s, 'Top Suppliers');
-      if (supChartData) {
-        s.addImage({ data: supChartData, x: 0.4, y: 0.72, w: 5.8, h: 5.8 });
-      }
+      if (supImg) s.addImage(supImg);
       if (supRows.length) {
         s.addTable(supRows, {
           x: 6.6, y: 0.72, w: 6.5, rowH: 0.32,
@@ -161,13 +176,13 @@ sap.ui.define([], function () {
     _titleSlide(pptx, `Analytics – Spend by ${dimension}`, label);
 
     // ── Slide 2: Chart ───────────────────────────────────────────────────────
-    const chartData = _canvasData('sl-ana-chart');
-    if (chartData) {
+    const chartImg = _chartImg('sl-ana-chart', 0.5, 0.72, 12.33, 6.05);
+    if (chartImg) {
       const s = pptx.addSlide();
       const chartTitle = document.getElementById('sl-ana-chart-title')?.textContent?.trim()
         || `Spend by ${dimension}`;
       _slideTitle(s, chartTitle);
-      s.addImage({ data: chartData, x: 0.5, y: 0.72, w: 12.33, h: 6.05 });
+      s.addImage(chartImg);
     }
 
     // ── Slide 3: Detail table ────────────────────────────────────────────────
@@ -187,5 +202,69 @@ sap.ui.define([], function () {
     await pptx.writeFile({ fileName });
   }
 
-  return { exportDashboard, exportAnalytics };
+  // ── Suppliers export ──────────────────────────────────────────────────────────
+
+  async function exportSuppliers(dateRange) {
+    await _loadPptx();
+
+    const label = dateRange || '';
+    const nameEl = document.querySelector('#sl-sup-detail .sl-infoboard-name');
+    const idEl   = document.querySelector('#sl-sup-detail .sl-infoboard-id');
+    const supplierName = nameEl?.textContent?.trim() || 'Supplier';
+    const supplierId   = idEl?.textContent?.replace('Supplier ID:', '').trim() || '';
+
+    const pptx = _initPptx('Supplier Analytics');
+    _titleSlide(pptx, `Supplier: ${supplierName}`, `${supplierId ? supplierId + '  ·  ' : ''}${label}`);
+
+    // ── Slide 2: KPI summary ────────────────────────────────────────────────
+    const kpiSlide = pptx.addSlide();
+    _slideTitle(kpiSlide, `${supplierName} — KPI Summary` + (label ? '  ·  ' + label : ''));
+
+    const tiles = [...document.querySelectorAll('#sl-sup-detail .sl-kpi-tile')];
+    const COLS = 3, CELL_W = 4.1, CELL_H = 1.45, START_X = 0.35, START_Y = 0.73;
+    tiles.forEach((t, i) => {
+      const col = i % COLS;
+      const row = Math.floor(i / COLS);
+      const x = START_X + col * CELL_W;
+      const y = START_Y + row * CELL_H;
+      const lbl = t.querySelector('.sl-kpi-label')?.textContent?.trim() || '';
+      const val = t.querySelector('.sl-kpi-value')?.textContent?.trim() || '—';
+      const cnt = t.querySelector('.sl-kpi-count')?.textContent?.trim() || '';
+
+      kpiSlide.addShape(pptx.ShapeType.rect, {
+        x, y, w: CELL_W - 0.1, h: CELL_H - 0.08,
+        line: { color: 'DDDDDD', width: 0.75 }, fill: { color: 'FAFAFA' }
+      });
+      kpiSlide.addText(lbl, { x: x + 0.1, y: y + 0.07, w: CELL_W - 0.2, h: 0.28, fontSize: 8.5, color: '777777', fontFace: 'Calibri' });
+      kpiSlide.addText(val, { x: x + 0.1, y: y + 0.33, w: CELL_W - 0.2, h: 0.55, fontSize: 13, bold: true, color: '111111', fontFace: 'Calibri' });
+      if (cnt) kpiSlide.addText(cnt, { x: x + 0.1, y: y + 0.85, w: CELL_W - 0.2, h: 0.28, fontSize: 7.5, color: '999999', fontFace: 'Calibri' });
+    });
+
+    // ── Slide 3: Spend trend chart ──────────────────────────────────────────
+    const trendImg = _chartImg('sl-sup-trend-chart', 0.5, 0.72, 12.33, 6.05);
+    if (trendImg) {
+      const s = pptx.addSlide();
+      _slideTitle(s, `${supplierName} — Spend Trend`);
+      s.addImage(trendImg);
+    }
+
+    // ── Slide 4: Recent POs table ───────────────────────────────────────────
+    const poTableEl = document.querySelector('#sl-sup-detail .sl-table');
+    const poRows    = _tableRows(poTableEl, 30);
+    if (poRows.length) {
+      const s = pptx.addSlide();
+      _slideTitle(s, `${supplierName} — Recent Purchase Orders`);
+      s.addTable(poRows, {
+        x: 0.4, y: 0.72, w: 12.53, rowH: 0.28,
+        border: { type: 'solid', pt: 0.5, color: 'E0E0E0' },
+        autoPage: true, autoPageRepeatHeader: true
+      });
+    }
+
+    const safe = supplierName.replace(/[^\w-]/g, '_').slice(0, 40);
+    const fileName = `SpendLens_Supplier_${safe}_${(label || 'export').replace(/[^\w-]/g, '_')}.pptx`;
+    await pptx.writeFile({ fileName });
+  }
+
+  return { exportDashboard, exportAnalytics, exportSuppliers };
 });

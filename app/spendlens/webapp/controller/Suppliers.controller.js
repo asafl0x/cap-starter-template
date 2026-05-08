@@ -5,8 +5,9 @@ sap.ui.define([
   'spendlens/app/lib/DateHelper',
   'spendlens/app/lib/DataLineage',
   'spendlens/app/lib/DeepLinks',
-  'spendlens/app/lib/SupplierUtils'
-], function (Controller, Api, Fmt, DateHelper, Lineage, DeepLinks, SupplierUtils) {
+  'spendlens/app/lib/SupplierUtils',
+  'spendlens/app/lib/ExportUtils'
+], function (Controller, Api, Fmt, DateHelper, Lineage, DeepLinks, SupplierUtils, ExportUtils) {
   'use strict';
 
   const CHART_PALETTE = ['#0064B0','#00A9E0','#7B2FA0','#E76500','#107E3E',
@@ -98,6 +99,12 @@ sap.ui.define([
       el.innerHTML = `
         <div class="sl-page-header">
           <div><h1 class="sl-page-title">Suppliers ${Lineage.infoBtn('topSuppliers')}</h1><p class="sl-page-subtitle">Select a supplier to view details</p></div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="sl-btn sl-btn-ghost sl-export-hide" aria-label="Print / Export PDF"
+              onclick="window.print()">⎙ Print</button>
+            <button class="sl-btn sl-btn-ghost sl-export-hide" aria-label="Export PPTX"
+              onclick="document.querySelector('[data-sl-suppliers]').__ctrl._exportPPTX(this)">↓ PPTX</button>
+          </div>
         </div>
         <div class="sl-supplier-grid">
           <div class="sl-supplier-list-panel">
@@ -443,6 +450,19 @@ sap.ui.define([
           }
         }
       });
+    },
+
+    async _exportPPTX(btn) {
+      if (btn) { btn.disabled = true; btn.textContent = '…'; }
+      try {
+        const s = this._state();
+        const dateRange = `${s.getProperty('/dateFrom')} – ${s.getProperty('/dateTo')}`;
+        await ExportUtils.exportSuppliers(dateRange);
+      } catch (e) {
+        sap.m.MessageToast.show('PPTX export failed: ' + e.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '↓ PPTX'; }
+      }
     },
 
     _renderPOTable(rows) {

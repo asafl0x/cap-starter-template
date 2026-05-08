@@ -32,6 +32,7 @@ sap.ui.define([
       this._pendingRefresh = false;
       this._page       = 1;
       this._pageSize   = CLIENT_PAGE;
+      this._detailEscHandler = null;
 
       const router = this.getOwnerComponent().getRouter();
       router.getRoute('pomonitor').attachPatternMatched(this._onMatched, this);
@@ -40,6 +41,7 @@ sap.ui.define([
 
     onExit() {
       sap.ui.getCore().getEventBus().unsubscribe('spendlens', 'filtersChanged', this._onFiltersChanged, this);
+      this._closeDetail();
     },
 
     _onFiltersChanged() {
@@ -273,14 +275,15 @@ sap.ui.define([
       }
 
       const rowsHtml = pageRows.map(r => `
-        <tr>
+        <tr class="sl-po-row" title="Click to view line items"
+          onclick="document.querySelector('[data-sl-po]').__ctrl._onRowClick(event,'${r.PurchaseOrder}')">
           <td title="Description: ${r._description || 'none'}">
             <strong>${r.PurchaseOrder}</strong>
             ${r._description ? `<div class="sl-po-desc">${r._description}</div>` : ''}
           </td>
-          <td class="sl-po-link-cell">${DeepLinks.poLinkIconSync(r.PurchaseOrder)}</td>
+          <td class="sl-po-link-cell" onclick="event.stopPropagation()">${DeepLinks.poLinkIconSync(r.PurchaseOrder)}</td>
           <td>${Fmt.date(r.PurchaseOrderDate || r.CreationDate)}</td>
-          <td title="${r.Supplier}">
+          <td title="${r.Supplier}" onclick="event.stopPropagation()">
             ${r.Supplier ? `<span class="sl-sup-link" onclick="window.sl_navTo('suppliers?supplierId=${encodeURIComponent(r.Supplier)}')" title="View ${r._supplierName || r.Supplier} in Suppliers" style="cursor:pointer;color:var(--sl-brand)">
               ${r._supplierName ? `<span style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px">${r._supplierName}</span><span style="font-size:10px;color:var(--sl-text-muted)">${r.Supplier}</span>` : r.Supplier}
             </span>` : '—'}
@@ -354,6 +357,224 @@ sap.ui.define([
             onclick="document.querySelector('[data-sl-po]').__ctrl._onPageClick(${cur + 1})">→</button>
           <span class="sl-page-info">Showing ${from}–${to} of ${total}</span>
         </div>`;
+    },
+
+    // ── PO Detail panel ──────────────────────────────────────────────────────
+
+    _onRowClick(event, poNumber) {
+      if (event.target.closest('.sl-sup-link, .sl-po-link-cell, a, button')) return;
+      const rowData = this._allRows.find(r => r.PurchaseOrder === poNumber);
+      this._openDetail(poNumber, rowData);
+    },
+
+    _openDetail(poNumber, rowData) {
+      this._closeDetail();
+
+      const overlay = document.createElement('div');
+      overlay.id = 'sl-po-detail-overlay';
+      overlay.className = 'sl-po-detail-overlay';
+      overlay.setAttribute('aria-hidden', 'true');
+      overlay.onclick = () => this._closeDetail();
+      document.body.appendChild(overlay);
+
+      const panel = document.createElement('div');
+      panel.id = 'sl-po-detail-panel';
+      panel.className = 'sl-po-detail-panel';
+      panel.setAttribute('role', 'dialog');
+      panel.setAttribute('aria-label', `Purchase Order ${poNumber}`);
+      panel.innerHTML =
+        this._renderDetailHeader(poNumber, rowData) +
+        '<div id="sl-po-detail-body" class="sl-po-detail-body">' +
+          '<div class="sl-empty" style="padding:48px 24px"><div class="sl-empty-icon">⏳</div><div>Loading items…</div></div>' +
+        '</div>';
+      document.body.appendChild(panel);
+      requestAnimationFrame(() => panel.classList.add('open'));
+
+      this._detailEscHandler = e => { if (e.key === 'Escape') this._closeDetail(); };
+      document.addEventListener('keydown', this._detailEscHandler);
+
+      this._loadDetailData(poNumber, rowData);
+    },
+
+    _closeDetail() {
+      const panel   = document.getElementById('sl-po-detail-panel');
+      const overlay = document.getElementById('sl-po-detail-overlay');
+      if (panel)   { panel.classList.remove('open'); setTimeout(() => panel?.remove(), 280); }
+      if (overlay) overlay.remove();
+      if (this._detailEscHandler) {
+        document.removeEventListener('keydown', this._detailEscHandler);
+        this._detailEscHandler = null;
+      }
+    },
+
+    _renderDetailHeader(poNumber, row) {
+      const badge = row?._badge || { cls: 'sl-badge-neutral', text: 'Unknown' };
+      return `
+        <div class="sl-po-detail-hdr">
+          <div style="flex:1;min-width:0">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <strong style="font-size:16px;font-variant-numeric:tabular-nums">${poNumber}</strong>
+              ${DeepLinks.poLinkIconSync(poNumber)}
+              <span class="sl-badge ${badge.cls}">${badge.text}</span>
+            </div>
+            <div style="margin-top:4px;font-size:13px;color:var(--sl-text-muted)">
+              ${row?._supplierName || row?.Supplier || '—'} · ${Fmt.date(row?.PurchaseOrderDate)} · ${row?._currency || ''}
+            </div>
+          </div>
+          <button class="sl-po-detail-close" aria-label="Close detail panel"
+            onclick="document.querySelector('[data-sl-po]').__ctrl._closeDetail()">✕</button>
+        </div>`;
+    },
+
+    async _loadDetailData(poNumber, rowData) {
+      const SELECT_ITEMS = [
+        'PurchaseOrder','PurchaseOrderItem','PurchaseOrderItemText','Material','MaterialGroup',
+        'Plant','StorageLocation','OrderQuantity','BaseUnit','NetPriceAmount','NetAmount',
+        'DocumentCurrency','AccountAssignmentCategory','GoodsReceiptIsExpected',
+        'InvoiceIsExpected','IsFinallyInvoiced','IsCompletelyDelivered',
+        'GoodsReceiptLatestCreationDate','IsReturnsItem','ProfitCenter',
+        'PlannedDeliveryDurationInDays'
+      ].join(',');
+      const SELECT_ACCTS = [
+        'PurchaseOrder','PurchaseOrderItem','AccountAssignmentNumber',
+        'CostCenter','GLAccount','ProfitCenter','WBSElement','OrderID','Quantity'
+      ].join(',');
+
+      try {
+        const [itemsResp, acctResp] = await Promise.all([
+          Api.purchaseOrderItems({
+            $filter:  `PurchaseOrder eq '${poNumber}'`,
+            $top:     200,
+            $select:  SELECT_ITEMS,
+            $orderby: 'PurchaseOrderItem asc'
+          }),
+          Api.accountAssignments({
+            $filter: `PurchaseOrder eq '${poNumber}'`,
+            $top:    500,
+            $select: SELECT_ACCTS
+          })
+        ]);
+
+        const items = itemsResp?.value ?? [];
+        const accts = acctResp?.value ?? [];
+
+        const body = document.getElementById('sl-po-detail-body');
+        if (body) body.innerHTML = this._renderDetailBody(rowData, items, accts);
+      } catch (e) {
+        console.error('PO detail load failed', e);
+        const body = document.getElementById('sl-po-detail-body');
+        if (body) body.innerHTML = `
+          <div class="sl-empty" style="padding:48px 24px">
+            <div class="sl-empty-icon">⚠</div>
+            <div class="sl-empty-title">Failed to load</div>
+            <div style="margin-top:4px;font-size:12px">${e.message}</div>
+          </div>`;
+      }
+    },
+
+    _renderDetailBody(row, items, accts) {
+      // Account assignments by item number
+      const acctMap = {};
+      for (const a of accts) {
+        const k = a.PurchaseOrderItem;
+        (acctMap[k] = acctMap[k] || []).push(a);
+      }
+
+      // Supplier address
+      const addr = row?._SupplierAddress;
+      const addrHtml = addr ? (() => {
+        const parts = [
+          addr.StreetName,
+          [addr.PostalCode, addr.CityName].filter(Boolean).join(' '),
+          addr.Country
+        ].filter(Boolean).join(', ');
+        return parts ? `<div class="sl-po-detail-addr">${parts}</div>` : '';
+      })() : '';
+
+      // Cash discount display
+      const discount = row?.CashDiscount1Percent > 0
+        ? `${row.CashDiscount1Percent}% in ${row.CashDiscount1Days}d`
+        : '—';
+      const downPayment = row?.DownPaymentAmount > 0
+        ? Fmt.compact(row.DownPaymentAmount, row?._currency)
+        : null;
+
+      const headerSection = `
+        <section class="sl-po-detail-section">
+          <div class="sl-po-detail-section-title">PO Header</div>
+          <div class="sl-po-detail-grid">
+            <div class="sl-po-detail-kv"><span>Net Amount</span><strong>${Fmt.compact(row?._netAmount, row?._currency)}</strong></div>
+            <div class="sl-po-detail-kv"><span>Payment Terms</span><strong>${Fmt.paymentTerms(row?.NetPaymentDays)}</strong></div>
+            <div class="sl-po-detail-kv"><span>Company Code</span><strong>${row?.CompanyCode || '—'}</strong></div>
+            <div class="sl-po-detail-kv"><span>Purch. Org</span><strong>${row?.PurchasingOrganization || '—'}</strong></div>
+            <div class="sl-po-detail-kv"><span>Purch. Group</span><strong>${row?.PurchasingGroup || '—'}</strong></div>
+            <div class="sl-po-detail-kv"><span>PO Type</span><strong>${row?.PurchaseOrderType || '—'}</strong></div>
+            <div class="sl-po-detail-kv"><span>GR Deadline</span><strong>${row?._grlcDate ? Fmt.date(row._grlcDate) : '—'}</strong></div>
+            <div class="sl-po-detail-kv"><span>Cash Discount</span><strong>${discount}</strong></div>
+            <div class="sl-po-detail-kv"><span>Created By</span><strong>${row?.CreatedByUser || '—'}</strong></div>
+            <div class="sl-po-detail-kv"><span>Created</span><strong>${Fmt.date(row?.CreationDate)}</strong></div>
+            ${downPayment ? `<div class="sl-po-detail-kv" style="grid-column:span 2"><span>Down Payment</span><strong>${downPayment}</strong></div>` : ''}
+          </div>
+          ${addrHtml ? `
+            <div class="sl-po-detail-sub">
+              <div class="sl-po-detail-sub-label">Supplier Address</div>
+              ${addrHtml}
+            </div>` : ''}
+        </section>`;
+
+      const itemsHtml = items.length ? items.map(item => {
+        const itemAccts = acctMap[item.PurchaseOrderItem] || [];
+        const acctChips = itemAccts.flatMap(a => {
+          const chips = [];
+          if (a.CostCenter)   chips.push(`CC ${a.CostCenter}`);
+          if (a.GLAccount)    chips.push(`GL ${a.GLAccount}`);
+          if (a.WBSElement)   chips.push(`WBS ${a.WBSElement}`);
+          if (a.OrderID)      chips.push(`Order ${a.OrderID}`);
+          if (a.ProfitCenter) chips.push(`PC ${a.ProfitCenter}`);
+          return chips;
+        });
+
+        const flags = [];
+        if (item.IsFinallyInvoiced)     flags.push(`<span class="sl-item-flag ok">Invoiced</span>`);
+        if (item.IsCompletelyDelivered) flags.push(`<span class="sl-item-flag ok">Delivered</span>`);
+        if (item.IsReturnsItem)         flags.push(`<span class="sl-item-flag warn">Return</span>`);
+
+        const meta = [];
+        if (item.OrderQuantity != null)
+          meta.push(`${Fmt.number(item.OrderQuantity, 3).replace(/\.?0+$/, '')} ${item.BaseUnit || ''}`);
+        if (item.NetPriceAmount != null)
+          meta.push(`${Fmt.compact(item.NetPriceAmount, item.DocumentCurrency)}/${item.BaseUnit || 'unit'}`);
+        if (item.Plant)        meta.push(`Plant ${item.Plant}`);
+        if (item.MaterialGroup) meta.push(`MatGr ${item.MaterialGroup}`);
+        if (item.AccountAssignmentCategory) meta.push(`Cat ${item.AccountAssignmentCategory}`);
+        if (item.GoodsReceiptLatestCreationDate)
+          meta.push(`GR by ${Fmt.date(item.GoodsReceiptLatestCreationDate)}`);
+
+        return `
+          <div class="sl-po-item-card">
+            <div class="sl-po-item-row">
+              <span class="sl-po-item-num">${item.PurchaseOrderItem}</span>
+              <span class="sl-po-item-text">${item.PurchaseOrderItemText || item.Material || '—'}</span>
+              <span class="sl-po-item-amount">${Fmt.compact(item.NetAmount, item.DocumentCurrency)}</span>
+            </div>
+            ${item.Material && item.PurchaseOrderItemText ? `<div class="sl-po-item-mat">${item.Material}</div>` : ''}
+            ${meta.length ? `<div class="sl-po-item-meta">${meta.join(' · ')}</div>` : ''}
+            ${flags.length ? `<div class="sl-po-item-flags">${flags.join('')}</div>` : ''}
+            ${acctChips.length ? `<div class="sl-po-item-acct">${acctChips.map(c => `<span class="sl-acct-chip">${c}</span>`).join('')}</div>` : ''}
+          </div>`;
+      }).join('') :
+        '<div style="padding:20px;text-align:center;color:var(--sl-text-muted);font-size:13px">No line items found</div>';
+
+      const itemsSection = `
+        <section class="sl-po-detail-section" style="border-bottom:none">
+          <div class="sl-po-detail-section-title">
+            Line Items
+            <span class="sl-po-item-count">${items.length}</span>
+          </div>
+          <div class="sl-po-items-list">${itemsHtml}</div>
+        </section>`;
+
+      return headerSection + itemsSection;
     },
 
     // ── Export ────────────────────────────────────────────────────────────────
