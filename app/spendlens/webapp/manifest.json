@@ -53,7 +53,8 @@
         { "name": "suppliers",  "pattern": "suppliers:?query:", "target": "suppliers" },
         { "name": "alerts",     "pattern": "alerts",            "target": "alerts"    },
         { "name": "settings",   "pattern": "settings",          "target": "settings"  },
-        { "name": "admin",      "pattern": "admin",             "target": "admin"     }
+        { "name": "admin",      "pattern": "admin",             "target": "admin"     },
+        { "name": "help",       "pattern": "help",              "target": "help"      }
       ],
       "targets": {
         "dashboard": { "viewName": "Dashboard", "viewLevel": 1 },
@@ -62,7 +63,8 @@
         "suppliers": { "viewName": "Suppliers",  "viewLevel": 1 },
         "alerts":    { "viewName": "Alerts",     "viewLevel": 1 },
         "settings":  { "viewName": "Settings",   "viewLevel": 1 },
-        "admin":     { "viewName": "Admin",      "viewLevel": 1 }
+        "admin":     { "viewName": "Admin",      "viewLevel": 1 },
+        "help":      { "viewName": "Help",       "viewLevel": 1 }
       }
     }
   }

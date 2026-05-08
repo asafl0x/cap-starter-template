@@ -1,0 +1,13 @@
+<mvc:View
+  controllerName="spendlens.app.controller.Help"
+  xmlns:mvc="sap.ui.core.mvc"
+  xmlns="sap.m"
+  xmlns:core="sap.ui.core"
+  displayBlock="true">
+  <Page showHeader="false" backgroundDesign="Solid">
+    <content>
+      <core:HTML id="helpHtml" sanitizeContent="false"
+        content="&lt;div class='sl-page' id='sl-help'&gt;&lt;/div&gt;"/>
+    </content>
+  </Page>
+</mvc:View>
