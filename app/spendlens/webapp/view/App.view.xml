@@ -19,8 +19,8 @@
         <ObjectStatus id="sysStatus" text="{state>/destinationName}"
           state="{state>/sysState}" icon="{state>/sysIcon}"
           tooltip="{state>/sysTooltip}" class="sl-sys-status"/>
-        <Text id="sysRequests" text="{state>/requestCountDisplay}"
-          class="sl-sys-requests"/>
+        <Button id="btnRefresh" icon="sap-icon://refresh" type="Transparent"
+          press=".onRefresh" tooltip="Refresh data from S/4HANA"/>
         <Button id="alertBtn" icon="sap-icon://bell" type="Transparent"
           text="{state>/alertCount}" press=".onAlertsPress"
           tooltip="Active alerts"/>

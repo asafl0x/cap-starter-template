@@ -354,13 +354,18 @@ sap.ui.define([
 
     // ── System info ───────────────────────────────────────────────────────────
 
+    onRefresh() {
+      Api.setForceRefresh();
+      const btn = this.byId('btnRefresh');
+      if (btn) { btn.setEnabled(false); setTimeout(() => btn.setEnabled(true), 12000); }
+      this._fireFiltersChanged();
+    },
+
     async _loadSystemInfo() {
       try {
         const info = await Api.systemInfo();
         const state = this._state;
         state.setProperty('/destinationName',    info.destinationName || '—');
-        state.setProperty('/requestCountDisplay',
-          `${info.requestCountToday ?? 0} API calls today`);
         const ok = info.status === 'connected';
         const clientLabel = info.sapClient ? ` Client ${info.sapClient}` : '';
         state.setProperty('/destinationName', `${info.destinationName || '—'}${clientLabel}`);

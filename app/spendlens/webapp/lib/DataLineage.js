@@ -20,7 +20,7 @@ sap.ui.define([], function () {
         `GET ${S4_BASE}/PurchaseOrder?$filter={dateRange+scope}&$select=PurchaseOrder,CreationDate,...&$expand=_SupplierAddress($select=OrganizationName1)`,
         `GET ${S4_BASE}/PurchaseOrderItem?$select=PurchaseOrder,NetAmount,GrossAmount,...`,
       ],
-      cache: 'Raw data: 15 min (shared per date range)  ·  Results: 5 min (per filter set)',
+      cache: 'Raw data: 24 h (shared per date range, manual Refresh to invalidate)  ·  Results: 5 min (per filter set)',
     },
 
     spendTrend: {
@@ -36,7 +36,7 @@ sap.ui.define([], function () {
         `GET ${S4_BASE}/PurchaseOrder?$filter={dateRange+scope}&$select=PurchaseOrder,CreationDate,...`,
         `GET ${S4_BASE}/PurchaseOrderItem?$select=PurchaseOrder,NetAmount,DocumentCurrency,...`,
       ],
-      cache: 'Raw data: 15 min (shared per date range)  ·  Results: 5 min (per filter set)',
+      cache: 'Raw data: 24 h (shared per date range, manual Refresh to invalidate)  ·  Results: 5 min (per filter set)',
     },
 
     topSuppliers: {
@@ -53,7 +53,7 @@ sap.ui.define([], function () {
         `GET ${S4_BASE}/PurchaseOrder?$filter={dateRange+scope}&$expand=_SupplierAddress($select=OrganizationName1)&$select=PurchaseOrder,Supplier,...`,
         `GET ${S4_BASE}/PurchaseOrderItem?$select=PurchaseOrder,NetAmount,...`,
       ],
-      cache: 'Raw data: 15 min (shared per date range)  ·  Results: 5 min (per filter set)',
+      cache: 'Raw data: 24 h (shared per date range, manual Refresh to invalidate)  ·  Results: 5 min (per filter set)',
     },
 
     spendByDimension: {
@@ -70,7 +70,7 @@ sap.ui.define([], function () {
         `GET ${S4_BASE}/PurchaseOrder?$filter={dateRange+scope}&$select=PurchaseOrder,{dim},...`,
         `GET ${S4_BASE}/PurchaseOrderItem?$select=PurchaseOrder,NetAmount,{dim},...`,
       ],
-      cache: 'Raw data: 15 min (shared per date range)  ·  Results: 5 min (per filter set)',
+      cache: 'Raw data: 24 h (shared per date range, manual Refresh to invalidate)  ·  Results: 5 min (per filter set)',
     },
 
     filterValues: {
@@ -87,7 +87,7 @@ sap.ui.define([], function () {
         `GET ${S4_BASE}/PurchaseOrder?$filter={dateRange+scope}&$expand=_SupplierAddress($select=OrganizationName1)&$select=PurchaseOrder,CompanyCode,...`,
         `GET ${S4_BASE}/PurchaseOrderItem?$select=PurchaseOrder,Plant,MaterialGroup,RequisitionerName`,
       ],
-      cache: 'Raw data: 15 min (shared)  ·  Results: 5 min',
+      cache: 'Raw data: 24 h (shared, manual Refresh to invalidate)  ·  Results: 5 min',
     },
 
     poList: {
@@ -108,21 +108,21 @@ sap.ui.define([], function () {
     poMonitor: {
       title:       'PO Monitor',
       entities:    ['PurchaseOrder', 'PurchaseOrderItem'],
-      capFunction: 'SpendService/PurchaseOrders + PurchaseOrderItems (entity passthroughs)',
+      capFunction: 'SpendService/POMonitorRows(dateFrom, dateTo, dateField, filters)',
       aggregation: [
-        'PO headers: direct S/4 passthrough with $filter for date range + header-level dimensions',
-        'PO items: direct S/4 passthrough, joined in-memory to headers by PurchaseOrder key',
+        'Uses shared rawDataCache (same data as KPI / Analytics) — no additional S/4 calls',
+        'PO headers filtered by date range + active dimensions in-memory',
         'Item data aggregated per PO: sum NetAmount, collect Plants/MaterialGroups, derive status flags',
         'Overdue: GoodsReceiptLatestCreationDate < today AND NOT IsCompletelyDelivered',
         'Pending Release: ReleaseIsNotCompleted = true on PO header',
         'Unacknowledged: IsOrderAcknRqd = true on any item',
-        'Search applied client-side on PO number and Supplier ID',
+        'Client-side sort and pagination applied after full result set is loaded',
       ],
       s4Endpoints: [
-        `GET ${S4_BASE}/PurchaseOrder?$filter={dateRange+dims}&$top=200&$select=PurchaseOrder,Supplier,CompanyCode,...`,
-        `GET ${S4_BASE}/PurchaseOrderItem?$filter={plantOrMaterialGroup}&$top=600&$select=PurchaseOrder,NetAmount,Plant,IsCompletelyDelivered,...`,
+        `GET ${S4_BASE}/PurchaseOrder?$filter={dateRange+scope}&$select=PurchaseOrder,Supplier,CompanyCode,...&$expand=_SupplierAddress(...)`,
+        `GET ${S4_BASE}/PurchaseOrderItem?$select=PurchaseOrder,NetAmount,Plant,IsCompletelyDelivered,...`,
       ],
-      cache: 'Not cached — live passthrough on every page load',
+      cache: 'Raw data: 24 h (shared with KPI/Analytics, manual Refresh to invalidate)',
     },
   };
 

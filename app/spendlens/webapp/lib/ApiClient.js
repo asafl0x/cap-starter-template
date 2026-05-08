@@ -49,8 +49,22 @@ sap.ui.define([], function () {
     return `${path}(${parts.join(',')})`;
   }
 
+  const REFRESH_KEY    = 'sl_force_refresh_ts';
+  const REFRESH_TTL_MS = 10000;
+
+  function setForceRefresh() {
+    localStorage.setItem(REFRESH_KEY, Date.now().toString());
+  }
+
+  function _isForceRefresh() {
+    const ts = parseInt(localStorage.getItem(REFRESH_KEY) || '0', 10);
+    return (Date.now() - ts) < REFRESH_TTL_MS;
+  }
+
   async function _get(url) {
-    const res = await fetch(url, { headers: { Accept: 'application/json' } });
+    const headers = { Accept: 'application/json' };
+    if (_isForceRefresh()) headers['x-spend-refresh'] = 'true';
+    const res = await fetch(url, { headers });
     if (!res.ok) throw new Error(`GET ${url} → ${res.status} ${res.statusText}`);
     return res.json();
   }
@@ -123,6 +137,17 @@ sap.ui.define([], function () {
     try { const j = JSON.parse(text); return j?.value ?? text; } catch { return text; }
   }
 
+  function poMonitorRows({ dateFrom, dateTo, dateField, filters, search } = {}) {
+    return _get(_fn(`${BASE_SPEND}/POMonitorRows`, { dateFrom, dateTo, dateField, filters, search }))
+      .then(r => {
+        const raw = r?.value ?? r;
+        if (typeof raw === 'string') {
+          try { return JSON.parse(raw); } catch { return []; }
+        }
+        return Array.isArray(raw) ? raw : [];
+      });
+  }
+
   function purchaseOrders({ $filter, $top, $skip, $orderby, $select, $expand, $search } = {}) {
     const q = _qs({ $filter, $top, $skip, $orderby, $select, $expand, $search });
     return _get(`${BASE_SPEND}/PurchaseOrders${q ? '?' + q : ''}`);
@@ -190,9 +215,10 @@ sap.ui.define([], function () {
 
   return {
     kpiSummary, spendByDimension, spendTrend, topSuppliers, filterValues, systemInfo,
-    exportPOItems, purchaseOrders, purchaseOrderItems, accountAssignments,
+    exportPOItems, poMonitorRows, purchaseOrders, purchaseOrderItems, accountAssignments,
     getConfig, saveConfig, testConnection, listDestinations,
     getAlerts, getAlertHistory, createAlert, updateAlert, deleteAlert,
-    evaluateAlerts, dismissAlert
+    evaluateAlerts, dismissAlert,
+    setForceRefresh
   };
 });

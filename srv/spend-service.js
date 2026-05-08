@@ -10,7 +10,7 @@ const cfgCache = new NodeCache({ stdTTL: 30, checkperiod: 10 });
 
 // Raw data cache: 15-minute TTL for PO headers (per date range) and items (global).
 // The date range is the leading filter — only fetched once per TTL window.
-const rawDataCache = new NodeCache({ stdTTL: 900, checkperiod: 60 });
+const rawDataCache = new NodeCache({ stdTTL: 86400, checkperiod: 3600 });
 
 // S/4 API request counters — incremented on every actual HTTP call to S/4HANA.
 const s4Stats = { session: 0, today: 0, todayDate: '' };
@@ -70,7 +70,7 @@ function _fnParams(req) {
 module.exports = class SpendService extends cds.ApplicationService {
 
   async init() {
-    const { SpendByDimension, SpendTrend, TopSuppliers, KpiSummary, ExportPOItems, AlertCount, FilterValues, SystemInfo } = this.operations;
+    const { SpendByDimension, SpendTrend, TopSuppliers, KpiSummary, ExportPOItems, AlertCount, FilterValues, SystemInfo, POMonitorRows } = this.operations;
 
     this.on('READ', 'PurchaseOrders',     req => this._delegateToS4(req));
     this.on('READ', 'PurchaseOrderItems', req => this._delegateToS4(req));
@@ -84,6 +84,7 @@ module.exports = class SpendService extends cds.ApplicationService {
     this.on(AlertCount,       req => this._alertCount(req));
     this.on(FilterValues,     req => this._filterValues(req));
     this.on(SystemInfo,       req => this._systemInfo(req));
+    this.on(POMonitorRows,    req => this._poMonitorRows(req));
 
     await super.init();
   }
@@ -196,8 +197,8 @@ module.exports = class SpendService extends cds.ApplicationService {
     const filter = this._buildFilter({ dateFrom, dateTo, dateField, scopeFilter: scope });
     const headers = await this._fetchAllOdata('PurchaseOrder', {
       $filter:  filter || undefined,
-      $select:  'PurchaseOrder,CreationDate,LastChangeDateTime,ReleaseIsNotCompleted,DocumentCurrency,DownPaymentAmount,CashDiscount1Percent,CashDiscount1Days,PurchasingProcessingStatus,CompanyCode,PurchasingOrganization,PurchasingGroup,Supplier,PurchaseOrderType',
-      $expand:  '_SupplierAddress($select=OrganizationName1)',
+      $select:  'PurchaseOrder,PurchaseOrderDate,CreationDate,LastChangeDateTime,CreatedByUser,ReleaseIsNotCompleted,DocumentCurrency,NetPaymentDays,DownPaymentAmount,CashDiscount1Percent,CashDiscount1Days,PurchasingProcessingStatus,CompanyCode,PurchasingOrganization,PurchasingGroup,Supplier,PurchaseOrderType',
+      $expand:  '_SupplierAddress($select=OrganizationName1,StreetName,PostalCode,CityName,Country)',
     }, 10000);
 
     rawDataCache.set(cacheKey, headers);
@@ -215,7 +216,7 @@ module.exports = class SpendService extends cds.ApplicationService {
     if (cached && !req.headers?.['x-spend-refresh']) return cached;
 
     const items = await this._fetchAllOdata('PurchaseOrderItem', {
-      $select: 'PurchaseOrder,NetAmount,GrossAmount,DocumentCurrency,InvoiceIsExpected,IsFinallyInvoiced,IsCompletelyDelivered,IsOrderAcknRqd,GoodsReceiptLatestCreationDate,PlannedDeliveryDurationInDays,Plant,MaterialGroup,RequisitionerName',
+      $select: 'PurchaseOrder,NetAmount,GrossAmount,DocumentCurrency,InvoiceIsExpected,IsFinallyInvoiced,IsCompletelyDelivered,IsOrderAcknRqd,GoodsReceiptLatestCreationDate,PlannedDeliveryDurationInDays,Plant,MaterialGroup,RequisitionerName,PurchaseOrderItemText',
     }, 50000);
 
     rawDataCache.set(cacheKey, items);
@@ -846,5 +847,95 @@ module.exports = class SpendService extends cds.ApplicationService {
       return this._toIsoDate(header.LastChangeDateTime) || this._toIsoDate(header.CreationDate);
     }
     return this._toIsoDate(header.CreationDate) || this._toIsoDate(header.LastChangeDateTime);
+  }
+
+  async _poMonitorRows(req) {
+    const { dateFrom, dateTo, dateField = 'CreationDate', filters = '{}', search = '' } = _fnParams(req);
+    const extra = this._parseFilters(filters);
+    const scope = await this._buildScopeFilter(req);
+
+    const headerFilters = this._pickFilters(extra, ['CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'Supplier', 'PurchaseOrderType']);
+    const itemFilters   = this._pickFilters(extra, ['Plant', 'MaterialGroup']);
+
+    const [allHeaders, allItems] = await Promise.all([
+      this._getRawHeaders(dateFrom, dateTo, dateField, scope, req),
+      this._getRawItems(req),
+    ]);
+
+    let headerRows = this._applyRowFilters(allHeaders, headerFilters);
+    if (search) headerRows = this._applySearchInMemory(headerRows, search, ['PurchaseOrder', 'Supplier', 'CompanyCode', 'PurchasingOrganization', 'PurchasingGroup']);
+
+    const poSet = new Set(headerRows.map(h => h.PurchaseOrder).filter(Boolean));
+    let itemRows = allItems.filter(i => poSet.has(i.PurchaseOrder));
+    itemRows = this._applyRowFilters(itemRows, itemFilters);
+
+    const today  = new Date().toISOString().split('T')[0];
+    const aggMap = new Map();
+
+    for (const item of itemRows) {
+      const po = item.PurchaseOrder;
+      if (!aggMap.has(po)) {
+        aggMap.set(po, {
+          netAmount: 0, isFinallyInvoiced: true, isCompletelyDelivered: true,
+          isOrderAcknRqd: false, invoiceIsExpected: false,
+          grlcDate: '', plants: new Set(), materialGroups: new Set(),
+          firstItemText: '', currency: ''
+        });
+      }
+      const a = aggMap.get(po);
+      a.netAmount += Number(item.NetAmount || 0);
+      if (!item.IsFinallyInvoiced)    a.isFinallyInvoiced    = false;
+      if (!item.IsCompletelyDelivered) a.isCompletelyDelivered = false;
+      if (item.IsOrderAcknRqd)        a.isOrderAcknRqd        = true;
+      if (item.InvoiceIsExpected)      a.invoiceIsExpected     = true;
+      if (item.Plant)                  a.plants.add(item.Plant);
+      if (item.MaterialGroup)          a.materialGroups.add(item.MaterialGroup);
+      if (!a.currency && item.DocumentCurrency) a.currency = item.DocumentCurrency;
+      if (!a.firstItemText && item.PurchaseOrderItemText) a.firstItemText = item.PurchaseOrderItemText;
+      const grDate = this._toIsoDate(item.GoodsReceiptLatestCreationDate);
+      if (grDate && (!a.grlcDate || grDate < a.grlcDate)) a.grlcDate = grDate;
+    }
+
+    const merged = headerRows.map(h => {
+      const a   = aggMap.get(h.PurchaseOrder) || {
+        netAmount: 0, isFinallyInvoiced: false, isCompletelyDelivered: false,
+        isOrderAcknRqd: false, invoiceIsExpected: false,
+        grlcDate: '', plants: new Set(), materialGroups: new Set(), firstItemText: '', currency: ''
+      };
+      const cur = h.DocumentCurrency || a.currency;
+      const grlcDate = a.grlcDate;
+      return {
+        PurchaseOrder:              h.PurchaseOrder,
+        PurchaseOrderType:          h.PurchaseOrderType,
+        CompanyCode:                h.CompanyCode,
+        PurchasingOrganization:     h.PurchasingOrganization,
+        PurchasingGroup:            h.PurchasingGroup,
+        Supplier:                   h.Supplier,
+        DocumentCurrency:           cur,
+        PurchasingProcessingStatus: h.PurchasingProcessingStatus,
+        ReleaseIsNotCompleted:      h.ReleaseIsNotCompleted,
+        PurchaseOrderDate:          h.PurchaseOrderDate,
+        CreationDate:               h.CreationDate,
+        LastChangeDateTime:         h.LastChangeDateTime,
+        CreatedByUser:              h.CreatedByUser,
+        NetPaymentDays:             h.NetPaymentDays,
+        _SupplierAddress:           h._SupplierAddress || null,
+        _supplierName:              h._SupplierAddress?.OrganizationName1 || '',
+        _netAmount:                 a.netAmount,
+        _currency:                  cur,
+        _isFinallyInvoiced:         a.isFinallyInvoiced,
+        _isCompletelyDelivered:     a.isCompletelyDelivered,
+        _isUnack:                   a.isOrderAcknRqd,
+        _invoiceIsExpected:         a.invoiceIsExpected,
+        _grlcDate:                  grlcDate,
+        _isOverdue:                 !!(grlcDate && grlcDate < today && !a.isCompletelyDelivered),
+        _plants:                    [...a.plants].join(', '),
+        _materialGroups:            [...a.materialGroups].join(', '),
+        _description:               a.firstItemText
+      };
+    });
+
+    cds.log('spend-service').info(`POMonitorRows: ${merged.length} rows (headers=${headerRows.length}, items=${itemRows.length})`);
+    return JSON.stringify(merged);
   }
 };

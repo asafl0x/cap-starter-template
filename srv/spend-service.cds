@@ -167,4 +167,18 @@ service SpendService {
     requestCountSession : Integer;
     requestCountToday   : Integer;
   }
+
+  /**
+   * Merged PO header + item data for the PO Monitor view.
+   * Uses the same raw data cache as KpiSummary — no separate S/4 fetch needed.
+   * Returns JSON-encoded array of merged rows (header fields + aggregated item fields).
+   */
+  @readonly
+  function POMonitorRows(
+    dateFrom  : Date,
+    dateTo    : Date,
+    dateField : String,
+    filters   : String,
+    search    : String
+  ) returns String;
 }

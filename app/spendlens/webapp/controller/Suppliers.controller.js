@@ -270,21 +270,15 @@ sap.ui.define([
         const dtFrom = s.getProperty('/dateFrom');
         const dtTo   = s.getProperty('/dateTo');
         const dtFld  = s.getProperty('/dateField') || 'CreationDate';
-        const dateParts = [
-          dtFrom ? `${dtFld} ge ${dtFrom}` : '',
-          dtTo   ? `${dtFld} le ${dtTo}`   : '',
-        ].filter(Boolean).join(' and ');
-        const poFilter = [`Supplier eq '${supplier.supplier}'`, dateParts].filter(Boolean).join(' and ');
 
         const [kpi, trend, poRes, byPlant, byMatGrp, byEntity] = await Promise.allSettled([
           Api.kpiSummary(p),
           Api.spendTrend(p),
-          Api.purchaseOrders({
-            $filter: poFilter,
-            $top: 50,
-            $orderby: 'PurchaseOrderDate desc',
-            $select: 'PurchaseOrder,PurchaseOrderDate,PurchasingGroup,DocumentCurrency,ReleaseIsNotCompleted',
-            $expand: '_SupplierAddress($select=OrganizationName1,StreetName,PostalCode,CityName,Country)'
+          Api.poMonitorRows({
+            dateFrom: dtFrom,
+            dateTo:   dtTo,
+            dateField: dtFld,
+            filters:  JSON.stringify({ Supplier: [supplier.supplier] })
           }),
           Api.spendByDimension({ ...p, dimension: 'Plant' }),
           Api.spendByDimension({ ...p, dimension: 'MaterialGroup' }),
@@ -293,13 +287,14 @@ sap.ui.define([
 
         const kpiData   = kpi.status     === 'fulfilled' ? (kpi.value?.value     ?? kpi.value)     : {};
         const trendData = trend.status   === 'fulfilled' ? (trend.value?.value   ?? trend.value   ?? []) : [];
-        const poData    = poRes.status   === 'fulfilled' ? (poRes.value?.value   ?? [])            : [];
+        const poData    = poRes.status   === 'fulfilled' ? (poRes.value          ?? [])            : [];
         const plants    = byPlant.status === 'fulfilled' ? (byPlant.value?.value ?? byPlant.value ?? []) : [];
         const matGrps   = byMatGrp.status === 'fulfilled' ? (byMatGrp.value?.value ?? byMatGrp.value ?? []) : [];
         const entities  = byEntity.status === 'fulfilled' ? (byEntity.value?.value ?? byEntity.value ?? []) : [];
 
-        const addr    = poData[0]?._SupplierAddress || null;
-        const profile = SupplierUtils.buildProfile(kpiData, poData, dtFrom, dtTo);
+        const addr      = poData[0]?._SupplierAddress || null;
+        const recentPOs = poData.slice(0, 50);
+        const profile = SupplierUtils.buildProfile(kpiData, recentPOs, dtFrom, dtTo);
 
         detailEl.innerHTML = `
           <div style="padding:0 4px">
@@ -329,7 +324,7 @@ sap.ui.define([
 
             <div class="sl-card">
               <div class="sl-card-header"><div class="sl-card-title">Recent Purchase Orders ${Lineage.infoBtn('poList')}</div></div>
-              <div class="sl-card-body" style="padding:0">${this._renderPOTable(poData)}</div>
+              <div class="sl-card-body" style="padding:0">${this._renderPOTable(recentPOs)}</div>
             </div>
 
             ${Lineage.auditCard('topSuppliers')}
@@ -447,19 +442,25 @@ sap.ui.define([
     _renderPOTable(rows) {
       if (!rows || !rows.length) return '<div class="sl-empty" style="padding:24px"><div class="sl-empty-icon">📋</div><div class="sl-empty-title">No POs found</div></div>';
       const rowsHtml = rows.map(r => {
-        const badge = Fmt.poStatusBadge(r);
+        const badge = Fmt.poStatusBadge({
+          ReleaseIsNotCompleted:          r.ReleaseIsNotCompleted,
+          IsCompletelyDelivered:          r._isCompletelyDelivered,
+          IsFinallyInvoiced:              r._isFinallyInvoiced,
+          GoodsReceiptLatestCreationDate: r._grlcDate
+        });
         return `<tr>
           <td>${DeepLinks.poCellSync(r.PurchaseOrder)}</td>
           <td>${Fmt.date(r.PurchaseOrderDate)}</td>
           <td>${r.PurchasingGroup || '—'}</td>
-          <td>${r.DocumentCurrency || '—'}</td>
+          <td>${r._currency || r.DocumentCurrency || '—'}</td>
+          <td>${r._netAmount != null ? Fmt.compact(r._netAmount, r._currency) : '—'}</td>
           <td><span class="sl-badge ${badge.cls}">${badge.text}</span></td>
         </tr>`;
       }).join('');
       return `
         <div class="sl-table-wrap" style="border:none;border-radius:0">
           <table class="sl-table" aria-label="Purchase orders for supplier">
-            <thead><tr><th>PO Number</th><th>Date</th><th>Purch. Group</th><th>Currency</th><th>Status</th></tr></thead>
+            <thead><tr><th>PO Number</th><th>Date</th><th>Purch. Group</th><th>Currency</th><th>Net Amount</th><th>Status</th></tr></thead>
             <tbody>${rowsHtml}</tbody>
           </table>
         </div>`;

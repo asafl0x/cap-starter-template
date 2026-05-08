@@ -18,14 +18,12 @@ sap.ui.define([
     { key: 'notInvoiced',    label: 'Not Invoiced',    icon: null }
   ];
 
-  const PAGE_SIZE    = 500;
   const CLIENT_PAGE  = 50;
 
   return Controller.extend('spendlens.app.controller.POMonitor', {
 
     onInit() {
       this._allRows    = [];
-      this._hasMore    = false;
       this._activeTab  = 'all';
       this._sortField  = 'PurchaseOrderDate';
       this._sortDesc   = true;
@@ -45,7 +43,6 @@ sap.ui.define([
     },
 
     _onFiltersChanged() {
-      this._skip = 0;
       this._page = 1;
       if (this._loading) {
         this._pendingRefresh = true;
@@ -56,7 +53,6 @@ sap.ui.define([
 
     async _onMatched(evt) {
       const query = evt.getParameter('arguments')?.['?query'] || {};
-      this._skip = 0;
       this._page = 1;
       if (query.tab) this._activeTab = query.tab;
       if (query.dim && query.val) {
@@ -174,29 +170,10 @@ sap.ui.define([
 
     // ── Load ──────────────────────────────────────────────────────────────────
 
-    _loadMore() {
-      this._skip = (this._skip || 0) + PAGE_SIZE;
-      this._load();
-    },
-
-    async _fetchItemsForPOs(poNumbers, baseItemFilter) {
-      const CHUNK = 200;
-      const chunks = [];
-      for (let i = 0; i < poNumbers.length; i += CHUNK) chunks.push(poNumbers.slice(i, i + CHUNK));
-      const results = await Promise.all(chunks.map(chunk =>
-        Api.purchaseOrderItems({
-          $filter: FilterUtils.buildItemFilter(chunk, baseItemFilter) || undefined,
-          $select: 'PurchaseOrder,PurchaseOrderItem,Plant,MaterialGroup,NetAmount,DocumentCurrency,IsCompletelyDelivered,IsFinallyInvoiced,IsOrderAcknRqd,GoodsReceiptLatestCreationDate,InvoiceIsExpected,PurchaseOrderItemText'
-        })
-      ));
-      return results.flatMap(r => r?.value ?? []);
-    },
-
     async _load() {
       if (this._loading) return;
       this._loading = true;
       this._pendingRefresh = false;
-      if (!this._skip) this._skip = 0;
 
       const tableWrap = document.getElementById('sl-po-table-wrap');
       if (tableWrap) tableWrap.innerHTML = '<div class="sl-empty" style="padding:24px"><div class="sl-empty-icon">⏳</div><div>Loading purchase orders…</div></div>';
@@ -208,29 +185,15 @@ sap.ui.define([
       const dateTo    = s.getProperty('/dateTo');
       const dateField = s.getProperty('/dateField') || 'CreationDate';
 
-      const { headerFilter, itemFilter } = FilterUtils.buildPOFilters({
-        dateFrom, dateTo, dateField,
-        activeFilters: af,
-        drillFilter:   this._drillFilter
-      });
+      const filterObj = {};
+      Object.entries(af).forEach(([k, v]) => { if (Array.isArray(v) && v.length) filterObj[k] = v; });
+      if (this._drillFilter) filterObj[this._drillFilter.dim] = [this._drillFilter.val];
+      const filters = Object.keys(filterObj).length ? JSON.stringify(filterObj) : '';
 
       try {
-        const headerRes = await Api.purchaseOrders({
-          $filter:  headerFilter || undefined,
-          $top:     PAGE_SIZE,
-          $skip:    this._skip || 0,
-          $orderby: `${this._sortField} desc`,
-          $select:  'PurchaseOrder,PurchaseOrderType,CompanyCode,PurchasingOrganization,PurchasingGroup,Supplier,DocumentCurrency,PurchasingProcessingStatus,ReleaseIsNotCompleted,PurchaseOrderDate,CreationDate,LastChangeDateTime,CreatedByUser,NetPaymentDays'
-        });
+        const rows = await Api.poMonitorRows({ dateFrom, dateTo, dateField, filters });
 
-        const headers = headerRes?.value ?? [];
-        const poNums  = headers.map(h => h.PurchaseOrder).filter(Boolean);
-        const items   = poNums.length ? await this._fetchItemsForPOs(poNums, itemFilter) : [];
-        const today   = new Date().toISOString().split('T')[0];
-        this._hasMore = headers.length >= PAGE_SIZE;
-
-        const poItems   = POMonitorUtils.aggregateItems(items);
-        const newRows   = POMonitorUtils.mergeRows(headers, poItems, today).map(r => ({
+        this._allRows = rows.map(r => ({
           ...r,
           _badge: Fmt.poStatusBadge({
             ReleaseIsNotCompleted:          r.ReleaseIsNotCompleted,
@@ -239,8 +202,6 @@ sap.ui.define([
             GoodsReceiptLatestCreationDate: r._grlcDate
           })
         }));
-
-        this._allRows = this._skip > 0 ? [...this._allRows, ...newRows] : newRows;
         this._sortRows();
         this._updateTabCounts();
         this._renderTable();
@@ -365,15 +326,10 @@ sap.ui.define([
       const from = (cur - 1) * PAGE + 1;
       const to   = Math.min(cur * PAGE, total);
 
-      const loadMoreBtn = this._hasMore
-        ? `<button class="sl-btn sl-btn-ghost sl-btn-sm" onclick="document.querySelector('[data-sl-po]').__ctrl._loadMore()">Load more from S/4…</button>`
-        : '';
-
       if (totalPages <= 1) {
-        return `<div class="sl-pagination-bar"><span>${total}${this._hasMore ? '+' : ''} purchase orders</span>${loadMoreBtn}</div>`;
+        return `<div class="sl-pagination-bar"><span>${total} purchase orders</span></div>`;
       }
 
-      // Build page number list with ellipsis
       const pages = [];
       pages.push(1);
       if (cur > 3) pages.push('…');
@@ -394,8 +350,7 @@ sap.ui.define([
           ${pageButtons}
           <button class="sl-page-btn" ${cur >= totalPages ? 'disabled' : ''}
             onclick="document.querySelector('[data-sl-po]').__ctrl._onPageClick(${cur + 1})">→</button>
-          <span class="sl-page-info">Showing ${from}–${to} of ${total}${this._hasMore ? '+' : ''}</span>
-          ${loadMoreBtn}
+          <span class="sl-page-info">Showing ${from}–${to} of ${total}</span>
         </div>`;
     },
 
