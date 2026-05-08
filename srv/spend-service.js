@@ -893,7 +893,7 @@ module.exports = class SpendService extends cds.ApplicationService {
       if (!a.currency && item.DocumentCurrency) a.currency = item.DocumentCurrency;
       if (!a.firstItemText && item.PurchaseOrderItemText) a.firstItemText = item.PurchaseOrderItemText;
       const grDate = this._toIsoDate(item.GoodsReceiptLatestCreationDate);
-      if (grDate && (!a.grlcDate || grDate < a.grlcDate)) a.grlcDate = grDate;
+      if (grDate && (!a.grlcDate || grDate > a.grlcDate)) a.grlcDate = grDate;
     }
 
     const merged = headerRows.map(h => {

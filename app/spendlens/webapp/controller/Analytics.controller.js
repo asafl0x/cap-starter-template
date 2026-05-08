@@ -2,8 +2,9 @@ sap.ui.define([
   'sap/ui/core/mvc/Controller',
   'spendlens/app/lib/ApiClient',
   'spendlens/app/lib/Formatters',
-  'spendlens/app/lib/DataLineage'
-], function (Controller, Api, Fmt, Lineage) {
+  'spendlens/app/lib/DataLineage',
+  'spendlens/app/lib/ExportUtils'
+], function (Controller, Api, Fmt, Lineage, ExportUtils) {
   'use strict';
 
   const DIMENSIONS = [
@@ -109,6 +110,9 @@ sap.ui.define([
             </button>
             <button class="sl-btn sl-btn-ghost" onclick="document.querySelector('[data-sl-analytics]').__ctrl._export()" aria-label="Export CSV">
               ⬇ Export CSV
+            </button>
+            <button class="sl-btn sl-btn-ghost" onclick="document.querySelector('[data-sl-analytics]').__ctrl._exportPPTX()" aria-label="Export PPTX">
+              ↓ PPTX
             </button>
           </div>
         </div>
@@ -333,6 +337,21 @@ sap.ui.define([
     },
 
     // ── Export ────────────────────────────────────────────────────────────────
+
+    async _exportPPTX() {
+      const s   = this._state();
+      const btn = document.querySelector('[data-sl-analytics] [aria-label="Export PPTX"]');
+      if (btn) { btn.disabled = true; btn.textContent = '…'; }
+      try {
+        const dim   = DIMENSIONS.find(d => d.key === this._activeDim)?.label || this._activeDim;
+        const range = `${s.getProperty('/dateFrom') || ''} – ${s.getProperty('/dateTo') || ''}`;
+        await ExportUtils.exportAnalytics(dim, range);
+      } catch (e) {
+        sap.m.MessageToast.show('PPTX export failed: ' + e.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '↓ PPTX'; }
+      }
+    },
 
     async _export() {
       const s = this._state();

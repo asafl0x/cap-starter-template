@@ -57,9 +57,9 @@ sap.ui.define([
     _onRouteMatched(evt) {
       const name = evt.getParameter('name');
       this._syncNavSelection(name);
-      const isSettings = name === 'settings';
+      const noFilter = name === 'settings' || name === 'alerts';
       const filterArea = this.byId('filterArea');
-      if (filterArea) filterArea.setVisible(!isSettings);
+      if (filterArea) filterArea.setVisible(!noFilter);
       // Collapse MCB panel on every nav to avoid stale expanded state on new routes
       const filterPanel = this.byId('filterPanel');
       if (filterPanel && !this._filterExpanded) filterPanel.setVisible(false);

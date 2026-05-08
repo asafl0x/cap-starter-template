@@ -3,8 +3,9 @@ sap.ui.define([
   'spendlens/app/lib/ApiClient',
   'spendlens/app/lib/Formatters',
   'spendlens/app/lib/DateHelper',
-  'spendlens/app/lib/DataLineage'
-], function (Controller, Api, Fmt, DateHelper, Lineage) {
+  'spendlens/app/lib/DataLineage',
+  'spendlens/app/lib/ExportUtils'
+], function (Controller, Api, Fmt, DateHelper, Lineage, ExportUtils) {
   'use strict';
 
   const CHART_PALETTE = [
@@ -155,6 +156,9 @@ sap.ui.define([
       this._destroyCharts();
       const el = document.getElementById('sl-dashboard');
       if (!el) return;
+      el.setAttribute('data-sl-dashboard', '');
+      el.__ctrl = this;
+      this._lastParams = params;
 
       // Show informative empty state when no POs found (e.g. date range outside available data)
       if (!kpi.totalPOCount && !kpi.totalNetAmount) {
@@ -225,6 +229,7 @@ sap.ui.define([
           <div style="display:flex;gap:8px;align-items:flex-end;padding-bottom:2px">
             <span style="font-size:11px;color:var(--sl-text-muted)">Data loaded at ${loadedAt} &nbsp;<span title="Cache TTL: 5 min KPIs · 24 h raw data (Refresh button to clear)">ℹ</span></span>
             <button class="sl-btn sl-btn-ghost sl-btn-sm sl-export-hide" onclick="window.print()" aria-label="Print / PDF">⎙ Print</button>
+            <button class="sl-btn sl-btn-ghost sl-btn-sm sl-export-hide" onclick="document.querySelector('[data-sl-dashboard]').__ctrl._exportPPTX()" aria-label="Export PPTX">↓ PPTX</button>
           </div>
         </div>
         ${alertsStrip}
@@ -524,6 +529,22 @@ sap.ui.define([
     _destroyCharts() {
       Object.values(this._charts).forEach(c => { try { c.destroy(); } catch {} });
       this._charts = {};
+    },
+
+    async _exportPPTX() {
+      const p   = this._lastParams || {};
+      const btn = document.querySelector('[data-sl-dashboard] [aria-label="Export PPTX"]');
+      if (btn) { btn.disabled = true; btn.textContent = '…'; }
+      try {
+        await ExportUtils.exportDashboard(
+          `${p.dateFrom || ''} – ${p.dateTo || ''}`,
+          p.filters ? 'Filtered' : ''
+        );
+      } catch (e) {
+        sap.m.MessageToast.show('PPTX export failed: ' + e.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '↓ PPTX'; }
+      }
     }
   });
 });

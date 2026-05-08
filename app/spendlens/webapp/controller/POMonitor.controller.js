@@ -310,7 +310,7 @@ sap.ui.define([
                 ${th('Currency', null, { noSort: true })}
                 ${th('Pmt Terms', 'NetPaymentDays')}
                 ${th('Status', null, { noSort: true })}
-                ${th('GR Deadline', '_grlcDate')}
+                ${th('GR Deadline', '_grlcDate', { title: 'Latest goods receipt deadline across all items' })}
                 ${th('Created By', 'CreatedByUser')}
               </tr>
             </thead>
