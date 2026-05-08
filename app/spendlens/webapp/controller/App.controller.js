@@ -33,6 +33,18 @@ sap.ui.define([
     onInit() {
       this._state = this.getOwnerComponent().getModel('state');
       const router = this.getOwnerComponent().getRouter();
+
+      // Global nav helper used by dynamically-rendered HTML across all views
+      window.sl_navTo = (target) => {
+        const [route, qstr] = target.split('?');
+        const query = {};
+        if (qstr) qstr.split('&').forEach(p => { const [k, v] = p.split('='); if (k) query[decodeURIComponent(k)] = decodeURIComponent(v || ''); });
+        if (route === 'pomonitor' || route === 'suppliers') {
+          router.navTo(route, { '?query': query });
+        } else {
+          router.navTo(route);
+        }
+      };
       router.attachRouteMatched(this._onRouteMatched, this);
 
       // Restore filter expansion state from localStorage
@@ -369,9 +381,10 @@ sap.ui.define([
         const ok = info.status === 'connected';
         const clientLabel = info.sapClient ? ` Client ${info.sapClient}` : '';
         state.setProperty('/destinationName', `${info.destinationName || '—'}${clientLabel}`);
-        state.setProperty('/sysState',   ok ? 'Success' : info.status === 'error' ? 'Error' : 'None');
-        state.setProperty('/sysIcon',    ok ? 'sap-icon://connected' : info.status === 'error' ? 'sap-icon://disconnected' : 'sap-icon://question-mark');
-        state.setProperty('/sysTooltip', `${info.destinationName}${clientLabel} · ${info.status} · ${info.requestCountSession} calls this session`);
+        state.setProperty('/sysState',     ok ? 'Success' : info.status === 'error' ? 'Error' : 'None');
+        state.setProperty('/sysIcon',      ok ? 'sap-icon://connected' : info.status === 'error' ? 'sap-icon://disconnected' : 'sap-icon://question-mark');
+        state.setProperty('/sysIconColor', ok ? '#38A169' : info.status === 'error' ? '#BB0000' : 'rgba(255,255,255,0.5)');
+        state.setProperty('/sysTooltip',   `${info.destinationName}${clientLabel} · ${info.status} · ${info.requestCountSession} calls this session`);
       } catch (e) {
         console.warn('SystemInfo load failed', e);
         this._state.setProperty('/sysState', 'None');

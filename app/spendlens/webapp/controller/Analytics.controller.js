@@ -265,7 +265,14 @@ sap.ui.define([
           scales: {
             x: { grid: { color: '#eee' }, ticks: { font: { size: 11 }, callback: v => Fmt.compact(v, '') } },
             y: { grid: { display: false }, ticks: { font: { size: 12 } } }
-          }
+          },
+          onClick: (evt, elements) => {
+            if (elements.length) {
+              const r = sorted[elements[0].index];
+              if (r) this._drillToPO(this._activeDim, r.dimensionValue);
+            }
+          },
+          onHover: (evt, elements) => { evt.native.target.style.cursor = elements.length ? 'pointer' : 'default'; }
         }
       });
     },
@@ -305,8 +312,9 @@ sap.ui.define([
         const compareHtml = showCompare
           ? `<td class="sl-amount">${prior ? Fmt.compact(prior.netAmount, cur) : '—'}</td><td>${Fmt.deltaBadge(r.netAmount, prior?.netAmount, false)}</td>`
           : '';
+        const drillTarget = dimension === 'Supplier' ? 'Suppliers' : 'PO Monitor';
         return `
-          <tr ${nav} style="cursor:pointer" title="Open PO Monitor for ${r.dimensionLabel || r.dimensionValue}">
+          <tr class="sl-row-link" ${nav} title="Open ${drillTarget} for ${r.dimensionLabel || r.dimensionValue}">
             <td><strong>${r.dimensionLabel || r.dimensionValue || '—'}</strong></td>
             <td class="sl-amount">${Fmt.compact(r.netAmount, cur)}</td>
             <td>
@@ -329,11 +337,15 @@ sap.ui.define([
         </div>`;
     },
 
-    // ── Drill to PO Monitor ───────────────────────────────────────────────────
+    // ── Drilldown ─────────────────────────────────────────────────────────────
 
     _drillToPO(dimension, value) {
       const router = this.getOwnerComponent().getRouter();
-      router.navTo('pomonitor', { '?query': { dim: dimension, val: value } });
+      if (dimension === 'Supplier') {
+        router.navTo('suppliers', { '?query': { supplierId: value } });
+      } else {
+        router.navTo('pomonitor', { '?query': { dim: dimension, val: value } });
+      }
     },
 
     // ── Export ────────────────────────────────────────────────────────────────

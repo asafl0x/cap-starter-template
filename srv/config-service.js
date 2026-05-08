@@ -27,38 +27,32 @@ module.exports = class ConfigService extends cds.ApplicationService {
       const fs = require('fs');
       const path = require('path');
       const envPath = path.resolve(process.cwd(), 'default-env.json');
-      let destinations = [];
-      // Prefer local file if present
+      const byName = new Map();
+
+      // 1. Read from local default-env.json if present
       if (fs.existsSync(envPath)) {
         try {
           const env = JSON.parse(fs.readFileSync(envPath, 'utf8'));
-          destinations = (env.destinations || []).map(d => ({
-            name: d.name,
-            url: d.url,
-            authentication: d.authentication,
-            proxyType: d.proxyType
-          }));
+          (env.destinations || []).forEach(d => {
+            if (d.name) byName.set(d.name, { name: d.name, url: d.url, authentication: d.authentication, proxyType: d.proxyType, source: 'local' });
+          });
         } catch (e) {
           req.warn('Failed to parse default-env.json');
         }
-      } else {
-        // Try BTP Destination Service — only return destinations tagged spendLensDest=true
-        try {
-          const { getAllDestinationsFromDestinationService } = require('@sap-cloud-sdk/connectivity');
-          const dests = await getAllDestinationsFromDestinationService();
-          const tagged = dests.filter(d => d.originalProperties?.spendLensDest === 'true');
-          const source = tagged.length > 0 ? tagged : dests;
-          destinations = source.map(d => ({
-            name: d.name,
-            url:  d.url,
-            authentication: d.authentication,
-            proxyType: d.proxyType
-          }));
-        } catch (e) {
-          req.warn('Failed to fetch destinations from BTP Destination Service: ' + e.message);
-        }
       }
-      return destinations;
+
+      // 2. Try BTP Destination Service (all destinations, no tag filter)
+      try {
+        const { getAllDestinationsFromDestinationService } = require('@sap-cloud-sdk/connectivity');
+        const dests = await getAllDestinationsFromDestinationService();
+        dests.forEach(d => {
+          if (d.name && !byName.has(d.name)) {
+            byName.set(d.name, { name: d.name, url: d.url, authentication: d.authentication, proxyType: d.proxyType, source: 'btp' });
+          }
+        });
+      } catch { /* BTP SDK not bound — silent in local dev */ }
+
+      return [...byName.values()];
     });
 
     // Before returning Config, mask the stored password

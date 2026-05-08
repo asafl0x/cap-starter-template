@@ -49,9 +49,15 @@ sap.ui.define([
       if (document.getElementById('sl-suppliers')) this._load();
     },
 
-    async _onMatched() {
+    async _onMatched(evt) {
       await this._ensureDom();
       this._renderShell();
+      const query = evt.getParameter('arguments')?.['?query'] || {};
+      if (query.supplierId) {
+        this._groupBy  = 'suppliers';
+        this._drillDim = null;
+        this._selected = decodeURIComponent(query.supplierId);
+      }
       this._load();
     },
 
@@ -143,7 +149,7 @@ sap.ui.define([
         if (this._groupBy === 'suppliers' || this._drillDim !== null) {
           const extra = this._drillDim !== null ? { [this._groupBy]: [this._drillDim] } : {};
           const p = this._params(extra);
-          const res = await Api.topSuppliers({ ...p, top: 20 });
+          const res = await Api.topSuppliers({ ...p, top: this._selected ? 100 : 20 });
           this._suppliers = res?.value ?? res ?? [];
           this._renderList();
           if (this._selected) {

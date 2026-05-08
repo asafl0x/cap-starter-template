@@ -262,16 +262,6 @@ sap.ui.define([
         ${Lineage.auditCard('kpiSummary')}`;
 
 
-      // Register nav helper (shared across views)
-      window.sl_navTo = (target) => {
-        const router = this.getOwnerComponent().getRouter();
-        const [route, qstr] = target.split('?');
-        const query = {};
-        if (qstr) qstr.split('&').forEach(p => { const [k,v] = p.split('='); query[k] = v; });
-        if (route === 'pomonitor') router.navTo('pomonitor', { '?query': query });
-        else router.navTo(route);
-      };
-
       // Keyboard activation for KPI tiles
       el.querySelectorAll('[role=button]').forEach(t => {
         t.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); t.click(); } });
@@ -329,7 +319,7 @@ sap.ui.define([
       }
       const maxSpend = Number(suppliers[0]?.netAmount || 1);
       const rows = suppliers.map((s, i) => `
-        <tr>
+        <tr class="sl-row-link" onclick="window.sl_navTo('suppliers?supplierId=${encodeURIComponent(s.supplier || '')}')" title="View ${s.supplierName || s.supplier} in Suppliers">
           <td>${i + 1}</td>
           <td style="max-width:160px"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${s.supplierName || s.supplier}">${s.supplierName || s.supplier || '—'}</div></td>
           <td class="sl-amount">${Fmt.compact(s.netAmount, cur)}</td>
@@ -436,7 +426,14 @@ sap.ui.define([
           scales: {
             x: { grid: { color: '#eee' }, ticks: { font: { size: 11 }, callback: v => Fmt.compact(v, '') } },
             y: { grid: { display: false }, ticks: { font: { size: 12 } } }
-          }
+          },
+          onClick: (evt, elements) => {
+            if (elements.length) {
+              const sup = suppliers[elements[0].index];
+              if (sup?.supplier) window.sl_navTo(`suppliers?supplierId=${encodeURIComponent(sup.supplier)}`);
+            }
+          },
+          onHover: (evt, elements) => { evt.native.target.style.cursor = elements.length ? 'pointer' : 'default'; }
         }
       });
     },
@@ -501,10 +498,14 @@ sap.ui.define([
       const total  = rows.reduce((s, r) => s + Number(r.netAmount || 0), 0);
       const maxAmt = Number(rows[0]?.netAmount || 1);
       const dimLabel = TOP_DIMS.find(d => d.key === this._dashTopDim)?.label || this._dashTopDim;
+      const dim = this._dashTopDim;
       const rowsHtml = rows.map((r, i) => {
         const share = total > 0 ? ((Number(r.netAmount) / total) * 100).toFixed(1) : '0.0';
         const bar   = Math.min(100, (Number(r.netAmount) / maxAmt) * 100).toFixed(1);
-        return `<tr>
+        const nav   = dim === 'Supplier'
+          ? `class="sl-row-link" onclick="window.sl_navTo('suppliers?supplierId=${encodeURIComponent(r.dimensionValue || '')}')" title="View in Suppliers"`
+          : `class="sl-row-link" onclick="window.sl_navTo('pomonitor?${encodeURIComponent(dim)}=${encodeURIComponent(r.dimensionValue || '')}')" title="Filter PO Monitor by this ${dimLabel}"`;
+        return `<tr ${nav}>
           <td style="width:36px;color:var(--sl-text-muted);font-size:12px">${i + 1}</td>
           <td><strong>${r.dimensionLabel || r.dimensionValue || '—'}</strong></td>
           <td class="sl-amount">${Fmt.compact(r.netAmount, cur)}</td>

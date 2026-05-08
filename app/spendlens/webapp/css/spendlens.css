@@ -185,6 +185,8 @@
 .sl-table tbody tr:last-child td { border-bottom: none; }
 .sl-table .sl-amount { text-align: right; font-variant-numeric: tabular-nums; }
 .sl-table tbody tr[data-href] { cursor: pointer; }
+.sl-row-link { cursor: pointer; }
+.sl-row-link:hover td { background: var(--sl-brand-light); color: var(--sl-brand-dark); }
 
 /* ── Skeleton / loading ──────────────────────────────────────────────────── */
 .sl-skeleton {
@@ -426,10 +428,9 @@
 .sl-btn-danger:hover { background: var(--sl-error-bg); }
 
 /* ── Header system info ──────────────────────────────────────────────────── */
-.sl-sys-status { margin-right: 4px; }
-/* Text always plain white — no state color, no text-shadow. Icon keeps state color. */
-.sl-sys-status .sapMObjSText,
-.sl-sys-status .sapMObjSNumber { color: #fff !important; font-weight: 500; text-shadow: none !important; }
+.sl-sys-status { margin-right: 4px; gap: 6px; }
+.sl-sys-status .sl-sys-text,
+.sl-sys-text.sapMText { color: #fff !important; font-size: 13px; font-weight: 500; white-space: nowrap; text-shadow: none; }
 .sl-sys-requests { font-size: 12px; color: rgba(255,255,255,.7); margin-right: 8px; white-space: nowrap; }
 
 /* ── Data lineage ────────────────────────────────────────────────────────── */

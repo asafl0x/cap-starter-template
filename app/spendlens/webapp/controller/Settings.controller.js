@@ -42,22 +42,22 @@ sap.ui.define([
 
           <section class="sl-settings-section">
             <div class="sl-settings-section-header">
+              <div class="sl-settings-section-title">Authentication</div>
+              <div class="sl-settings-section-desc">How users authenticate against S/4HANA</div>
+            </div>
+            <div class="sl-settings-section-body">
+              ${this._authFields()}
+            </div>
+          </section>
+
+          <section class="sl-settings-section">
+            <div class="sl-settings-section-header">
               <div class="sl-settings-section-title">System Connection</div>
               <div class="sl-settings-section-desc">S/4HANA destination and OData service path</div>
             </div>
             <div class="sl-settings-section-body">
               ${this._connectionFields()}
               ${this._statusFields()}
-            </div>
-          </section>
-
-          <section class="sl-settings-section">
-            <div class="sl-settings-section-header">
-              <div class="sl-settings-section-title">Authentication</div>
-              <div class="sl-settings-section-desc">How users connect to S/4HANA</div>
-            </div>
-            <div class="sl-settings-section-body">
-              ${this._authFields()}
             </div>
           </section>
 
@@ -294,10 +294,10 @@ sap.ui.define([
         destEl.addEventListener('change', () => {
           const val = destEl.value;
           this._model.setProperty('/destinationName', val);
-          // Auto-fill deep link base URL from destination URL when not already set
+          // Auto-fill deep link base URL from destination URL
           const dests = this._model.getProperty('/destinations') || [];
           const dest  = dests.find(d => d.name === val);
-          if (dest?.url && !this._model.getProperty('/deepLinkBaseUrl')) {
+          if (dest?.url) {
             const deepLinkEl = document.getElementById('sl-deepLinkBaseUrl');
             if (deepLinkEl) deepLinkEl.value = dest.url;
             this._model.setProperty('/deepLinkBaseUrl', dest.url);

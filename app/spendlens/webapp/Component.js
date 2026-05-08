@@ -43,6 +43,7 @@ sap.ui.define([
         requestCountDisplay:   '',
         sysState:              'None',
         sysIcon:               'sap-icon://question-mark',
+        sysIconColor:          'rgba(255,255,255,0.5)',
         sysTooltip:            'Loading system info…',
       }), 'state');
 

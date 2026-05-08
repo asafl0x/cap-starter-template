@@ -50,7 +50,7 @@
         { "name": "dashboard",  "pattern": "",                  "target": "dashboard" },
         { "name": "analytics",  "pattern": "analytics",         "target": "analytics" },
         { "name": "pomonitor",  "pattern": "po-monitor:?query:", "target": "pomonitor" },
-        { "name": "suppliers",  "pattern": "suppliers",         "target": "suppliers" },
+        { "name": "suppliers",  "pattern": "suppliers:?query:", "target": "suppliers" },
         { "name": "alerts",     "pattern": "alerts",            "target": "alerts"    },
         { "name": "settings",   "pattern": "settings",          "target": "settings"  }
       ],

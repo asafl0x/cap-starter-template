@@ -281,7 +281,9 @@ sap.ui.define([
           <td class="sl-po-link-cell">${DeepLinks.poLinkIconSync(r.PurchaseOrder)}</td>
           <td>${Fmt.date(r.PurchaseOrderDate || r.CreationDate)}</td>
           <td title="${r.Supplier}">
-            ${r._supplierName ? `<div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px">${r._supplierName}</div><div style="font-size:10px;color:var(--sl-text-muted)">${r.Supplier}</div>` : (r.Supplier || '—')}
+            ${r.Supplier ? `<span class="sl-sup-link" onclick="window.sl_navTo('suppliers?supplierId=${encodeURIComponent(r.Supplier)}')" title="View ${r._supplierName || r.Supplier} in Suppliers" style="cursor:pointer;color:var(--sl-brand)">
+              ${r._supplierName ? `<span style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px">${r._supplierName}</span><span style="font-size:10px;color:var(--sl-text-muted)">${r.Supplier}</span>` : r.Supplier}
+            </span>` : '—'}
           </td>
           <td>${r.CompanyCode || '—'}</td>
           <td>${r._plants || '—'}</td>

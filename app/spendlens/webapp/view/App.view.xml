@@ -16,9 +16,10 @@
         <Image src="css/2025.1.ASAPIO_Box_150x150.png" class="sl-header-logo" tooltip="ASAPIO"/>
         <Title text="SpendLens" class="sl-brand-title" titleStyle="H5"/>
         <ToolbarSpacer/>
-        <ObjectStatus id="sysStatus" text="{state>/destinationName}"
-          state="{state>/sysState}" icon="{state>/sysIcon}"
-          tooltip="{state>/sysTooltip}" class="sl-sys-status"/>
+        <HBox class="sl-sys-status" alignItems="Center" tooltip="{state>/sysTooltip}">
+          <core:Icon src="{state>/sysIcon}" color="{state>/sysIconColor}" size="1rem"/>
+          <Text text="{state>/destinationName}" class="sl-sys-text"/>
+        </HBox>
         <Button id="btnRefresh" icon="sap-icon://refresh" type="Transparent"
           press=".onRefresh" tooltip="Refresh data from S/4HANA"/>
         <Button id="alertBtn" icon="sap-icon://bell" type="Transparent"
