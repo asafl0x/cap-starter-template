@@ -481,12 +481,14 @@ sap.ui.define([
           <td>${r._currency || r.DocumentCurrency || '—'}</td>
           <td>${r._netAmount != null ? Fmt.compact(r._netAmount, r._currency) : '—'}</td>
           <td><span class="sl-badge ${badge.cls}">${badge.text}</span></td>
+          <td><button class="sl-btn sl-btn-ghost sl-po-nav-btn" title="Open PO details"
+            onclick="window.sl_navTo('pomonitor?po=${encodeURIComponent(r.PurchaseOrder)}')">›</button></td>
         </tr>`;
       }).join('');
       return `
         <div class="sl-table-wrap" style="border:none;border-radius:0">
           <table class="sl-table" aria-label="Purchase orders for supplier">
-            <thead><tr><th>PO Number</th><th>Date</th><th>Purch. Group</th><th>Currency</th><th>Net Amount</th><th>Status</th></tr></thead>
+            <thead><tr><th>PO Number</th><th>Date</th><th>Purch. Group</th><th>Currency</th><th>Net Amount</th><th>Status</th><th></th></tr></thead>
             <tbody>${rowsHtml}</tbody>
           </table>
         </div>`;

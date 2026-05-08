@@ -202,6 +202,12 @@ sap.ui.define([
         { key: 'fullyInvoiced',         label: '% Spend Invoiced',          value: `${(kpi.fullyInvoicedPct || 0).toFixed(1)} %`,           count: 'of total net spend',             prior: prior.fullyInvoicedPct,               cur_raw: kpi.fullyInvoicedPct,               cls: '',                                                                                     nav: 'pomonitor?tab=notInvoiced', deltaMode: 'pp' },
         { key: 'deliveryCompletion',    label: 'Delivery Completion',       value: `${(kpi.deliveryCompletionPct || 0).toFixed(1)} %`,       count: 'of spend delivered',             prior: prior.deliveryCompletionPct,          cur_raw: kpi.deliveryCompletionPct,          cls: kpi.deliveryCompletionPct >= 80 ? 'kpi-success' : kpi.deliveryCompletionPct < 50 ? 'kpi-warning' : '', nav: 'pomonitor', deltaMode: 'pp' },
       ];
+      if ((kpi.capexAmount || 0) + (kpi.opexAmount || 0) > 0) {
+        tiles.push(
+          { key: 'capex', label: 'CapEx Spend',  value: Fmt.compact(kpi.capexAmount, cur),  count: 'capital expenditure', prior: prior.capexAmount, cur_raw: kpi.capexAmount,  cls: '', nav: 'analytics' },
+          { key: 'opex',  label: 'OpEx Spend',   value: Fmt.compact(kpi.opexAmount,  cur),  count: 'operational expenditure', prior: prior.opexAmount,  cur_raw: kpi.opexAmount,   cls: '', nav: 'analytics' }
+        );
+      }
 
       const tileHtml = tiles.map(t => {
         const invertDelta = t.key === 'overduePos' || t.key === 'pendingRelease' || t.key === 'supplierConcentration';

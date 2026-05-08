@@ -13,7 +13,8 @@ sap.ui.define([
     { key: 'MaterialGroup',         label: 'Material Group' },
     { key: 'Plant',                 label: 'Plant' },
     { key: 'PurchasingGroup',       label: 'Purchasing Group' },
-    { key: 'PurchasingOrganization',label: 'Purchasing Org' }
+    { key: 'PurchasingOrganization',label: 'Purchasing Org' },
+    { key: 'CapExOpEx',             label: 'CapEx / OpEx' }
   ];
 
   const CHART_PALETTE = [

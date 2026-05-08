@@ -14,7 +14,8 @@ sap.ui.define([
         directUrl: '', odataPath: '/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001',
         serviceUsername: '', servicePassword: '',
         testStatus: 'untested', testMessage: '', testDuration: 0, destinations: [],
-        enableDeepLinks: false, deepLinkType: 'sapgui', deepLinkBaseUrl: '', sapClient: ''
+        enableDeepLinks: false, deepLinkType: 'sapgui', deepLinkBaseUrl: '', sapClient: '',
+        capexCategories: 'A,P,Q', orgUnitLabels: '{}'
       });
       this.getView().setModel(this._model, 'cfg');
 
@@ -36,6 +37,8 @@ sap.ui.define([
     _renderPage() {
       const el = document.getElementById('sl-card-grid');
       if (!el) { setTimeout(() => this._renderPage(), 80); return; }
+      el.setAttribute('data-sl-settings', '');
+      el.__ctrl = this;
 
       el.innerHTML = `
         <div class="sl-settings-form">
@@ -68,6 +71,26 @@ sap.ui.define([
             </div>
             <div class="sl-settings-section-body">
               ${this._deepLinksFields()}
+            </div>
+          </section>
+
+          <section class="sl-settings-section">
+            <div class="sl-settings-section-header">
+              <div class="sl-settings-section-title">CapEx / OpEx Classification</div>
+              <div class="sl-settings-section-desc">Which AccountAssignmentCategory values are treated as capital expenditure (CapEx). All others are OpEx.</div>
+            </div>
+            <div class="sl-settings-section-body">
+              ${this._capexFields()}
+            </div>
+          </section>
+
+          <section class="sl-settings-section">
+            <div class="sl-settings-section-header">
+              <div class="sl-settings-section-title">Org-Unit Labels</div>
+              <div class="sl-settings-section-desc">Configure display names for Company Codes, Plants, Purchasing Orgs, and Purchasing Groups. ID is shown as secondary text.</div>
+            </div>
+            <div class="sl-settings-section-body">
+              ${this._orgUnitFields()}
             </div>
           </section>
 
@@ -224,6 +247,127 @@ sap.ui.define([
         </div>`;
     },
 
+    _capexFields() {
+      const cats = this._model.getProperty('/capexCategories') || 'A,P,Q';
+      return `
+        <div class="sl-form-row">
+          <div class="sl-form-label">CapEx Categories</div>
+          <div class="sl-form-control">
+            <input id="sl-capexCategories" class="sl-input" type="text" value="${cats}"
+              placeholder="A,P,Q" style="max-width:260px"
+              aria-label="Comma-separated AccountAssignmentCategory codes for CapEx"/>
+            <div class="sl-hint">
+              Comma-separated <code>AccountAssignmentCategory</code> codes classified as CapEx.
+              SAP defaults: <strong>A</strong> (Asset), <strong>P</strong> (WBS/Project), <strong>Q</strong> (Project).
+              All other categories (K=Cost Center, F=Order, blank) are treated as OpEx.
+            </div>
+            <button class="sl-btn sl-btn-ghost" style="margin-top:8px"
+              onclick="document.querySelector('[data-sl-settings]')?.__ctrl?._saveCapex()">
+              Save CapEx Categories
+            </button>
+          </div>
+        </div>`;
+    },
+
+    async _saveCapex() {
+      const val = (document.getElementById('sl-capexCategories')?.value || '').trim();
+      try {
+        await Api.saveConfig({ capexCategories: val });
+        sap.m.MessageToast.show('CapEx categories saved.');
+        this._model.setProperty('/capexCategories', val);
+      } catch (e) { sap.m.MessageToast.show('Save failed: ' + e.message); }
+    },
+
+    _orgUnitFields() {
+      const types = ['CompanyCode','Plant','PurchasingOrganization','PurchasingGroup'];
+      const rows  = this._getOrgLabelRows(this._model.getProperty('/orgUnitLabels'));
+      const rowsHtml = rows.length ? rows.map(r => `
+        <tr>
+          <td>${r.type}</td><td>${r.id}</td><td>${r.name}</td>
+          <td><button class="sl-btn sl-btn-danger" style="font-size:11px;padding:2px 8px"
+            onclick="document.querySelector('[data-sl-settings]').__ctrl._removeOrgLabel('${r.type}','${r.id}')">Remove</button></td>
+        </tr>`).join('') : '<tr><td colspan="4" style="padding:12px;text-align:center;color:var(--sl-text-muted)">No labels configured</td></tr>';
+      return `
+        <div class="sl-table-wrap" style="margin-bottom:16px">
+          <table class="sl-table">
+            <thead><tr><th>Type</th><th>ID</th><th>Display Name</th><th></th></tr></thead>
+            <tbody id="sl-orglabel-body">${rowsHtml}</tbody>
+          </table>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+          <div>
+            <div class="sl-hint" style="margin-bottom:4px">Type</div>
+            <select id="sl-ol-type" class="sl-input" style="height:36px">
+              ${types.map(t => `<option value="${t}">${t}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <div class="sl-hint" style="margin-bottom:4px">ID (e.g. 1000)</div>
+            <input id="sl-ol-id" class="sl-input" type="text" placeholder="1000" style="max-width:120px"/>
+          </div>
+          <div>
+            <div class="sl-hint" style="margin-bottom:4px">Display Name</div>
+            <input id="sl-ol-name" class="sl-input" type="text" placeholder="IDES AG" style="max-width:200px"/>
+          </div>
+          <button class="sl-btn sl-btn-primary"
+            onclick="document.querySelector('[data-sl-settings]').__ctrl._addOrgLabel()">Add</button>
+        </div>`;
+    },
+
+    _getOrgLabelRows(json) {
+      try {
+        const map = json ? JSON.parse(json) : {};
+        const rows = [];
+        for (const [type, entries] of Object.entries(map)) {
+          for (const [id, name] of Object.entries(entries || {})) {
+            rows.push({ type, id, name });
+          }
+        }
+        return rows;
+      } catch { return []; }
+    },
+
+    async _addOrgLabel() {
+      const type = document.getElementById('sl-ol-type')?.value;
+      const id   = (document.getElementById('sl-ol-id')?.value || '').trim();
+      const name = (document.getElementById('sl-ol-name')?.value || '').trim();
+      if (!type || !id || !name) { sap.m.MessageToast.show('Type, ID, and Name are all required.'); return; }
+      try {
+        const cur = JSON.parse(this._model.getProperty('/orgUnitLabels') || '{}');
+        if (!cur[type]) cur[type] = {};
+        cur[type][id] = name;
+        const json = JSON.stringify(cur);
+        await Api.saveConfig({ orgUnitLabels: json });
+        this._model.setProperty('/orgUnitLabels', json);
+        this._refreshOrgLabelTable();
+        sap.m.MessageToast.show('Label saved.');
+      } catch (e) { sap.m.MessageToast.show('Save failed: ' + e.message); }
+    },
+
+    async _removeOrgLabel(type, id) {
+      try {
+        const cur = JSON.parse(this._model.getProperty('/orgUnitLabels') || '{}');
+        if (cur[type]) delete cur[type][id];
+        const json = JSON.stringify(cur);
+        await Api.saveConfig({ orgUnitLabels: json });
+        this._model.setProperty('/orgUnitLabels', json);
+        this._refreshOrgLabelTable();
+        sap.m.MessageToast.show('Label removed.');
+      } catch (e) { sap.m.MessageToast.show('Remove failed: ' + e.message); }
+    },
+
+    _refreshOrgLabelTable() {
+      const tbody = document.getElementById('sl-orglabel-body');
+      if (!tbody) return;
+      const rows = this._getOrgLabelRows(this._model.getProperty('/orgUnitLabels'));
+      tbody.innerHTML = rows.length ? rows.map(r => `
+        <tr>
+          <td>${r.type}</td><td>${r.id}</td><td>${r.name}</td>
+          <td><button class="sl-btn sl-btn-danger" style="font-size:11px;padding:2px 8px"
+            onclick="document.querySelector('[data-sl-settings]').__ctrl._removeOrgLabel('${r.type}','${r.id}')">Remove</button></td>
+        </tr>`).join('') : '<tr><td colspan="4" style="padding:12px;text-align:center;color:var(--sl-text-muted)">No labels configured</td></tr>';
+    },
+
     _statusFields() {
       return `
         <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--sl-border)">
@@ -372,6 +516,8 @@ sap.ui.define([
         this._model.setProperty('/deepLinkType',     data.deepLinkType     || 'sapgui');
         this._model.setProperty('/deepLinkBaseUrl',  data.deepLinkBaseUrl  || '');
         this._model.setProperty('/sapClient',        data.sapClient        || '');
+        this._model.setProperty('/capexCategories',  data.capexCategories  || 'A,P,Q');
+        this._model.setProperty('/orgUnitLabels',    data.orgUnitLabels    || '{}');
         this._syncDomFromModel();
         this._selectAuthTile(data.authMode || 'basic');
         this._updatePasswordToggle(data.authMode || 'basic');

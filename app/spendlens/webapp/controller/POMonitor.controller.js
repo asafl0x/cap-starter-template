@@ -62,6 +62,8 @@ sap.ui.define([
       } else {
         this._drillFilter = null;
       }
+      this._autoOpenPO = query.po || null;
+      if (query.search) this._search = query.search.toLowerCase().trim();
       await this._ensureDom();
       this._renderShell();
       this._load();
@@ -207,6 +209,12 @@ sap.ui.define([
         this._sortRows();
         this._updateTabCounts();
         this._renderTable();
+        if (this._autoOpenPO) {
+          const po = this._autoOpenPO;
+          this._autoOpenPO = null;
+          const rowData = this._allRows.find(r => r.PurchaseOrder === po);
+          this._openDetail(po, rowData);
+        }
       } catch (e) {
         console.error('PO Monitor load failed', e);
         if (tableWrap) tableWrap.innerHTML = `<div class="sl-empty"><div class="sl-empty-icon">⚠</div><div class="sl-empty-title">Load failed</div><div>${e.message}</div></div>`;
@@ -432,44 +440,36 @@ sap.ui.define([
         'Plant','StorageLocation','OrderQuantity','BaseUnit','NetPriceAmount','NetAmount',
         'DocumentCurrency','AccountAssignmentCategory','GoodsReceiptIsExpected',
         'InvoiceIsExpected','IsFinallyInvoiced','IsCompletelyDelivered',
-        'GoodsReceiptLatestCreationDate','IsReturnsItem','ProfitCenter',
-        'PlannedDeliveryDurationInDays'
+        'GoodsReceiptLatestCreationDate','IsReturnsItem','ProfitCenter'
       ].join(',');
       const SELECT_ACCTS = [
         'PurchaseOrder','PurchaseOrderItem','AccountAssignmentNumber',
-        'CostCenter','GLAccount','ProfitCenter','WBSElement','OrderID','Quantity'
+        'CostCenter','GLAccount','ProfitCenter','WBSElement','Quantity'
       ].join(',');
 
-      try {
-        const [itemsResp, acctResp] = await Promise.all([
-          Api.purchaseOrderItems({
-            $filter:  `PurchaseOrder eq '${poNumber}'`,
-            $top:     200,
-            $select:  SELECT_ITEMS,
-            $orderby: 'PurchaseOrderItem asc'
-          }),
-          Api.accountAssignments({
-            $filter: `PurchaseOrder eq '${poNumber}'`,
-            $top:    500,
-            $select: SELECT_ACCTS
-          })
-        ]);
+      const [itemsResp, acctResp] = await Promise.allSettled([
+        Api.purchaseOrderItems({
+          $filter:  `PurchaseOrder eq '${poNumber}'`,
+          $top:     200,
+          $select:  SELECT_ITEMS,
+          $orderby: 'PurchaseOrderItem asc'
+        }),
+        Api.accountAssignments({
+          $filter: `PurchaseOrder eq '${poNumber}'`,
+          $top:    500,
+          $select: SELECT_ACCTS
+        })
+      ]);
 
-        const items = itemsResp?.value ?? [];
-        const accts = acctResp?.value ?? [];
+      const items = itemsResp.status === 'fulfilled' ? (itemsResp.value?.value ?? []) : [];
+      const accts = acctResp.status  === 'fulfilled' ? (acctResp.value?.value  ?? []) : [];
 
-        const body = document.getElementById('sl-po-detail-body');
-        if (body) body.innerHTML = this._renderDetailBody(rowData, items, accts);
-      } catch (e) {
-        console.error('PO detail load failed', e);
-        const body = document.getElementById('sl-po-detail-body');
-        if (body) body.innerHTML = `
-          <div class="sl-empty" style="padding:48px 24px">
-            <div class="sl-empty-icon">⚠</div>
-            <div class="sl-empty-title">Failed to load</div>
-            <div style="margin-top:4px;font-size:12px">${e.message}</div>
-          </div>`;
+      if (itemsResp.status === 'rejected') {
+        console.error('PO items load failed', itemsResp.reason);
       }
+
+      const body = document.getElementById('sl-po-detail-body');
+      if (body) body.innerHTML = this._renderDetailBody(rowData, items, accts);
     },
 
     _renderDetailBody(row, items, accts) {

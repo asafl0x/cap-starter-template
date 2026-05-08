@@ -1,0 +1,76 @@
+sap.ui.define([], function () {
+  'use strict';
+
+  let _map = {};
+
+  /**
+   * Initialise from the AppConfig record returned by Api.getConfig().
+   * orgUnitLabels is a JSON string: { "CompanyCode": {"1000":"IDES AG"}, "Plant": {}, ... }
+   */
+  function init(cfg) {
+    try {
+      _map = (cfg && cfg.orgUnitLabels) ? JSON.parse(cfg.orgUnitLabels) : {};
+    } catch {
+      _map = {};
+    }
+  }
+
+  /** Return the configured label for a given dimension type + ID, or null if not configured. */
+  function get(type, id) {
+    return _map?.[type]?.[String(id)] || null;
+  }
+
+  /** Return "ID – Name" if a label exists, otherwise just "ID". */
+  function display(type, id) {
+    if (id == null || id === '') return '—';
+    const name = get(type, String(id));
+    return name ? `${id} – ${name}` : String(id);
+  }
+
+  /**
+   * Return an HTML snippet showing ID prominently with name as secondary text below.
+   * Falls back to plain display() if no name configured.
+   */
+  function displayHtml(type, id) {
+    if (id == null || id === '') return '—';
+    const name = get(type, String(id));
+    if (!name) return String(id);
+    return `<span>${id}</span><span style="display:block;font-size:10px;color:var(--sl-text-muted)">${name}</span>`;
+  }
+
+  /**
+   * Return all configured entries for a dimension type.
+   * Shape: [{ id, name }, ...]
+   */
+  function list(type) {
+    const entries = _map?.[type] || {};
+    return Object.entries(entries).map(([id, name]) => ({ id, name }));
+  }
+
+  /**
+   * Update a single label entry in memory and return the serialized JSON for saving.
+   * Does NOT persist — caller is responsible for saving via Api.saveConfig({ orgUnitLabels: result }).
+   */
+  function set(type, id, name) {
+    if (!_map[type]) _map[type] = {};
+    if (name) {
+      _map[type][String(id)] = name;
+    } else {
+      delete _map[type][String(id)];
+    }
+    return JSON.stringify(_map);
+  }
+
+  /** Remove all entries for a dimension type. Returns serialized JSON for saving. */
+  function clearType(type) {
+    delete _map[type];
+    return JSON.stringify(_map);
+  }
+
+  /** Raw serialized map for saving to config. */
+  function serialize() {
+    return JSON.stringify(_map);
+  }
+
+  return { init, get, display, displayHtml, list, set, clearType, serialize };
+});

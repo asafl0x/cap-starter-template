@@ -8,8 +8,8 @@ const kpiCache = new NodeCache({ stdTTL: 300, checkperiod: 60 });
 // Config cache: 30-second TTL — short enough to pick up UI changes quickly
 const cfgCache = new NodeCache({ stdTTL: 30, checkperiod: 10 });
 
-// Raw data cache: 15-minute TTL for PO headers (per date range) and items (global).
-// The date range is the leading filter — only fetched once per TTL window.
+// Raw data cache: 24-hour TTL for PO headers (per date range) and items (global).
+// Cache is bypassed by the user-triggered Refresh button (x-spend-refresh header).
 const rawDataCache = new NodeCache({ stdTTL: 86400, checkperiod: 3600 });
 
 // S/4 API request counters — incremented on every actual HTTP call to S/4HANA.
@@ -184,7 +184,7 @@ module.exports = class SpendService extends cds.ApplicationService {
   // ─── Raw data cache helpers ────────────────────────────────────────────────
 
   /**
-   * Fetch PO headers for a date range, caching for 15 min.
+   * Fetch PO headers for a date range, caching for 24 h (user-triggered refresh via x-spend-refresh).
    * Includes _SupplierAddress expand to get OrganizationName1 (supplier name) inline.
    * Only the date range + scope are pushed to S/4 — user-selected dimension filters
    * are applied in-memory so the cached data is reusable across filter changes.
@@ -206,7 +206,7 @@ module.exports = class SpendService extends cds.ApplicationService {
   }
 
   /**
-   * Fetch ALL PO items (no date filter), caching globally for 15 min.
+   * Fetch ALL PO items (no date filter), caching globally for 24 h.
    * Items are scoped in-memory by joining to the PO set from _getRawHeaders.
    * Broad select covers all analytics functions so one fetch serves all callers.
    */
@@ -216,7 +216,7 @@ module.exports = class SpendService extends cds.ApplicationService {
     if (cached && !req.headers?.['x-spend-refresh']) return cached;
 
     const items = await this._fetchAllOdata('PurchaseOrderItem', {
-      $select: 'PurchaseOrder,NetAmount,GrossAmount,DocumentCurrency,InvoiceIsExpected,IsFinallyInvoiced,IsCompletelyDelivered,IsOrderAcknRqd,GoodsReceiptLatestCreationDate,PlannedDeliveryDurationInDays,Plant,MaterialGroup,RequisitionerName,PurchaseOrderItemText',
+      $select: 'PurchaseOrder,NetAmount,GrossAmount,DocumentCurrency,InvoiceIsExpected,IsFinallyInvoiced,IsCompletelyDelivered,IsOrderAcknRqd,GoodsReceiptLatestCreationDate,PlannedDeliveryDurationInDays,Plant,MaterialGroup,RequisitionerName,PurchaseOrderItemText,AccountAssignmentCategory',
     }, 50000);
 
     rawDataCache.set(cacheKey, items);
@@ -404,6 +404,17 @@ module.exports = class SpendService extends cds.ApplicationService {
     const fullyInvoicedPct      = totalNet > 0 ? (invoicedValue  / totalNet) * 100 : 0;
     const deliveryCompletionPct = totalNet > 0 ? (deliveredValue / totalNet) * 100 : 0;
 
+    // CapEx/OpEx classification using AccountAssignmentCategory from items
+    const cfg = await getConfig();
+    const capexSet = new Set((cfg.capexCategories || 'A,P,Q').split(',').map(s => s.trim()).filter(Boolean));
+    let capexAmount = 0, opexAmount = 0;
+    for (const r of filteredItems) {
+      const net = Number(r.NetAmount || 0);
+      const cat = r.AccountAssignmentCategory || '';
+      if (capexSet.has(cat)) capexAmount += net;
+      else opexAmount += net;
+    }
+
     const result = {
       totalNetAmount:           totalNet,
       openPOValue:              openValue,
@@ -421,6 +432,8 @@ module.exports = class SpendService extends cds.ApplicationService {
       supplierConcentrationPct,
       fullyInvoicedPct,
       deliveryCompletionPct,
+      capexAmount,
+      opexAmount,
       currency:                 extra.DocumentCurrency || headerRows[0]?.DocumentCurrency || itemRows[0]?.DocumentCurrency || 'EUR',
     };
 
@@ -453,7 +466,28 @@ module.exports = class SpendService extends cds.ApplicationService {
     const itemsRaw = allItems.filter(i => poSet.has(i.PurchaseOrder));
     const items = this._applyRowFilters(itemsRaw, itemFilters);
 
-    if (headerDims.has(dim)) {
+    if (dim === 'CapExOpEx') {
+      const cfg2 = await getConfig();
+      const capexSet2 = new Set((cfg2.capexCategories || 'A,P,Q').split(',').map(s => s.trim()).filter(Boolean));
+      const groups = {
+        CapEx: { netAmount: 0, pos: new Set(), currency: 'EUR' },
+        OpEx:  { netAmount: 0, pos: new Set(), currency: 'EUR' }
+      };
+      for (const it of items) {
+        const cat = it.AccountAssignmentCategory || '';
+        const key = capexSet2.has(cat) ? 'CapEx' : 'OpEx';
+        groups[key].netAmount += Number(it.NetAmount || 0);
+        groups[key].pos.add(it.PurchaseOrder);
+        groups[key].currency = it.DocumentCurrency || groups[key].currency;
+      }
+      rows = Object.entries(groups).map(([k, v]) => ({
+        dimensionValue: k, dimensionLabel: k,
+        netAmount: v.netAmount, poCount: v.pos.size,
+        currency: extra.DocumentCurrency || v.currency || 'EUR'
+      }));
+      kpiCache.set(cacheKey, rows);
+      return rows;
+    } else if (headerDims.has(dim)) {
       const supNameMap = dim === 'Supplier' ? this._buildSupplierNameMap(headerRows) : new Map();
       const po2dim = new Map(headerRows.map(h => [h.PurchaseOrder, h[dim] || '']));
       const agg = new Map();

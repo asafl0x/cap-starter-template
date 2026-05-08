@@ -48,7 +48,7 @@ Browser (SAPUI5)
 ┌─────────────────────────────────────────────────────┐
 │  CAP Node.js  (BTP Cloud Foundry)                   │
 │                                                     │
-│  SpendService   ── rawDataCache (15 min) ──┐        │
+│  SpendService   ── rawDataCache (24 h) ────┐        │
 │  ConfigService                             │ memory │
 │  AlertService                              │  only  │
 │  AdminService                              │        │
@@ -539,8 +539,8 @@ SpendLens **never persists spend data**. The local database (SQLite in dev, SAP 
 
 | Cache | TTL | Scope | Contents |
 |---|---|---|---|
-| `rawDataCache` (headers) | 15 min | Per user + date range | Raw PO header rows from S/4HANA |
-| `rawDataCache` (items) | 24 h | Global | Raw PO item rows (all time) |
+| `rawDataCache` (headers) | 24 h | Per user + date range | Raw PO header rows from S/4HANA (bypassed by Refresh button) |
+| `rawDataCache` (items) | 24 h | Global | Raw PO item rows (all time, bypassed by Refresh button) |
 | `kpiCache` | 5 min | Per user + filter hash | Aggregated KPI/analytics results |
 | `cfgCache` | 30 s | Global | AppConfig row |
 

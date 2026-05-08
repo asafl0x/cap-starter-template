@@ -20,6 +20,10 @@
           <core:Icon src="{state>/sysIcon}" color="{state>/sysIconColor}" size="1rem"/>
           <Text text="{state>/destinationName}" class="sl-sys-text"/>
         </HBox>
+        <SearchField id="globalSearchInput" placeholder="Search POs…" width="220px"
+          visible="false" search=".onGlobalSearch" class="sl-header-search"/>
+        <Button icon="sap-icon://search" type="Transparent" press=".onToggleSearch"
+          tooltip="Search purchase orders"/>
         <Button id="btnRefresh" icon="sap-icon://refresh" type="Transparent"
           press=".onRefresh" tooltip="Refresh data from S/4HANA"/>
         <Button id="alertBtn" icon="sap-icon://bell" type="Transparent"

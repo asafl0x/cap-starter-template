@@ -21,11 +21,16 @@ sap.ui.define([
   return Controller.extend('spendlens.app.controller.Alerts', {
 
     onInit() {
-      this._loading  = false;
-      this._saving   = false;
-      this._alerts   = [];
+      this._loading   = false;
+      this._saving    = false;
+      this._alerts    = [];
+      this._pollTimer = null;
       const router = this.getOwnerComponent().getRouter();
       router.getRoute('alerts').attachPatternMatched(this._onMatched, this);
+    },
+
+    onExit() {
+      this._stopPolling();
     },
 
     async _onMatched() {
@@ -102,6 +107,10 @@ sap.ui.define([
               <label class="sl-label" for="sl-al-email">Notify Email (optional)</label>
               <input id="sl-al-email" class="sl-input" type="email" placeholder="you@company.com"/>
             </div>
+            <div class="sl-field">
+              <label class="sl-label" for="sl-al-interval">Auto-Refresh Interval (minutes, 0 = manual only)</label>
+              <input id="sl-al-interval" class="sl-input" type="number" min="0" step="15" placeholder="0"/>
+            </div>
             <div style="display:flex;gap:8px;margin-top:20px;justify-content:flex-end">
               <button class="sl-btn sl-btn-ghost" onclick="document.querySelector('[data-sl-alerts]').__ctrl._closeDialog()">Cancel</button>
               <button class="sl-btn sl-btn-primary" onclick="document.querySelector('[data-sl-alerts]').__ctrl._saveAlert()">Save Alert</button>
@@ -135,6 +144,7 @@ sap.ui.define([
 
     _renderAlertCards(alerts) {
       this._alerts = alerts;
+      this._startPolling();
       const grid = document.getElementById('sl-alerts-grid');
       if (!grid) return;
       if (!alerts.length) {
@@ -208,7 +218,7 @@ sap.ui.define([
     _showCreateDialog() {
       this._editingId = null;
       document.getElementById('sl-alert-dialog-title').textContent = 'New Alert';
-      ['sl-al-label','sl-al-dim','sl-al-dimval','sl-al-metric','sl-al-threshold','sl-al-currency','sl-al-email']
+      ['sl-al-label','sl-al-dim','sl-al-dimval','sl-al-metric','sl-al-threshold','sl-al-currency','sl-al-email','sl-al-interval']
         .forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
       document.getElementById('sl-al-dim').value    = '';
       document.getElementById('sl-al-metric').value = 'totalNetAmount';
@@ -229,6 +239,7 @@ sap.ui.define([
         set('sl-al-threshold', a.threshold);
         set('sl-al-currency', a.currency || 'EUR');
         set('sl-al-email',    a.notifyEmail);
+        set('sl-al-interval', a.refreshIntervalMinutes || 0);
       }
       document.getElementById('sl-alert-dialog').style.display = 'flex';
       document.getElementById('sl-al-label').focus();
@@ -251,6 +262,9 @@ sap.ui.define([
       if (saveBtn) saveBtn.disabled = true;
       this._saving = true;
 
+      const intervalRaw = parseInt(document.getElementById('sl-al-interval')?.value || '0', 10) || 0;
+      const refreshIntervalMinutes = intervalRaw > 0 ? Math.max(15, intervalRaw) : 0;
+
       const body = {
         label,
         metric,
@@ -261,7 +275,8 @@ sap.ui.define([
         notifyEmail:    document.getElementById('sl-al-email')?.value    || null,
         period:         'MTD',
         dateField:      'CreationDate',
-        isActive:       true
+        isActive:       true,
+        refreshIntervalMinutes
       };
 
       try {
@@ -297,6 +312,24 @@ sap.ui.define([
       } catch (e) {
         sap.m.MessageToast.show('Delete failed: ' + e.message);
       }
+    },
+
+    _startPolling() {
+      this._stopPolling();
+      const minInterval = this._alerts
+        .filter(a => a.isActive && a.refreshIntervalMinutes > 0)
+        .reduce((min, a) => Math.min(min, a.refreshIntervalMinutes), Infinity);
+      if (!isFinite(minInterval)) return;
+      this._pollTimer = setInterval(async () => {
+        Api.setForceRefresh();
+        try { await Api.evaluateAlerts(); } catch {}
+        this._load();
+        sap.ui.getCore().getEventBus().publish('spendlens', 'alertCountChanged');
+      }, minInterval * 60000);
+    },
+
+    _stopPolling() {
+      if (this._pollTimer) { clearInterval(this._pollTimer); this._pollTimer = null; }
     },
 
     async _evaluate() {

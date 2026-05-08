@@ -139,6 +139,8 @@ service SpendService {
     supplierConcentrationPct: Decimal(5,2);
     fullyInvoicedPct        : Decimal(5,2);
     deliveryCompletionPct   : Decimal(5,2);
+    capexAmount             : Decimal(18,2);
+    opexAmount              : Decimal(18,2);
     currency                : String(5);
   }
 

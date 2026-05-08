@@ -109,6 +109,24 @@ sap.ui.define([
       this.getOwnerComponent().getRouter().navTo('alerts');
     },
 
+    onToggleSearch() {
+      const inp = this.byId('globalSearchInput');
+      if (!inp) return;
+      const visible = !inp.getVisible();
+      inp.setVisible(visible);
+      if (visible) {
+        setTimeout(() => inp.focus(), 50);
+      }
+    },
+
+    onGlobalSearch(evt) {
+      const q = (evt.getParameter('query') || this.byId('globalSearchInput')?.getValue() || '').trim();
+      if (!q) return;
+      this.byId('globalSearchInput').setVisible(false);
+      const router = this.getOwnerComponent().getRouter();
+      router.navTo('pomonitor', { '?query': { search: q } });
+    },
+
     // ── Filter values ─────────────────────────────────────────────────────────
 
     async _loadFilterValues() {

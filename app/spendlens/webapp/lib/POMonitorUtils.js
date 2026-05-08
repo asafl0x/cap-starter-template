@@ -110,10 +110,16 @@
     if (search) {
       const q = search.toLowerCase();
       filtered = filtered.filter(r =>
-        (r.PurchaseOrder  || '').toLowerCase().includes(q) ||
-        (r.Supplier       || '').toLowerCase().includes(q) ||
-        (r._supplierName  || '').toLowerCase().includes(q) ||
-        (r._description   || '').toLowerCase().includes(q)
+        (r.PurchaseOrder          || '').toLowerCase().includes(q) ||
+        (r.Supplier               || '').toLowerCase().includes(q) ||
+        (r._supplierName          || '').toLowerCase().includes(q) ||
+        (r._description           || '').toLowerCase().includes(q) ||
+        (r.CompanyCode            || '').toLowerCase().includes(q) ||
+        (r.PurchasingGroup        || '').toLowerCase().includes(q) ||
+        (r.PurchasingOrganization || '').toLowerCase().includes(q) ||
+        (r._plants                || '').toLowerCase().includes(q) ||
+        (r._materialGroups        || '').toLowerCase().includes(q) ||
+        (r.CreatedByUser          || '').toLowerCase().includes(q)
       );
     }
     return filtered;

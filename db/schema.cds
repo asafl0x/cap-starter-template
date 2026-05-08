@@ -47,6 +47,8 @@ entity SpendAlert : cuid, managed {
   isTriggered    : Boolean default false; // currently above threshold
   lastEvaluated  : DateTime;
   lastTriggered  : DateTime;
+  // Auto-refresh: 0 = manual only; minimum 15 when > 0
+  refreshIntervalMinutes : Integer default 0;
   // Notification
   notifyEmail    : String(200);
   // Who created (for basic/principal modes: SAP user ID; for service mode: AppUser.ID)
@@ -102,4 +104,8 @@ entity AppConfig {
   deepLinkType        : String(10) default 'sapgui';  // 'sapgui' | 'fiori'
   deepLinkBaseUrl     : String(500);   // SAP GUI for HTML or Fiori Launchpad base URL
   sapClient           : String(5);     // SAP client number — appended as ?sap-client=
+  // CapEx/OpEx classification: comma-separated AccountAssignmentCategory values treated as CapEx
+  capexCategories     : String(200) default 'A,P,Q';
+  // Org-unit label map: JSON { "CompanyCode": {"1000":"IDES AG"}, "Plant": {}, ... }
+  orgUnitLabels       : String(5000);
 }

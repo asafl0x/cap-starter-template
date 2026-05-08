@@ -314,4 +314,57 @@ describe('filterRows', () => {
     expect(result).toHaveLength(1);
     expect(result[0].PurchaseOrder).toBe('PO5');
   });
+
+  // ── Extended search field coverage ────────────────────────────────────────
+
+  const extRows = [
+    { PurchaseOrder: 'PO10', Supplier: 'S010', _supplierName: 'ACME Corp', _description: 'Office Supplies', CompanyCode: '1000', PurchasingGroup: 'GRP01', PurchasingOrganization: 'EURP', _plants: '0001, 0002', _materialGroups: 'MG001', CreatedByUser: 'john.doe', _isOverdue: false, _isUnack: false, ReleaseIsNotCompleted: false, _isFinallyInvoiced: true, PurchasingProcessingStatus: '' },
+    { PurchaseOrder: 'PO11', Supplier: 'S011', _supplierName: 'Beta GmbH',  _description: 'IT Equipment',   CompanyCode: '2000', PurchasingGroup: 'GRP02', PurchasingOrganization: 'AMER', _plants: '0003',       _materialGroups: 'MG002', CreatedByUser: 'jane.smith', _isOverdue: false, _isUnack: false, ReleaseIsNotCompleted: false, _isFinallyInvoiced: true, PurchasingProcessingStatus: '' },
+  ];
+
+  test('search matches CompanyCode', () => {
+    const result = filterRows(extRows, 'all', '2000');
+    expect(result).toHaveLength(1);
+    expect(result[0].PurchaseOrder).toBe('PO11');
+  });
+
+  test('search matches PurchasingGroup', () => {
+    const result = filterRows(extRows, 'all', 'grp01');
+    expect(result).toHaveLength(1);
+    expect(result[0].PurchaseOrder).toBe('PO10');
+  });
+
+  test('search matches PurchasingOrganization', () => {
+    const result = filterRows(extRows, 'all', 'amer');
+    expect(result).toHaveLength(1);
+    expect(result[0].PurchaseOrder).toBe('PO11');
+  });
+
+  test('search matches _plants', () => {
+    const result = filterRows(extRows, 'all', '0003');
+    expect(result).toHaveLength(1);
+    expect(result[0].PurchaseOrder).toBe('PO11');
+  });
+
+  test('search matches _materialGroups', () => {
+    const result = filterRows(extRows, 'all', 'mg001');
+    expect(result).toHaveLength(1);
+    expect(result[0].PurchaseOrder).toBe('PO10');
+  });
+
+  test('search matches CreatedByUser', () => {
+    const result = filterRows(extRows, 'all', 'jane.smith');
+    expect(result).toHaveLength(1);
+    expect(result[0].PurchaseOrder).toBe('PO11');
+  });
+
+  test('search is case-insensitive across all extended fields', () => {
+    expect(filterRows(extRows, 'all', 'ACME')).toHaveLength(1);
+    expect(filterRows(extRows, 'all', 'EURP')).toHaveLength(1);
+    expect(filterRows(extRows, 'all', 'JOHN.DOE')).toHaveLength(1);
+  });
+
+  test('search returning no matches gives empty array', () => {
+    expect(filterRows(extRows, 'all', 'nonexistent-xyz')).toHaveLength(0);
+  });
 });

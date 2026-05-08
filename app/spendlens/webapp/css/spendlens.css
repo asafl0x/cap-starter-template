@@ -728,6 +728,8 @@
 /* ── PO Detail panel ─────────────────────────────────────────────────────── */
 .sl-po-row { cursor: pointer; }
 .sl-po-row:hover td { background: var(--sl-brand-light) !important; color: var(--sl-brand-dark); }
+.sl-po-nav-btn { padding: 2px 8px !important; font-size: 16px; line-height: 1; min-width: 0; }
+.sl-header-search { margin: 0 4px; }
 .sl-po-detail-overlay {
   position: fixed; inset: 0; background: rgba(0,0,0,.3); z-index: 900;
   animation: sl-fade-in .18s ease;
