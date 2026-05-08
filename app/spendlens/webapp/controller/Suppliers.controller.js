@@ -323,7 +323,7 @@ sap.ui.define([
             </div>
 
             <div class="sl-card">
-              <div class="sl-card-header"><div class="sl-card-title">Recent Purchase Orders ${Lineage.infoBtn('poList')}</div></div>
+              <div class="sl-card-header"><div class="sl-card-title">Recent Purchase Orders ${Lineage.infoBtn('poMonitor')}</div></div>
               <div class="sl-card-body" style="padding:0">${this._renderPOTable(recentPOs)}</div>
             </div>
 

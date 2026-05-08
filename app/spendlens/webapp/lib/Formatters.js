@@ -1,17 +1,24 @@
 sap.ui.define([], function () {
   'use strict';
 
+  // Locale follows the user's browser/OS setting (navigator.language).
+  // Falls back to 'de-DE' in non-browser environments (e.g. unit tests).
+  let _locale = (typeof navigator !== 'undefined' && navigator.language) ? navigator.language : 'de-DE';
+
+  /** Override the formatting locale. Useful for testing or explicit user preference. */
+  function setLocale(loc) { if (loc) _locale = loc; }
+
   function currency(value, cur, decimals = 0) {
     if (value == null || isNaN(value)) return '—';
     const n = Number(value);
     const c = cur || 'EUR';
     try {
-      return new Intl.NumberFormat('de-DE', {
+      return new Intl.NumberFormat(_locale, {
         style: 'currency', currency: c,
         minimumFractionDigits: decimals, maximumFractionDigits: decimals
       }).format(n);
     } catch {
-      return `${n.toLocaleString('de-DE', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })} ${c}`;
+      return `${n.toLocaleString(_locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })} ${c}`;
     }
   }
 
@@ -26,7 +33,7 @@ sap.ui.define([], function () {
 
   function number(value, decimals = 0) {
     if (value == null || isNaN(value)) return '—';
-    return Number(value).toLocaleString('de-DE', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    return Number(value).toLocaleString(_locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
   }
 
   function percent(value, decimals = 1) {
@@ -36,9 +43,9 @@ sap.ui.define([], function () {
 
   function date(value) {
     if (!value) return '—';
-    const d = new Date(value);
+    const d = new Date(value + (value.length === 10 ? 'T00:00:00' : ''));
     if (isNaN(d)) return value;
-    return d.toLocaleDateString('de-DE');
+    return d.toLocaleDateString(_locale, { year: 'numeric', month: '2-digit', day: '2-digit' });
   }
 
   function relativeDate(value) {
@@ -97,5 +104,5 @@ sap.ui.define([], function () {
     return `NET${d}`;
   }
 
-  return { currency, compact, number, percent, date, relativeDate, delta, deltaBadge, poStatusBadge, paymentTerms };
+  return { currency, compact, number, percent, date, relativeDate, delta, deltaBadge, poStatusBadge, paymentTerms, setLocale };
 });

@@ -127,10 +127,11 @@ describe('date', () => {
     expect(Fmt.date(null)).toBe('—');
   });
 
-  test('formats a valid ISO date string', () => {
+  test('formats a valid ISO date string (locale-aware, de-DE fallback in Node)', () => {
     const r = Fmt.date('2025-06-15');
-    // de-DE: "15.6.2025" or "15.06.2025"; en-US: "6/15/2025"
-    expect(r).toMatch(/15[./]0?6[./]2025|6\/15\/2025/);
+    // In Node.js navigator is absent → falls back to de-DE → 15.06.2025
+    // In browser: follows navigator.language (de-DE: 15.06.2025, en-US: 06/15/2025)
+    expect(r).toMatch(/15[./]06[./]2025|06\/15\/2025/);
   });
 
   test('returns input string for invalid dates', () => {
