@@ -2,8 +2,9 @@ sap.ui.define([
   'sap/ui/core/mvc/Controller',
   'sap/ui/model/json/JSONModel',
   'spendlens/app/lib/ApiClient',
-  'spendlens/app/lib/DeepLinks'
-], function (Controller, JSONModel, Api, DeepLinks) {
+  'spendlens/app/lib/DeepLinks',
+  'spendlens/app/lib/Labels'
+], function (Controller, JSONModel, Api, DeepLinks, Labels) {
   'use strict';
 
   return Controller.extend('spendlens.app.controller.Settings', {
@@ -54,9 +55,12 @@ sap.ui.define([
           </section>
 
           <section class="sl-settings-section">
-            <div class="sl-settings-section-header">
-              <div class="sl-settings-section-title">System Connection</div>
-              <div class="sl-settings-section-desc">S/4HANA destination and OData service path</div>
+            <div class="sl-settings-section-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+              <div>
+                <div class="sl-settings-section-title">System Connection</div>
+                <div class="sl-settings-section-desc">S/4HANA destination and OData service path</div>
+              </div>
+              <span id="sl-conn-status-badge" class="sl-badge sl-badge-neutral">Not tested</span>
             </div>
             <div class="sl-settings-section-body">
               ${this._connectionFields()}
@@ -339,6 +343,7 @@ sap.ui.define([
         const json = JSON.stringify(cur);
         await Api.saveConfig({ orgUnitLabels: json });
         this._model.setProperty('/orgUnitLabels', json);
+        Labels.init({ orgUnitLabels: json });
         this._refreshOrgLabelTable();
         sap.m.MessageToast.show('Label saved.');
       } catch (e) { sap.m.MessageToast.show('Save failed: ' + e.message); }
@@ -351,6 +356,7 @@ sap.ui.define([
         const json = JSON.stringify(cur);
         await Api.saveConfig({ orgUnitLabels: json });
         this._model.setProperty('/orgUnitLabels', json);
+        Labels.init({ orgUnitLabels: json });
         this._refreshOrgLabelTable();
         sap.m.MessageToast.show('Label removed.');
       } catch (e) { sap.m.MessageToast.show('Remove failed: ' + e.message); }
@@ -518,6 +524,7 @@ sap.ui.define([
         this._model.setProperty('/sapClient',        data.sapClient        || '');
         this._model.setProperty('/capexCategories',  data.capexCategories  || 'A,P,Q');
         this._model.setProperty('/orgUnitLabels',    data.orgUnitLabels    || '{}');
+        Labels.init(data);
         this._syncDomFromModel();
         this._selectAuthTile(data.authMode || 'basic');
         this._updatePasswordToggle(data.authMode || 'basic');
@@ -613,6 +620,13 @@ sap.ui.define([
       if (s('sl-info-tested')) s('sl-info-tested').textContent = testedAt ? new Date(testedAt).toLocaleString() : 'Never';
       if (s('sl-info-ms'))     s('sl-info-ms').textContent     = durationMs ? `${durationMs} ms` : '—';
       if (s('sl-info-sys'))    s('sl-info-sys').textContent    = systemInfo || '—';
+      const badge = document.getElementById('sl-conn-status-badge');
+      if (badge) {
+        const cls  = { ok:'sl-badge-success', error:'sl-badge-error', testing:'sl-badge-info', untested:'sl-badge-neutral' };
+        const text = { ok:'✓ Connected', error:'✗ Error', testing:'⏳ Testing…', untested:'Not tested' };
+        badge.className   = `sl-badge ${cls[status] || 'sl-badge-neutral'}`;
+        badge.textContent = text[status] || status;
+      }
     },
 
     _showMsg(strip, type, text) {

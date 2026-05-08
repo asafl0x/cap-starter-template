@@ -5,8 +5,9 @@ sap.ui.define([
   'spendlens/app/lib/DataLineage',
   'spendlens/app/lib/DeepLinks',
   'spendlens/app/lib/FilterUtils',
-  'spendlens/app/lib/POMonitorUtils'
-], function (Controller, Api, Fmt, Lineage, DeepLinks, FilterUtils, POMonitorUtils) {
+  'spendlens/app/lib/POMonitorUtils',
+  'spendlens/app/lib/Labels'
+], function (Controller, Api, Fmt, Lineage, DeepLinks, FilterUtils, POMonitorUtils, Labels) {
   'use strict';
 
   const TABS = [
@@ -296,7 +297,7 @@ sap.ui.define([
               ${r._supplierName ? `<span style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px">${r._supplierName}</span><span style="font-size:10px;color:var(--sl-text-muted)">${r.Supplier}</span>` : r.Supplier}
             </span>` : '—'}
           </td>
-          <td>${r.CompanyCode || '—'}</td>
+          <td>${Labels.display('CompanyCode', r.CompanyCode)}</td>
           <td>${r._plants || '—'}</td>
           <td>${r._materialGroups || '—'}</td>
           <td class="sl-amount">${Fmt.compact(r._netAmount, r._currency)}</td>
@@ -505,9 +506,9 @@ sap.ui.define([
           <div class="sl-po-detail-grid">
             <div class="sl-po-detail-kv"><span>Net Amount</span><strong>${Fmt.compact(row?._netAmount, row?._currency)}</strong></div>
             <div class="sl-po-detail-kv"><span>Payment Terms</span><strong>${Fmt.paymentTerms(row?.NetPaymentDays)}</strong></div>
-            <div class="sl-po-detail-kv"><span>Company Code</span><strong>${row?.CompanyCode || '—'}</strong></div>
-            <div class="sl-po-detail-kv"><span>Purch. Org</span><strong>${row?.PurchasingOrganization || '—'}</strong></div>
-            <div class="sl-po-detail-kv"><span>Purch. Group</span><strong>${row?.PurchasingGroup || '—'}</strong></div>
+            <div class="sl-po-detail-kv"><span>Company Code</span><strong>${Labels.display('CompanyCode', row?.CompanyCode)}</strong></div>
+            <div class="sl-po-detail-kv"><span>Purch. Org</span><strong>${Labels.display('PurchasingOrganization', row?.PurchasingOrganization)}</strong></div>
+            <div class="sl-po-detail-kv"><span>Purch. Group</span><strong>${Labels.display('PurchasingGroup', row?.PurchasingGroup)}</strong></div>
             <div class="sl-po-detail-kv"><span>PO Type</span><strong>${row?.PurchaseOrderType || '—'}</strong></div>
             <div class="sl-po-detail-kv"><span>GR Deadline</span><strong>${row?._grlcDate ? Fmt.date(row._grlcDate) : '—'}</strong></div>
             <div class="sl-po-detail-kv"><span>Cash Discount</span><strong>${discount}</strong></div>

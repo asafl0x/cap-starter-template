@@ -2,8 +2,9 @@ sap.ui.define([
   'sap/ui/core/mvc/Controller',
   'sap/ui/core/ListItem',
   'spendlens/app/lib/DateHelper',
-  'spendlens/app/lib/ApiClient'
-], function (Controller, ListItem, DateHelper, Api) {
+  'spendlens/app/lib/ApiClient',
+  'spendlens/app/lib/Labels'
+], function (Controller, ListItem, DateHelper, Api, Labels) {
   'use strict';
 
   const DIM_LABELS = {
@@ -62,6 +63,7 @@ sap.ui.define([
       this._updateFilterToggleBtn();
       this._loadFilterValues();
       this._loadSystemInfo();
+      this._initLabels();
     },
 
     // ── Routing ──────────────────────────────────────────────────────────────
@@ -380,6 +382,15 @@ sap.ui.define([
       this._renderFilterChips();
       this._updateFilterToggleBtn();
       this._fireFiltersChanged();
+    },
+
+    async _initLabels() {
+      try {
+        const cfg = await Api.getConfig();
+        Labels.init(cfg);
+      } catch (e) {
+        console.warn('Labels init failed', e);
+      }
     },
 
     // ── System info ───────────────────────────────────────────────────────────
