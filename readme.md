@@ -1,449 +1,563 @@
 # SpendLens
 
-**Procurement Spend Intelligence for SAP S/4HANA**
-
-A zero-config CAP Node.js application that gives CPOs, CFOs and Procurement Managers real-time spend visibility and alerting — powered exclusively by the SAP Purchase Order OData v4 API (`API_PURCHASEORDER_2`). No S/4HANA customising, no BW queries, no complex report configuration.
+Procurement spend intelligence for SAP S/4HANA. A CAP Node.js application that proxies and visualises Purchase Order data from S/4HANA's `API_PURCHASEORDER_2` OData v4 service.
 
 ---
 
-## Contents
+## Table of Contents
 
-1. [Architecture Overview](#architecture-overview)
-2. [Prerequisites](#prerequisites)
-3. [S/4HANA Backend Setup](#s4hana-backend-setup)
-4. [BTP Setup (Production)](#btp-setup-production)
-5. [Local Development Setup](#local-development-setup)
+1. [Quick Start](#quick-start)
+2. [Architecture Overview](#architecture-overview)
+3. [Prerequisites](#prerequisites)
+4. [Local Development](#local-development)
+5. [S/4HANA API Connection](#s4hana-api-connection)
 6. [Authentication Modes](#authentication-modes)
-7. [Connection Setup UI](#connection-setup-ui)
-8. [Running the App](#running-the-app)
-9. [Project Structure](#project-structure)
-10. [KPI Reference](#kpi-reference)
-11. [Alert System](#alert-system)
-12. [Deployment (BTP CF)](#deployment-btp-cf)
-13. [Troubleshooting](#troubleshooting)
+7. [User Roles & Authorization](#user-roles--authorization)
+8. [User Management (Admin UI)](#user-management-admin-ui)
+9. [Deployment to BTP](#deployment-to-btp)
+10. [Services & API Reference](#services--api-reference)
+11. [Frontend Views](#frontend-views)
+12. [Data Sources](#data-sources)
+13. [Data Storage & Caching](#data-storage--caching)
+14. [Running Tests](#running-tests)
+
+---
+
+## Quick Start
+
+```bash
+git clone <repo>
+cd cap-spend-app
+npm install
+
+# Create your local S/4HANA connection file (see S/4HANA API Connection below)
+# Then start with hot-reload:
+cds watch
+```
+
+Open **http://localhost:4004/app/spendlens** — no login required in dev mode.
 
 ---
 
 ## Architecture Overview
 
 ```
-Browser (SAPUI5 Freestyle)
-        │
-        ▼
-CAP Node.js (BTP Cloud Foundry)
-  ├── SpendService     → aggregation, KPIs, caching
-  ├── AlertService     → threshold alerts, polling
-  └── ConfigService    → connection & auth setup
-        │
-        ▼ BTP Destination: S4D_PP
-        │
-        ▼
-SAP S/4HANA (on-premise or Cloud PE)
-  └── API_PURCHASEORDER_2  (OData v4)
-      /sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001
+Browser (SAPUI5)
+      │  AJAX — OData v4 functions
+      ▼
+┌─────────────────────────────────────────────────────┐
+│  CAP Node.js  (BTP Cloud Foundry)                   │
+│                                                     │
+│  SpendService   ── rawDataCache (15 min) ──┐        │
+│  ConfigService                             │ memory │
+│  AlertService                              │  only  │
+│  AdminService                              │        │
+│       │ OData v4 / HTTP                    │        │
+└───────┼────────────────────────────────────┘        │
+        │                                             │
+        ▼                             ┌───────────────┘
+  S/4HANA On-Premise              Only on cache miss
+  API_PURCHASEORDER_2
 ```
 
-**Key design principles:**
-- All aggregation (`$apply groupby/aggregate`) runs inside S/4HANA — no full dataset is loaded into CAP
-- Server-side pagination (`$top`/`$skip`) for list views — works with 100k+ PO environments
-- 5-minute in-memory cache keyed by `{user, filterHash}` to reduce S/4HANA load
-- Three auth modes without code changes — configured via the built-in Settings UI
+SpendLens acts **purely as a proxy and aggregation layer**. No spend data is ever written to the local database. All analytics are computed in Node.js memory from raw PO data fetched live from S/4HANA.
 
 ---
 
 ## Prerequisites
 
-| Requirement | Version |
+### For local development
+
+| Requirement | Notes |
 |---|---|
-| Node.js | ≥ 20 LTS (24.x tested) |
-| npm | ≥ 10 |
-| @sap/cds-dk | ≥ 9.8 (`npm i -g @sap/cds-dk`) |
-| SAP S/4HANA | On-premise 2022+ or S/4HANA Cloud PE 2025.001+ |
-| SAP BTP Subaccount | Required for production (Cloud Foundry runtime) |
-| SAP BTP Destination Service | Required for production |
-| SAP BTP XSUAA | Required for production auth |
+| Node.js ≥ 18 | |
+| `@sap/cds-dk` v9 | `npm i -g @sap/cds-dk` |
+| Access to an S/4HANA system | On-premise or BTP-connected |
 
----
+### For BTP deployment
 
-## S/4HANA Backend Setup
-
-### Step 1 — Activate the ICF Service Node
-
-The OData v4 Purchase Order API must be active in the SAP ICF (Internet Communication Framework).
-
-1. Log on to your S/4HANA system as a Basis administrator.
-2. Run transaction **SICF**.
-3. Navigate to the service path:
-   ```
-   /sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001
-   ```
-   Shortcut: In SICF, use **Edit → Find Service** and search for `api_purchaseorder_2`.
-4. Right-click the service node → **Activate Service**.
-5. Confirm the activation dialog.
-
-> **On-premise only:** If you are on a system without the A2X service variant, check for the SRVD framework activation under `/sap/opu/odata4`. Contact your Basis team if the path does not exist — a support package may be needed.
-
-### Step 2 — Verify the Service is Reachable
-
-Open a browser and navigate to:
-```
-http://<your-host>:<port>/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001/$metadata
-```
-You should receive an XML metadata document. If you get a 403, the service is active but your user lacks authorisation (see Step 3).
-
-**Example (local test system):**
-```
-http://s4hana01.asapio.lokal:50000/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001/$metadata
-```
-
-### Step 3 — Assign Authorizations to the Connecting User
-
-The SAP user connecting to the API needs the following authorization objects:
-
-| Object | Field | Value |
-|---|---|---|
-| `M_BEST_BSA` | BSART | `*` (all PO document types) |
-| `M_BEST_EKG` | EKGRP | `*` or specific purchasing groups |
-| `M_BEST_EKO` | EKORG | `*` or specific purchasing orgs |
-| `M_BEST_WRK` | WERKS | `*` or specific plants |
-
-**Recommended approach:** Assign the role `SAP_MM_PO_DISPLAY` (display-only) to the connecting user. This role grants read access to all purchase order data without write privileges.
-
-For the **service user mode**, create a dedicated RFC/dialog user (e.g., `SRV_SPENDLENS`) with the display role only — never use an admin account.
-
-### Step 4 — (Optional) Configure Cloud Connector
-
-If your S/4HANA system is on-premise and SpendLens runs on SAP BTP Cloud Foundry, you need the **SAP BTP Cloud Connector** to bridge the two networks.
-
-1. Install the Cloud Connector on a machine in the same network as your S/4HANA system.
-2. In the Cloud Connector Admin UI (`https://localhost:8443`), log on and connect to your BTP subaccount.
-3. Add a **System Mapping**:
-   - Internal Host: `s4hana01.asapio.lokal`
-   - Internal Port: `50000`
-   - Virtual Host: `s4hana01` (used in the BTP destination)
-   - Virtual Port: `50000`
-   - Protocol: HTTP
-4. Add a **Resource** for the path `/sap/opu/odata4/` with **Path and All Sub-paths** access.
-
----
-
-## BTP Setup (Production)
-
-### Create the Destination `S4D_PP`
-
-In your BTP Cockpit → **Connectivity → Destinations → New Destination**:
-
-**For Basic Authentication:**
-```
-Name:            S4D_PP
-Type:            HTTP
-URL:             http://s4hana01:50000
-ProxyType:       OnPremise
-Authentication:  BasicAuthentication
-User:            <SAP_USER>
-Password:        <SAP_PASSWORD>
-```
-
-**For Principal Propagation:**
-```
-Name:            S4D_PP
-Type:            HTTP
-URL:             http://s4hana01:50000
-ProxyType:       OnPremise
-Authentication:  PrincipalPropagation
-```
-> Requires Trust Configuration between BTP and the S/4HANA Identity Provider.
-
-**For Service User (technical user):**
-```
-Name:            S4D_PP
-Type:            HTTP
-URL:             http://s4hana01:50000
-ProxyType:       OnPremise
-Authentication:  BasicAuthentication
-User:            SRV_SPENDLENS
-Password:        <SERVICE_PASSWORD>
-```
-
-**Additional Properties (all modes):**
-
-| Property | Value |
+| Requirement | Notes |
 |---|---|
-| `sap-client` | `100` (your SAP client number) |
-| `sap-language` | `EN` |
-| `HTML5.DynamicDestination` | `true` |
-| `WebIDEEnabled` | `true` |
-
-### Create XSUAA Service Instance
-
-```bash
-cf create-service xsuaa application spendlens-xsuaa -c xs-security.json
-```
-
-### Create Destination Service Instance
-
-```bash
-cf create-service destination lite spendlens-dest
-```
+| SAP BTP subaccount | Cloud Foundry environment enabled |
+| Cloud Foundry CLI (`cf`) | With MTA plugin: `cf install-plugin multiapps` |
+| SAP HANA Cloud instance | In the same subaccount/space |
+| BTP Destination Service | For S/4HANA connectivity |
+| BTP XSUAA service | For authentication (created automatically via `mta.yaml`) |
 
 ---
 
-## Local Development Setup
+## Local Development
 
-### 1. Clone and Install
+### 1. Install dependencies
 
 ```bash
-git clone <repo-url>
-cd cap-spend-app
 npm install
 ```
 
-### 2. Configure Local Destination
+### 2. Create `default-env.json`
 
-Edit `default-env.json` (already gitignored via `default-*.json`):
+Create `default-env.json` in the project root (gitignored). This file supplies the S/4HANA destination for hybrid mode:
 
 ```json
 {
   "destinations": [
     {
-      "name": "S4D_PP",
-      "url": "http://s4hana01.asapio.lokal:50000",
-      "username": "YOUR_SAP_USERNAME",
-      "password": "YOUR_SAP_PASSWORD",
-      "authentication": "BasicAuthentication",
-      "proxyType": "OnPremise"
+      "name": "S4D",
+      "url": "https://<s4hana-host>:<port>",
+      "username": "<sap-username>",
+      "password": "<sap-password>",
+      "authentication": "BasicAuthentication"
     }
-  ],
-  "VCAP_SERVICES": {}
+  ]
 }
 ```
 
-> **Never commit this file.** It is covered by `.gitignore` via `default-*.json`.
+Replace `<s4hana-host>`, `<port>`, `<sap-username>`, and `<sap-password>` with your system values. The username needs S/4HANA authorizations as described in [S/4HANA API Connection](#s4hana-api-connection).
 
-### 3. Start the Development Server
+### 3. Start the application
 
 ```bash
-npm run dev
+# Pure mock mode — no S/4HANA connection required
+cds watch
+
+# Hybrid mode — connects to real S/4HANA via default-env.json
+cds watch --profile hybrid
 ```
 
-The CAP server starts on **http://localhost:4004**.
+App URL: **http://localhost:4004/app/spendlens**
+
+> In `cds watch` mode, all authentication (`@requires`) annotations are bypassed — every endpoint is accessible without credentials.
+
+### 4. Available commands
+
+```bash
+npm test                   # Run all unit tests (no S/4 connection needed)
+npm run test:e2e           # Playwright end-to-end tests (requires running server)
+npm run test:e2e:ui        # Playwright UI mode
+```
+
+---
+
+## S/4HANA API Connection
+
+SpendLens reads purchase order data from the standard S/4HANA OData v4 service:
+
+```
+/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001
+```
+
+### Required S/4HANA authorizations
+
+The connecting SAP user (technical service user or end user depending on auth mode) needs the following **authorization objects**:
+
+| Authorization Object | Field | Value | Purpose |
+|---|---|---|---|
+| `M_BEST_BSA` | `BSART` | `*` | Purchase Order document type |
+| `M_BEST_EKG` | `EKGRP` | `*` | Purchasing group |
+| `M_BEST_EKO` | `EKORG` | `*` | Purchasing organisation |
+| `M_BEST_WRK` | `WERKS` | `*` | Plant |
+| `S_SERVICE` | `SRV_NAME` | `API_PURCHASEORDER_2_0001` | API access |
+| `S_SCOPE` | `SCOPE_ID` | `PURCHASEORDER_0001` | OData scope (S/4HANA 2021+) |
+
+> Restrict `*` (all values) to specific org units (CompanyCode, Plant, etc.) if you want to limit data scope at the SAP authorization level. SpendLens also supports its own org-unit scoping at the application layer (see [User Roles & Authorization](#user-roles--authorization)).
+
+**Minimum S/4HANA release:** OP 1909 / CE 2011 (API_PURCHASEORDER_2 availability).
+
+### BTP Destination setup
+
+In production, SpendLens connects to S/4HANA via a **BTP Destination**. Configure the destination in BTP Cockpit → Connectivity → Destinations:
+
+| Property | Value |
+|---|---|
+| Name | `S4D_PP` (default — configurable in SpendLens Settings) |
+| Type | `HTTP` |
+| URL | `https://<s4hana-host>:<port>` |
+| Proxy Type | `OnPremise` (for on-premise via Cloud Connector) or `Internet` |
+| Authentication | See [Authentication Modes](#authentication-modes) |
+
+For on-premise S/4HANA, you also need a **Cloud Connector** configured to expose the S/4HANA host and the OData service path.
+
+### Connection test
+
+After configuring the destination, use **Settings → Test Connection** in SpendLens to verify connectivity. The test calls `$metadata` on the OData service and reports the HTTP response code and response time.
 
 ---
 
 ## Authentication Modes
 
-SpendLens supports three authentication modes, configurable at runtime via the **Connection Setup UI** — no code changes or restarts required.
+SpendLens supports three modes for authenticating the S/4HANA connection. Choose the mode in **Settings → Authentication** (saved to the database; takes effect immediately without restart).
 
-| Mode | How it works | When to use |
+### Mode 1: Basic / Per-User Credentials
+
+Each SpendLens user provides their own SAP username and password. These are forwarded to S/4HANA via the BTP Destination.
+
+**BTP Destination configuration:**
+
+```
+Authentication: BasicAuthentication
+User: (leave empty — forwarded from the browser session)
+Password: (leave empty)
+```
+
+**When to use:** Simple deployments, development, or when every user already has their own SAP account and the organisation allows direct SAP credential input.
+
+**Limitation:** Users must enter their SAP password in the browser. Not suitable for SSO environments.
+
+---
+
+### Mode 2: Principal Propagation (SSO)
+
+The user's BTP identity is forwarded transparently to S/4HANA via SAP's Principal Propagation. No SAP credentials are entered by the user.
+
+**BTP Destination configuration:**
+
+```
+Authentication: PrincipalPropagation
+Proxy Type: OnPremise
+```
+
+**Additional setup required:**
+- Cloud Connector must be configured with **System Mapping** with Principal Propagation enabled
+- The BTP subaccount's trust configuration must be set up with the S/4HANA system
+- S/4HANA users must exist in the SAP system with matching email/login attributes
+
+**When to use:** Production BTP deployments with a corporate identity provider. Recommended for enterprise rollouts.
+
+---
+
+### Mode 3: Shared Service Account
+
+A single fixed SAP technical user connects on behalf of all SpendLens users. The username and password are stored encrypted (`AES-256-GCM`) in the SpendLens database.
+
+**BTP Destination configuration:**
+
+```
+Authentication: BasicAuthentication
+User: <technical-user>
+Password: <technical-password>
+```
+
+**When to use:** Shared dashboard deployments (e.g. a display screen in a warehouse), or when a single read-only service user is provisioned and org-unit scoping is configured at the SpendLens application layer.
+
+**Org-unit scoping:** In service account mode, each SpendLens user can be restricted to specific org units (CompanyCode, Plant, PurchasingOrganization). These restrictions are injected as `$filter` into every S/4HANA call — users cannot retrieve data outside their configured scope even if the technical user has broad authorizations.
+
+---
+
+## User Roles & Authorization
+
+SpendLens has two independent authorization layers depending on the deployment mode.
+
+### Layer 1: BTP XSUAA Roles (production BTP deployments)
+
+In production (`auth: xsuaa`), BTP XSUAA validates the JWT on every request. Two role collections are pre-defined:
+
+| BTP Role Collection | Included Scopes | Can do |
 |---|---|---|
-| **Basic Auth** | Each user enters their own SAP username and password when connecting. Credentials are forwarded to S/4HANA via the destination. Not stored in the app. | Development, small teams with existing SAP accounts |
-| **Principal Propagation** | BTP SSO — the user's identity is forwarded to S/4HANA transparently. Requires Trust Configuration between BTP and S/4HANA IDP. | Production with BTP Identity Authentication Service |
-| **Service User** | A single technical SAP user connects on behalf of all app users. SpendLens manages its own users, roles, and org-unit scoping. | Shared deployments, customers without direct SAP logins |
+| **SpendLens Viewer** | `View` | Access all dashboards, analytics, PO Monitor, Suppliers, Alerts (read) |
+| **SpendLens Administrator** | `View` + `Admin` | All of the above + Settings, User Management, connection test |
 
-### Service User — Built-in Roles
+#### Assigning roles in BTP Cockpit
 
-When using Service User mode, SpendLens manages its own user store:
+1. Open **BTP Cockpit → Subaccount → Security → Role Collections**
+2. Find `SpendLens Viewer` or `SpendLens Administrator`
+3. Click the role collection → **Edit → Users tab → Add User**
+4. Enter the user's email and identity provider
+5. Save — the user's next login will pick up the new role
 
-| Role | Permissions |
-|---|---|
-| `SpendAdmin` | Full access — manage users, roles, alerts, configuration |
-| `SpendManager` | Read all spend data — create and manage own alerts — can be scoped to specific CompanyCode / Plant |
-| `SpendViewer` | Read-only — view dashboards and alerts — no config access |
+> Roles are enforced by CAP's built-in XSUAA integration. The `@requires` annotations in `srv/*.cds` map directly to these scopes: `SpendService` and `AlertService` require `authenticated-user`; `ConfigService` write operations and `AdminService` require the `Admin` scope.
 
-Org-unit scoping: A `SpendManager` can be restricted to one or more `CompanyCode`, `Plant`, or `PurchasingOrg` values. Users can never see data outside their assigned scope — the restriction is injected as a mandatory OData `$filter` at the service layer.
+#### Service-level authorization summary
 
----
-
-## Connection Setup UI
-
-After starting the app, open the settings page at:
-
-```
-http://localhost:4004/config/webapp/index.html
-```
-
-The setup UI has three sections:
-
-1. **System Connection** — destination name, optional direct URL, OData path
-2. **Authentication** — select auth mode; enter service user credentials if applicable
-3. **Connection Status** — test the live connection, see response time and system info
-
-Click **Test Connection** to verify access before saving. The result (including HTTP response time) is stored in the database and shown in the status card.
-
-Click **Save Configuration** to persist. The spend services pick up the new config within 30 seconds (cache TTL).
-
----
-
-## Running the App
-
-| URL | Description |
-|---|---|
-| `http://localhost:4004/config/webapp/index.html` | Connection & Auth Setup |
-| `http://localhost:4004/spend-cockpit/webapp/index.html` | Main Dashboard (Phase 2) |
-| `http://localhost:4004/spend/` | SpendService OData endpoint |
-| `http://localhost:4004/config/` | ConfigService OData endpoint |
-| `http://localhost:4004/alerts/` | AlertService OData endpoint |
-
----
-
-## Project Structure
-
-```
-cap-spend-app/
-│
-├── app/
-│   ├── config/webapp/              # Connection & Auth setup UI (SAPUI5 Freestyle)
-│   │   ├── index.html
-│   │   ├── manifest.json
-│   │   ├── Component.js
-│   │   ├── css/settings.css
-│   │   ├── view/Settings.view.xml
-│   │   └── controller/Settings.controller.js
-│   │
-│   └── spend-cockpit/              # Main dashboard (SAPUI5 Freestyle — Phase 2)
-│
-├── db/
-│   ├── schema.cds                  # AppUser, AppRole, AppUserScope,
-│   │                               # SpendAlert, SpendAlertHistory,
-│   │                               # AppConfig, AppSession
-│   └── undeploy.json
-│
-├── srv/
-│   ├── external/
-│   │   └── API_PURCHASEORDER_2.cds # Focused OData v4 entity model (PO header + item)
-│   │
-│   ├── spend-service.cds           # SpendService: KPI functions + entity projections
-│   ├── spend-service.js            # Handler: $apply delegation, cache, scope injection
-│   │
-│   ├── alert-service.cds           # AlertService: CRUD + EvaluateAlerts action
-│   ├── alert-service.js            # Handler: evaluation engine, polling, email stub
-│   │
-│   ├── config-service.cds          # ConfigService: AppConfig CRUD + TestConnection
-│   └── config-service.js           # Handler: HTTP probe, password masking
-│
-├── .cdsrc.json                     # CDS configuration (SQLite dev, HANA prod)
-├── default-env.json                # LOCAL DEV ONLY — gitignored — destination credentials
-├── xs-security.json                # XSUAA config (auto-generated by cds init)
-├── OP_PURCHASEORDER_0001.json      # Original SAP Purchase Order OpenAPI v4 spec
-└── package.json
-```
-
----
-
-## KPI Reference
-
-All KPIs are computed from OData v4 `$apply` aggregation queries — S/4HANA does the math.
-
-| KPI | API Fields Used | Entity |
+| CAP Service | Endpoint | Requires |
 |---|---|---|
-| Total Committed Spend | `NetAmount` (sum) | `PurchaseOrderItem` |
-| Open PO Value | `NetAmount` where `IsFinallyInvoiced = false` | `PurchaseOrderItem` |
-| Pending Release Value | `NetAmount` where `ReleaseIsNotCompleted = true` | `PurchaseOrder` |
-| Outstanding Invoice Exposure | `NetAmount` where `InvoiceIsExpected AND NOT IsFinallyInvoiced` | `PurchaseOrderItem` |
-| Cash Discount Opportunity | `NetAmount × CashDiscount1Percent / 100` | `PurchaseOrder` |
-| Down Payment Exposure | `DownPaymentAmount` (sum) | `PurchaseOrder` |
-| Overdue PO Count/Value | `PurchaseOrderDate + PlannedDeliveryDurationInDays < today AND NOT IsCompletelyDelivered` | `PurchaseOrderItem` |
-| Unacknowledged POs | Count where `IsOrderAcknRqd = true` | `PurchaseOrderItem` |
-| Spend by Dimension | Grouped `NetAmount` by CompanyCode / Plant / Supplier / MaterialGroup / PurchasingOrg | `PurchaseOrderItem` |
-| Monthly Trend | `groupby((year(CreationDate), month(CreationDate)), aggregate(NetAmount))` | `PurchaseOrderItem` |
-| Top Suppliers | `groupby((Supplier), aggregate(NetAmount)) orderby NetAmount desc top 20` | `PurchaseOrderItem` |
-
-**Date range defaults:** Last 3 months rolling. Reference date: `CreationDate` (toggle to `LastChangeDateTime`).
-
-**Org filter dimensions:** CompanyCode → PurchasingOrganization → PurchasingGroup → Plant → ProfitCenter
+| `SpendService /spend` | All functions | `authenticated-user` |
+| `AlertService /alerts` | All CRUD + actions | `authenticated-user` |
+| `ConfigService /config` | Config READ | `authenticated-user` |
+| `ConfigService /config` | Config WRITE, TestConnection, ListDestinations | `Admin` scope |
+| `AdminService /admin` | All endpoints | `Admin` scope |
 
 ---
 
-## Alert System
+### Layer 2: SpendLens App Users (service account mode only)
 
-Alerts evaluate the same KPI aggregations and fire when a threshold is breached.
+When `authMode = service`, SpendLens maintains its own user table (`AppUser`). Users log in with SpendLens credentials rather than SAP accounts. Managed via the **Admin UI** (see below).
 
-### Defining an Alert (via API)
+| SpendLens Role | Description |
+|---|---|
+| `SpendAdmin` | Full application access — can change configuration, manage alerts, manage users |
+| `SpendManager` | Can create and manage alerts; cannot access Settings or User Management |
+| `SpendViewer` | Read-only access to all dashboards and analytics |
+
+Each role assignment can optionally include **org-unit scopes** that restrict which SAP data the user sees:
+
+| Scope dimension | Example value | Effect |
+|---|---|---|
+| `CompanyCode` | `1000` | User only sees POs for company code 1000 |
+| `Plant` | `0603` | User only sees POs for plant 0603 |
+| `PurchasingOrganization` | `EURP` | User only sees POs for purchasing org EURP |
+
+Multiple scopes are combined with AND logic. An empty scope list means the user sees all data the technical service account can access.
+
+---
+
+## User Management (Admin UI)
+
+Navigate to **Users** (bottom of the side navigation) to manage application users.
+
+> The Users view is only functional in **service account mode** (`authMode = service`). In basic or principal propagation mode, it shows an informational banner and the user table is empty — user access is managed via SAP/BTP directly.
+
+### Creating a user
+
+1. Click **+ Add User**
+2. Enter: **Username** (required), **Password** (min 8 characters), **Display Name**, **Email**, **Role**
+3. Click **Create**
+
+The password is hashed with `scrypt` (Node.js built-in `crypto` — no third-party library) and stored in `AppUser.passwordHash`. Plaintext is never persisted.
+
+### Assigning roles
+
+1. Click **🎭 Roles** on the user row
+2. Select a role (`SpendAdmin`, `SpendManager`, or `SpendViewer`)
+3. Optionally add an org-unit scope: select a dimension (CompanyCode / Plant / PurchasingOrganization) and enter the value
+4. Click **Add Role**
+
+A user can hold multiple roles. The most permissive role applies.
+
+### Resetting a password
+
+Click **🔑 Password** on the user row, enter and confirm the new password, click **Set Password**.
+
+### Deactivating a user
+
+Click the **Active** badge in the Status column. The badge toggles to **Inactive** and the user can no longer log in. Reactivate by clicking the badge again.
+
+### Deleting a user
+
+Click **🗑** on the user row. Deletion is permanent and removes all role and scope assignments for that user.
+
+---
+
+## Deployment to BTP
+
+### 1. Prerequisites check
+
+```bash
+cf login -a https://api.cf.<region>.hana.ondemand.com
+cf target -o <your-org> -s <your-space>
+```
+
+Verify you have at least one of each:
+- SAP HANA Cloud service instance (plan `hdi-shared`)
+- BTP Destination Service instance (plan `lite`)
+
+### 2. Configure `xs-security.json`
+
+The `xs-security.json` file in the project root defines the XSUAA application. The `xsappname` must be unique within your BTP subaccount. Edit it if needed:
 
 ```json
-POST /alerts/Alerts
 {
-  "dimension":      "Plant",
-  "dimensionValue": "0603",
-  "metric":         "NetAmount",
-  "threshold":      1000000,
-  "currency":       "EUR",
-  "period":         "MTD",
-  "dateField":      "CreationDate",
-  "label":          "Plant 0603 monthly spend limit",
-  "notifyEmail":    "cpo@company.com"
+  "xsappname": "cap-spend-app",
+  "tenant-mode": "dedicated",
+  ...
 }
 ```
 
-### Period Codes
-
-| Code | Meaning |
-|---|---|
-| `MTD` | Month-to-date (1st of current month to today) |
-| `QTD` | Quarter-to-date (1st of current quarter to today) |
-| `YTD` | Year-to-date (Jan 1 to today) |
-| `ROLLING90D` | Rolling last 90 days |
-
-### Evaluation
-
-- Triggered on every dashboard load
-- Background polling every 15 minutes (configurable via `SPEND_ALERT_POLL_MS` env var)
-- Alert evaluation reuses the 5-minute KPI cache — no extra S/4HANA calls when cache is warm
-- Each breach is logged in `SpendAlertHistory`
-- Email notifications: configure `notifyEmail` in the alert definition
-
----
-
-## Deployment (BTP CF)
-
-### Build
+### 3. Build and deploy
 
 ```bash
-npm run build           # cds build → gen/
-mbt build               # requires MTA Build Tool: npm i -g mbt
+# Install MTA build tool (once)
+npm install -g mbt
+
+# Build the MTA archive
+mbt build
+
+# Deploy (creates/updates all BTP services automatically)
+cf deploy mta_archives/cap-spend-app_3.9.2.mtar
 ```
 
-### Deploy
+The `mta.yaml` binds three services automatically:
+- `cap-spend-app-auth` — XSUAA (created from `xs-security.json`)
+- `cap-spend-app-db` — SAP HANA HDI container
+- `cap-spend-app-destination` — BTP Destination Service
 
-```bash
-cf login -a <api-endpoint> -o <org> -s <space>
-cf deploy mta_archives/<app>.mtar
+### 4. Configure the S/4HANA destination
+
+After deployment, create the destination in BTP Cockpit → Connectivity → Destinations:
+
+```
+Name:             S4D_PP
+Type:             HTTP
+URL:              https://<s4hana-host>:<port>
+Proxy Type:       OnPremise    (or Internet for cloud)
+Authentication:   PrincipalPropagation   (or BasicAuthentication)
 ```
 
-### Environment Variables
+### 5. First login — assign Admin role
+
+After the app is deployed and accessible:
+
+1. Open the app URL (available in the BTP Cockpit under your CF application)
+2. You will be prompted to log in with your BTP identity provider
+3. If you see a `403 Forbidden` error, assign yourself the **SpendLens Administrator** role collection in BTP Cockpit → Security → Role Collections
+4. Log out and log in again for the role to take effect
+
+### 6. Configure the connection in SpendLens
+
+1. Navigate to **Settings**
+2. Under **System Connection**, select the `S4D_PP` destination from the dropdown
+3. Select the **Authentication** mode that matches your BTP Destination configuration
+4. Click **Test Connection** to verify
+5. Click **Save Configuration**
+
+### Environment variables (optional overrides)
 
 | Variable | Default | Description |
 |---|---|---|
-| `SPEND_ALERT_POLL_MS` | `900000` | Alert polling interval in ms (min 60000) |
-| `NODE_ENV` | `development` | Set to `production` for HANA + XSUAA |
+| `SPEND_AUTH_MODE` | (from DB) | Override auth mode: `basic`, `principal`, or `service` |
+| `PORT` | `4004` | HTTP port |
 
 ---
 
-## Troubleshooting
+## Services & API Reference
 
-### HTTP 403 on $metadata
+All services are OData v4. In development, available at `http://localhost:4004`.
 
-Your SAP user lacks the `M_BEST_BSA` authorization. Assign role `SAP_MM_PO_DISPLAY` or contact your SAP Basis team.
+### SpendService (`/spend`) — `@requires: authenticated-user`
 
-### HTTP 404 on Service Path
+| Endpoint | Type | Description |
+|---|---|---|
+| `KpiSummary(dateFrom, dateTo, dateField, filters)` | Function | 12 KPI aggregates (total spend, open PO value, overdue, pending release, etc.) |
+| `SpendByDimension(dimension, dateFrom, ...)` | Function | Net spend grouped by one dimension |
+| `SpendTrend(dateFrom, dateTo, ...)` | Function | Monthly spend totals |
+| `TopSuppliers(dateFrom, dateTo, top, ...)` | Function | Top N suppliers by spend |
+| `FilterValues(dateFrom, dateTo, dateField)` | Function | Available filter dropdown values for the selected date range |
+| `ExportPOItems(dateFrom, ..., maxRows)` | Function | CSV export of PO items |
+| `POMonitorRows(dateFrom, ..., filters)` | Function | Merged PO header + item rows for the PO Monitor table |
+| `SystemInfo()` | Function | Destination status + API call counters |
+| `PurchaseOrders` | Entity | Pass-through read of S/4 PO headers |
+| `PurchaseOrderItems` | Entity | Pass-through read of S/4 PO items |
 
-The ICF node is not active. Run SICF → find `api_purchaseorder_2` → activate service.
+**Function parameter encoding (OData v4 path parameters):**
 
-### "No URL available" in Connection Test
+```
+/spend/KpiSummary(dateFrom=2025-01-01,dateTo=2025-03-31,dateField='CreationDate',filters='')
+```
 
-Either the BTP destination `S4D_PP` is not configured, or no **Direct URL** is set. Check `default-env.json` (local dev) or the BTP Cockpit destination configuration (production).
+Date parameters use bare `YYYY-MM-DD` format. String parameters are single-quoted with internal `'` escaped as `''`.
 
-### $apply Returns Empty Results
+### ConfigService (`/config`) — Admin write
 
-Not all S/4HANA versions support `$apply` on all entity sets. Minimum required: S/4HANA on-premise 2022 FPS01 or S/4HANA Cloud PE 2025.001. Check the CAP server logs — if the query is rejected by S/4HANA, a fallback to client-side aggregation may be needed.
+| Endpoint | Type | Access | Description |
+|---|---|---|---|
+| `Config` | Entity | READ: all / WRITE: Admin | Connection settings singleton |
+| `TestConnection(...)` | Action | Admin | Validates S/4HANA connectivity |
+| `ListDestinations()` | Action | Admin | Returns available BTP destinations |
 
-### Cloud Connector: "Could not reach internal system"
+### AlertService (`/alerts`) — `@requires: authenticated-user`
 
-- Verify the Cloud Connector is running and connected to your BTP subaccount
-- Confirm the System Mapping includes the correct internal host and port
-- Check that the Resource path `/sap/opu/odata4/` is mapped with **Path and All Sub-paths**
-- Test from the Cloud Connector host: `curl http://s4hana01.asapio.lokal:50000/sap/opu/odata4/.../$metadata`
+| Endpoint | Type | Description |
+|---|---|---|
+| `Alerts` | Entity (CRUD) | Threshold alert definitions |
+| `AlertHistory` | Entity (read) | Breach log |
+| `EvaluateAlerts()` | Action | Manually trigger alert evaluation |
+| `DismissAlert(alertId)` | Action | Reset triggered alert |
 
-### Cache Issues (stale data after config change)
+### AdminService (`/admin`) — `@requires: Admin`
 
-Config cache TTL is 30 seconds. KPI cache TTL is 5 minutes. To force an immediate refresh, include header `x-spend-refresh: true` in your request, or restart the CAP server in dev mode.
+| Endpoint | Type | Description |
+|---|---|---|
+| `Users` | Entity (CRUD) | Application users (service auth mode) |
+| `Roles` | Entity (CRUD) | Role assignments per user |
+| `Scopes` | Entity (CRUD) | Org-unit scopes per role |
+| `CreateUser(username, password, ...)` | Action | Create user with hashed password |
+| `SetPassword(userId, password)` | Action | Reset password |
+
+---
+
+## Frontend Views
+
+| View | Route | Description |
+|---|---|---|
+| Dashboard | `/` | 13 KPI tiles with delta vs. prior period; spend trend chart; top suppliers chart + table; Spend Rankings (top N by any dimension). All tiles and chart bars are drilldown links. |
+| Analytics | `#analytics` | Spend by any dimension with optional prior-period compare. Chart bars and table rows drill through to PO Monitor (non-supplier) or Suppliers view. |
+| PO Monitor | `#po-monitor` | Full PO list with tabs (All / Overdue / Pending Release / Unacknowledged / Blocked / Not Invoiced); sort; pagination; CSV export. Supplier names link to Suppliers view. |
+| Suppliers | `#suppliers` | Top suppliers ranked by spend. Supplier detail: spend trend, KPIs, recent POs, profile metrics (first PO date, avg annual spend, on-time delivery). |
+| Alerts | `#alerts` | Threshold alert CRUD; breach history log. |
+| Settings | `#settings` | Authentication mode, system connection, deep link config. |
+| Users | `#admin` | Application user management (service auth mode). |
+
+**Shared filter bar** (visible on all views except Settings, Alerts, Users):
+- Date range preset selector or custom from/to dates
+- Date field: Creation Date or PO Date
+- Dimension filters: Company Code, Plant, Purchasing Org, Purchasing Group, Material Group, PO Type, Supplier, Requestor
+- Active filters shown as removable chips
+- Named filter presets (saved to `localStorage`)
+
+**Drilldown navigation:** All clickable elements navigate contextually:
+- KPI tiles → PO Monitor with matching tab pre-selected
+- Top Suppliers chart bars / table rows → Suppliers view with supplier pre-selected
+- Analytics table rows (Supplier dimension) → Suppliers view
+- Analytics table rows (other dimensions) → PO Monitor filtered by that dimension
+- Spend Rankings rows → Suppliers (Supplier) or PO Monitor (other dims)
+- PO Monitor supplier names → Suppliers view
+
+**Export:** Every view has a ⎙ Print button (browser print/PDF). Dashboard and Analytics additionally offer ↓ PPTX (PptxGenJS — generates a slide deck with KPI tiles, charts as images, and detail tables).
+
+---
+
+## Data Sources
+
+### S/4HANA OData v4 — API_PURCHASEORDER_2
+
+| Entity | Fields Fetched | Purpose |
+|---|---|---|
+| `PurchaseOrder` | `PurchaseOrder`, `CreationDate`, `LastChangeDateTime`, `CompanyCode`, `PurchasingOrganization`, `PurchasingGroup`, `Supplier`, `PurchaseOrderType`, `ReleaseIsNotCompleted`, `DocumentCurrency`, `CashDiscount1Percent`, `CashDiscount1Days`, `NetPaymentDays` | KPIs, trends, analytics, filter values |
+| `PurchaseOrder/_SupplierAddress` | `OrganizationName1` | Supplier display names (inline expand — no extra API call) |
+| `PurchaseOrderItem` | `PurchaseOrder`, `NetAmount`, `GrossAmount`, `DocumentCurrency`, `InvoiceIsExpected`, `IsFinallyInvoiced`, `IsCompletelyDelivered`, `IsOrderAcknRqd`, `GoodsReceiptLatestCreationDate`, `Plant`, `MaterialGroup`, `RequisitionerName`, `PurchaseOrderItemText` | KPI aggregations, PO Monitor item data |
+
+SpendLens does **not** access: FI/CO entities, MM material master, HR data, contracts, scheduling agreements, or any SAP module outside of MM/Purchasing.
+
+---
+
+## Data Storage & Caching
+
+### What is stored in the database
+
+SpendLens **never persists spend data**. The local database (SQLite in dev, SAP HANA Cloud in production) stores only:
+
+| Entity | Purpose | Sensitive? |
+|---|---|---|
+| `AppConfig` | Connection settings, auth mode, destination name, encrypted service password | `servicePassword` — AES-256-GCM encrypted |
+| `AppUser` | App users (service auth mode only) | `passwordHash` — scrypt hash, not reversible |
+| `AppUserRole` | Role assignments | No |
+| `AppUserScope` | Org-unit scope restrictions | Dimension values only (e.g. `CompanyCode=1000`) |
+| `SpendAlert` | Alert threshold definitions | `threshold` value — no actual spend amounts |
+| `SpendAlertHistory` | Breach log: actual KPI value at evaluation time | `actualValue` at breach (single decimal number) |
+| `AppSession` | Short-lived session tokens (service auth mode) | `ipAddress` |
+
+### In-memory caches
+
+| Cache | TTL | Scope | Contents |
+|---|---|---|---|
+| `rawDataCache` (headers) | 15 min | Per user + date range | Raw PO header rows from S/4HANA |
+| `rawDataCache` (items) | 24 h | Global | Raw PO item rows (all time) |
+| `kpiCache` | 5 min | Per user + filter hash | Aggregated KPI/analytics results |
+| `cfgCache` | 30 s | Global | AppConfig row |
+
+All caches are in-process memory — lost on restart or redeployment. Bypass with the **⟳ Refresh** button in the header (sends `x-spend-refresh: true` header).
+
+---
+
+## Running Tests
+
+```bash
+npm test                                           # All unit tests (~69)
+npx jest test/spend-service-filters.test.js        # Filter/aggregation logic
+npx jest test/date-helper.test.js                  # Date preset resolution
+npx jest test/filter-utils.test.js                 # Frontend filter utilities
+
+npm run test:e2e                                   # Playwright E2E (requires: cds watch running)
+npm run test:e2e:ui                                # Playwright UI mode (interactive)
+```
+
+Unit tests require no CDS runtime, database, or network connection. E2E tests run against a live local server with mocked API responses.
