@@ -2,10 +2,11 @@ using { SpendAlert, SpendAlertHistory } from '../db/schema';
 
 /**
  * Alert management and evaluation service.
- * SpendAdmin and SpendManager roles can create/edit alerts.
- * SpendViewer can only read alerts (not modify).
+ * All authenticated users can read and manage their own alerts.
+ * @requires 'authenticated-user' — XSUAA-enforced in production.
  */
 @path: '/alerts'
+@requires: 'authenticated-user'
 service AlertService {
 
   // Full CRUD for alert definitions

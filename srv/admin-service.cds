@@ -2,10 +2,11 @@ using { AppUser, AppUserRole, AppUserScope } from '../db/schema';
 
 /**
  * Admin service — user management for service-auth mode.
- * In basic/principal mode, users are managed via SAP or BTP; this service is still
- * accessible to read the (empty) user list and see the current auth mode.
+ * Restricted to SpendLens Admin role in production (XSUAA).
+ * In dev mode all endpoints are accessible without auth.
  */
 @path: '/admin'
+@requires: 'Admin'
 service AdminService {
 
   entity Users as projection on AppUser {

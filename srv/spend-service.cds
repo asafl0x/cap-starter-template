@@ -3,8 +3,10 @@ using { API_PURCHASEORDER_2 as PO } from './external/API_PURCHASEORDER_2';
  * SpendLens read-only service.
  * All monetary KPIs are sourced from S/4HANA via the S4D_PP destination.
  * Aggregation is delegated to S/4HANA via OData $apply — CAP only acts as proxy + cache.
+ * @requires 'authenticated-user' — enforced by XSUAA in production; open in dev mode.
  */
 @path: '/spend'
+@requires: 'authenticated-user'
 service SpendService {
 
   // ─── Pass-through views from S/4HANA ─────────────────────────────────────
