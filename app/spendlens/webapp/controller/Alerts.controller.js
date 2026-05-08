@@ -21,7 +21,9 @@ sap.ui.define([
   return Controller.extend('spendlens.app.controller.Alerts', {
 
     onInit() {
-      this._loading = false;
+      this._loading  = false;
+      this._saving   = false;
+      this._alerts   = [];
       const router = this.getOwnerComponent().getRouter();
       router.getRoute('alerts').attachPatternMatched(this._onMatched, this);
     },
@@ -132,6 +134,7 @@ sap.ui.define([
     // ── Alert cards ───────────────────────────────────────────────────────────
 
     _renderAlertCards(alerts) {
+      this._alerts = alerts;
       const grid = document.getElementById('sl-alerts-grid');
       if (!grid) return;
       if (!alerts.length) {
@@ -214,10 +217,21 @@ sap.ui.define([
     },
 
     _editAlert(id) {
-      // Load alert data from rendered cards — simpler than re-fetching
+      const a = this._alerts.find(x => x.ID === id);
       this._editingId = id;
       document.getElementById('sl-alert-dialog-title').textContent = 'Edit Alert';
+      if (a) {
+        const set = (elId, val) => { const el = document.getElementById(elId); if (el) el.value = val ?? ''; };
+        set('sl-al-label',    a.label);
+        set('sl-al-dim',      a.dimension);
+        set('sl-al-dimval',   a.dimensionValue);
+        set('sl-al-metric',   a.metric);
+        set('sl-al-threshold', a.threshold);
+        set('sl-al-currency', a.currency || 'EUR');
+        set('sl-al-email',    a.notifyEmail);
+      }
       document.getElementById('sl-alert-dialog').style.display = 'flex';
+      document.getElementById('sl-al-label').focus();
     },
 
     _closeDialog() {
@@ -225,12 +239,17 @@ sap.ui.define([
     },
 
     async _saveAlert() {
+      if (this._saving) return;
       const label     = document.getElementById('sl-al-label')?.value?.trim();
       const metric    = document.getElementById('sl-al-metric')?.value;
       const threshold = parseFloat(document.getElementById('sl-al-threshold')?.value);
       if (!label)           { sap.m.MessageToast.show('Alert name is required'); return; }
       if (!metric)          { sap.m.MessageToast.show('Metric is required'); return; }
       if (isNaN(threshold)) { sap.m.MessageToast.show('Threshold must be a number'); return; }
+
+      const saveBtn = document.querySelector('#sl-alert-dialog .sl-btn-primary');
+      if (saveBtn) saveBtn.disabled = true;
+      this._saving = true;
 
       const body = {
         label,
@@ -255,6 +274,9 @@ sap.ui.define([
         this._load();
       } catch (e) {
         sap.m.MessageToast.show('Save failed: ' + e.message);
+      } finally {
+        this._saving = false;
+        if (saveBtn) saveBtn.disabled = false;
       }
     },
 

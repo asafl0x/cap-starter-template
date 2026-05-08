@@ -223,7 +223,7 @@ sap.ui.define([
             <p class="sl-page-subtitle">${stat}${filterSummary ? ` &nbsp;·&nbsp; ${filterSummary}` : ''}</p>
           </div>
           <div style="display:flex;gap:8px;align-items:flex-end;padding-bottom:2px">
-            <span style="font-size:11px;color:var(--sl-text-muted)">Data loaded at ${loadedAt} &nbsp;<span title="Cache TTL: 5 min KPIs, 15 min raw data">ℹ</span></span>
+            <span style="font-size:11px;color:var(--sl-text-muted)">Data loaded at ${loadedAt} &nbsp;<span title="Cache TTL: 5 min KPIs · 24 h raw data (Refresh button to clear)">ℹ</span></span>
             <button class="sl-btn sl-btn-ghost sl-btn-sm sl-export-hide" onclick="window.print()" aria-label="Print / PDF">⎙ Print</button>
           </div>
         </div>
@@ -406,7 +406,7 @@ sap.ui.define([
         canvas.parentElement.innerHTML = '<div class="sl-empty" style="padding:40px"><div class="sl-empty-icon">🏭</div><div class="sl-empty-title">No supplier data</div></div>';
         return;
       }
-      const labels = suppliers.map(s => s.supplierName || s.supplier || s.supplier);
+      const labels = suppliers.map(s => s.supplierName || s.supplier || '—');
       const values = suppliers.map(s => Number(s.netAmount || 0));
 
       this._charts.suppliers = new Chart(canvas, {
