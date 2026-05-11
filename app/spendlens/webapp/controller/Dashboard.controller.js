@@ -414,11 +414,18 @@ sap.ui.define([
         return `<div class="sl-alert-item">⚡ <strong>${a.label || a.metric}</strong>: ${actual} (limit: ${limitStr})</div>`;
       }).join('');
       const more = triggered.length > 3 ? `<div class="sl-alert-item"><a style="color:var(--sl-text-muted);cursor:pointer" onclick="window.sl_navTo('alerts')">+${triggered.length - 3} more…</a></div>` : '';
+      const ctrlRef = `document.querySelector('[data-sl-dashboard]').__ctrl`;
       return `
         <div class="sl-alert-strip" role="alert">
           <div class="sl-alert-strip-icon">⚡</div>
-          <div class="sl-alert-strip-body">
-            <div class="sl-alert-strip-title">${triggered.length} Limit Breach${triggered.length > 1 ? 'es' : ''}</div>
+          <div class="sl-alert-strip-body" style="flex:1">
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:4px">
+              <span class="sl-alert-strip-title">${triggered.length} Limit Breach${triggered.length > 1 ? 'es' : ''}</span>
+              <a style="font-size:12px;color:var(--sl-warning);cursor:pointer;text-decoration:underline"
+                onclick="${ctrlRef}._evaluateAndReload()">Re-evaluate</a>
+              <a style="font-size:12px;color:var(--sl-text-muted);cursor:pointer"
+                onclick="window.sl_navTo('alerts')">Manage Limits →</a>
+            </div>
             ${items}${more}
           </div>
         </div>`;
@@ -797,6 +804,12 @@ sap.ui.define([
       } catch (e) {
         sap.m.MessageToast.show('Save failed: ' + e.message);
       }
+    },
+
+    async _evaluateAndReload() {
+      try { await Api.evaluateAlerts(); } catch {}
+      sap.ui.getCore().getEventBus().publish('spendlens', 'alertCountChanged');
+      this._load();
     },
 
     async _clearTileAlert(alertId) {
