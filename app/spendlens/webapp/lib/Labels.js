@@ -33,11 +33,20 @@ sap.ui.define([], function () {
     return _map?.[type]?.[String(id)] || null;
   }
 
-  /** Return "ID – Name" if a label exists, otherwise just "ID". */
+  /** Return "ID – Name" if a label exists, otherwise just "ID". Plain text, safe for both text nodes and HTML attributes. */
   function display(type, id) {
     if (id == null || id === '') return '—';
     const name = get(type, String(id));
     return name ? `${id} – ${name}` : String(id);
+  }
+
+  /** Same as display() but HTML-escaped — use when inserting into innerHTML. */
+  function displayEscaped(type, id) {
+    return _esc(display(type, id));
+  }
+
+  function _esc(s) {
+    return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
   /**
@@ -47,8 +56,8 @@ sap.ui.define([], function () {
   function displayHtml(type, id) {
     if (id == null || id === '') return '—';
     const name = get(type, String(id));
-    if (!name) return String(id);
-    return `<span>${id}</span><span style="display:block;font-size:10px;color:var(--sl-text-muted)">${name}</span>`;
+    if (!name) return _esc(String(id));
+    return `<span>${_esc(String(id))}</span><span style="display:block;font-size:10px;color:var(--sl-text-muted)">${_esc(name)}</span>`;
   }
 
   /**
@@ -85,5 +94,5 @@ sap.ui.define([], function () {
     return JSON.stringify(_map);
   }
 
-  return { init, get, display, displayHtml, list, set, clearType, serialize, classifySpend };
+  return { init, get, display, displayEscaped, displayHtml, list, set, clearType, serialize, classifySpend };
 });

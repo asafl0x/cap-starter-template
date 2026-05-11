@@ -361,6 +361,7 @@ sap.ui.define([
       if (!container) return;
       const af = this._state.getProperty('/activeFilters') || {};
       const chips = [];
+      const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       Object.entries(af).forEach(([dim, vals]) => {
         const mcbId = MCB_MAP[dim];
         (vals || []).forEach(v => {
@@ -382,9 +383,9 @@ sap.ui.define([
             const labeled = Labels.display(dim, v);
             if (labeled !== v) display = labeled;
           }
-          chips.push(`<span class="sl-filter-chip" role="status">${DIM_LABELS[dim] || dim}: <strong>${display}</strong>
-            <button type="button" aria-label="Remove filter ${DIM_LABELS[dim] || dim} ${v}"
-              onclick="window.sl_removeChip('${dim}','${v}')">×</button></span>`);
+          chips.push(`<span class="sl-filter-chip" role="status">${esc(DIM_LABELS[dim] || dim)}: <strong>${esc(display)}</strong>
+            <button type="button" aria-label="Remove filter ${esc(DIM_LABELS[dim] || dim)} ${esc(v)}"
+              onclick="window.sl_removeChip(${JSON.stringify(dim)},${JSON.stringify(v)})">×</button></span>`);
         });
       });
       container.innerHTML = chips.join('');

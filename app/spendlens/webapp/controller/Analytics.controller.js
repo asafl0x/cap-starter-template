@@ -500,7 +500,8 @@ sap.ui.define([
 
     _renderTableError(msg) {
       const t = document.getElementById('sl-ana-table');
-      if (t) t.innerHTML = `<div class="sl-empty" style="padding:24px"><div class="sl-empty-icon">⚠</div><div>${msg || 'Error loading data'}</div></div>`;
+      const safe = String(msg || 'Error loading data').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      if (t) t.innerHTML = `<div class="sl-empty" style="padding:24px"><div class="sl-empty-icon">⚠</div><div>${safe}</div></div>`;
     },
 
     _renderTable(rows, priorRows, dimension) {
@@ -519,17 +520,20 @@ sap.ui.define([
       const showCompare = this._compareEnabled && priorRows.length > 0;
       const compareTh = showCompare ? '<th>Prior Period</th><th>Change</th>' : '';
 
+      const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       const rowsHtml = sorted.map(r => {
         const prior = priorMap.get(r.dimensionValue);
         const share = total > 0 ? ((Number(r.netAmount) / total) * 100).toFixed(1) : '0.0';
         const drillable = dimension !== 'CapExOpEx';
-        const nav   = drillable ? `onclick="document.querySelector('[data-sl-analytics]').__ctrl._drillToPO('${dimension}','${r.dimensionValue}')"` : '';
+        // Use data-* attributes to avoid JS string injection when dimensionValue contains quotes
+        const nav   = drillable ? `data-ana-dim="${esc(dimension)}" data-ana-val="${esc(r.dimensionValue)}"
+          onclick="(function(el){document.querySelector('[data-sl-analytics]').__ctrl._drillToPO(el.dataset.anaDim,el.dataset.anaVal)})(this)"` : '';
         const compareHtml = showCompare
           ? `<td class="sl-amount">${prior ? Fmt.compact(prior.netAmount, cur) : '—'}</td><td>${Fmt.deltaBadge(r.netAmount, prior?.netAmount, false)}</td>`
           : '';
         const drillTarget = dimension === 'Supplier' ? 'Suppliers' : 'PO Monitor';
         return `
-          <tr ${drillable ? `class="sl-row-link" title="Open ${drillTarget} for ${r.dimensionLabel || r.dimensionValue}"` : ''} ${nav}>
+          <tr ${drillable ? `class="sl-row-link" title="Open ${drillTarget} for ${esc(r.dimensionLabel || r.dimensionValue)}"` : ''} ${nav}>
             <td><strong>${dimLabelHtml(dimension, r)}</strong></td>
             <td class="sl-amount">${Fmt.compact(r.netAmount, cur)}</td>
             <td>
