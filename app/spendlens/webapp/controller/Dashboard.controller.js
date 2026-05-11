@@ -736,8 +736,9 @@ sap.ui.define([
             </div>
 
             <div style="display:flex;justify-content:space-between;align-items:center">
-              <button class="sl-btn sl-btn-danger" style="font-size:12px"
-                ${hasExisting ? '' : 'disabled style="opacity:.4;cursor:default;font-size:12px"'}
+              <button class="sl-btn sl-btn-danger"
+                style="font-size:12px${hasExisting ? '' : ';opacity:.4;cursor:default'}"
+                ${hasExisting ? '' : 'disabled'}
                 onclick="${ctrlRef}._clearTileAlert('${existingAlert?.ID || ''}')">
                 Remove Limit
               </button>

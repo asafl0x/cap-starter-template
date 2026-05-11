@@ -124,9 +124,10 @@ sap.ui.define([
           <div class="sl-empty" style="padding:48px">
             <div class="sl-empty-icon">🔕</div>
             <div class="sl-empty-title">No limits configured</div>
-            <div style="color:var(--sl-text-muted);max-width:360px;line-height:1.5">
-              Go to the <strong>Dashboard</strong> and click the 🔔 icon on any KPI tile to set an upper or lower limit.
+            <div style="color:var(--sl-text-muted);max-width:360px;line-height:1.5;margin-bottom:16px">
+              Click the 🔔 icon on any KPI tile on the Dashboard to set an upper or lower threshold limit.
             </div>
+            <button class="sl-btn sl-btn-primary" onclick="window.sl_navTo('dashboard')">Go to Dashboard</button>
           </div>`;
         return;
       }
@@ -161,6 +162,11 @@ sap.ui.define([
             </div>`;
         }
 
+        const neverEvaluated = !a.lastEvaluated;
+        const evalHint = neverEvaluated
+          ? '<div style="font-size:11px;color:var(--sl-warning);margin-top:3px">Not yet evaluated</div>'
+          : `<div style="font-size:11px;color:var(--sl-text-muted);margin-top:3px">${Fmt.date(a.lastEvaluated)}</div>`;
+
         const ctrl = `document.querySelector('[data-sl-alerts]').__ctrl`;
         return `
           <tr${triggered ? ' style="background:var(--sl-error-bg)"' : ''}>
@@ -178,9 +184,9 @@ sap.ui.define([
               ${lowerFmt}
             </td>
             <td style="font-variant-numeric:tabular-nums">
-              <div style="font-size:12px;color:var(--sl-text-muted);margin-bottom:2px">Current</div>
               ${curFmt}
               ${progressHtml}
+              ${evalHint}
             </td>
             <td>${badge}</td>
             <td>
