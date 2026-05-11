@@ -119,6 +119,17 @@ sap.ui.define([
       } catch { /* silent */ }
     },
 
+    // ── CSRF token (needed for write ops in production with XSUAA) ───────────
+
+    async _csrf() {
+      if (this._csrfToken) return this._csrfToken;
+      try {
+        const r = await fetch('/admin/', { method: 'GET', headers: { 'x-csrf-token': 'fetch' } });
+        this._csrfToken = r.headers.get('x-csrf-token') || '';
+      } catch { this._csrfToken = ''; }
+      return this._csrfToken;
+    },
+
     // ── Load users ────────────────────────────────────────────────────────────
 
     async _loadUsers() {
@@ -126,12 +137,24 @@ sap.ui.define([
       if (!el) return;
       try {
         const res = await fetch('/admin/Users?$expand=roles($expand=scopes)&$orderby=username');
+        if (res.status === 403) {
+          el.innerHTML = `
+            <div class="sl-empty" style="padding:48px;text-align:center">
+              <div class="sl-empty-icon" style="font-size:2rem">🔒</div>
+              <div class="sl-empty-title">Admin access required</div>
+              <div style="color:var(--sl-text-muted);margin-top:8px;max-width:360px">
+                You need the <strong>Admin</strong> role to manage users.
+                Contact your SpendLens administrator to request access.
+              </div>
+            </div>`;
+          return;
+        }
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         const users = data?.value ?? data ?? [];
         el.innerHTML = this._renderUsersTable(users);
       } catch (e) {
-        el.innerHTML = `<div class="sl-empty"><div class="sl-empty-icon">⚠</div><div>${e.message}</div></div>`;
+        el.innerHTML = `<div class="sl-empty"><div class="sl-empty-icon">⚠</div><div>${this._esc(e.message)}</div></div>`;
       }
     },
 
@@ -214,9 +237,10 @@ sap.ui.define([
       if (password.length < 8) { this._showMsg('Password must be at least 8 characters', 'error'); return; }
 
       try {
+        const csrf = await this._csrf();
         const res = await fetch('/admin/CreateUser', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf },
           body: JSON.stringify({ username, password, displayName, email, role })
         });
         if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j?.error?.message || `HTTP ${res.status}`); }
@@ -230,9 +254,10 @@ sap.ui.define([
 
     async _toggleActive(userId, activate) {
       try {
+        const csrf = await this._csrf();
         const res = await fetch(`/admin/Users(${userId})`, {
           method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf },
           body: JSON.stringify({ isActive: activate })
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -245,7 +270,8 @@ sap.ui.define([
     async _deleteUser(userId, username) {
       if (!window.confirm(`Delete user "${username}"? This cannot be undone.`)) return;
       try {
-        const res = await fetch(`/admin/Users(${userId})`, { method: 'DELETE' });
+        const csrf = await this._csrf();
+        const res = await fetch(`/admin/Users(${userId})`, { method: 'DELETE', headers: { 'x-csrf-token': csrf } });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         this._showMsg(`User "${username}" deleted`, 'success');
         await this._loadUsers();
@@ -283,9 +309,10 @@ sap.ui.define([
       if (pw.length < 8) { this._showMsg('Password must be at least 8 characters', 'error'); return; }
       if (pw !== pw2)    { this._showMsg('Passwords do not match', 'error'); return; }
       try {
+        const csrf = await this._csrf();
         const res = await fetch('/admin/SetPassword', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf },
           body: JSON.stringify({ userId, password: pw })
         });
         if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j?.error?.message || `HTTP ${res.status}`); }
@@ -348,10 +375,11 @@ sap.ui.define([
       const scopeVal = document.getElementById('sl-scope-val')?.value?.trim();
 
       try {
+        const csrf = await this._csrf();
         // Create role
         const roleRes = await fetch('/admin/Roles', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf },
           body: JSON.stringify({ user_ID: userId, role })
         });
         if (!roleRes.ok) { const j = await roleRes.json().catch(() => ({})); throw new Error(j?.error?.message || `HTTP ${roleRes.status}`); }
@@ -362,7 +390,7 @@ sap.ui.define([
         if (scopeVal && roleId) {
           await fetch('/admin/Scopes', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf },
             body: JSON.stringify({ userRole_ID: roleId, dimension: dim, value: scopeVal })
           });
         }
@@ -380,8 +408,12 @@ sap.ui.define([
       if (!el) return;
       const cls = type === 'success' ? 'sl-badge-success' : 'sl-badge-error';
       el.style.display = 'block';
-      el.innerHTML = `<div class="sl-badge ${cls}" style="padding:8px 12px;border-radius:6px;font-size:13px;width:100%;max-width:100%">${text}</div>`;
+      el.innerHTML = `<div class="sl-badge ${cls}" style="padding:8px 12px;border-radius:6px;font-size:13px;width:100%;max-width:100%">${this._esc(text)}</div>`;
       if (type === 'success') setTimeout(() => { el.style.display = 'none'; }, 4000);
+    },
+
+    _esc(s) {
+      return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
   });
 });

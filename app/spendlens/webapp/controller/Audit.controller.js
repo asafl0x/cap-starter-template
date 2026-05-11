@@ -101,19 +101,18 @@ sap.ui.define([
       content.innerHTML = '<div class="sl-empty" style="padding:32px"><div class="sl-empty-icon">⏳</div><div>Loading audit log…</div></div>';
 
       try {
-        const qs = new URLSearchParams({
-          $orderby: 'performedAt desc',
-          $top: 500,
-          $skip: this._page * 500
-        }).toString();
-        const res = await fetch(`/audit/Log?${qs}`, { headers: { Accept: 'application/json' } });
-        if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
+        const skip = this._page * 500;
+        const res = await fetch(`/audit/Log?$orderby=performedAt%20desc&$top=500&$skip=${skip}`, { headers: { Accept: 'application/json' } });
+        if (!res.ok) {
+          if (res.status === 403) throw new Error('Access denied — Audit Log requires authenticated access.');
+          throw new Error(`HTTP ${res.status} ${res.statusText}`);
+        }
         const data = await res.json();
         this._entries = data?.value ?? data ?? [];
         this._hasMore = this._entries.length === 500;
         this._render();
       } catch (e) {
-        if (content) content.innerHTML = `<div class="sl-empty"><div class="sl-empty-icon">⚠</div><div class="sl-empty-title">Load failed</div><div>${e.message}</div></div>`;
+        if (content) content.innerHTML = `<div class="sl-empty"><div class="sl-empty-icon">⚠</div><div class="sl-empty-title">Load failed</div><div>${this._esc(e.message)}</div></div>`;
       }
     },
 

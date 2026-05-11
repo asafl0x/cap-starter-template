@@ -5,7 +5,7 @@
     "type": "application",
     "title": "SpendLens",
     "description": "SAP S/4HANA Spend Intelligence",
-    "applicationVersion": { "version": "1.0.0" },
+    "applicationVersion": { "version": "5.0.0" },
     "dataSources": {}
   },
   "sap.ui": {
