@@ -176,10 +176,14 @@ sap.ui.define([
         </div>`;
     },
 
+    _esc(s) {
+      return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    },
+
     _renderError(msg) {
       const el = document.getElementById('sl-dashboard');
       if (!el) return;
-      el.innerHTML = `<div class="sl-empty"><div class="sl-empty-icon">⚠</div><div class="sl-empty-title">Failed to load dashboard</div><div>${msg || ''}</div></div>`;
+      el.innerHTML = `<div class="sl-empty"><div class="sl-empty-icon">⚠</div><div class="sl-empty-title">Failed to load dashboard</div><div>${this._esc(msg || '')}</div></div>`;
     },
 
     // ── Render ────────────────────────────────────────────────────────────────
@@ -707,7 +711,7 @@ sap.ui.define([
         const cur  = rows[0]?.currency || '';
         el.innerHTML = this._renderTopDimTable(rows, cur);
       } catch (e) {
-        el.innerHTML = `<div class="sl-empty" style="padding:24px"><div class="sl-empty-icon">⚠</div><div>${e.message}</div></div>`;
+        el.innerHTML = `<div class="sl-empty" style="padding:24px"><div class="sl-empty-icon">⚠</div><div>${this._esc(e.message)}</div></div>`;
       }
     },
 
@@ -730,17 +734,18 @@ sap.ui.define([
       const dimLabel = TOP_DIMS.find(d => d.key === this._dashTopDim)?.label || this._dashTopDim;
       const dim = this._dashTopDim;
       const ORG_UNIT_DIMS = new Set(['CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'Plant']);
+      const esc = s => this._esc(s);
       const rowsHtml = rows.map((r, i) => {
         const share = total > 0 ? ((Number(r.netAmount) / total) * 100).toFixed(1) : '0.0';
         const bar   = Math.min(100, (Number(r.netAmount) / maxAmt) * 100).toFixed(1);
         const nav   = dim === 'Supplier'
           ? `class="sl-row-link" onclick="window.sl_navTo('suppliers?supplierId=${encodeURIComponent(r.dimensionValue || '')}')" title="View in Suppliers"`
-          : `class="sl-row-link" onclick="window.sl_navTo('pomonitor?dim=${encodeURIComponent(dim)}&val=${encodeURIComponent(r.dimensionValue || '')}')" title="Filter PO Monitor by this ${dimLabel}"`;
+          : `class="sl-row-link" onclick="window.sl_navTo('pomonitor?dim=${encodeURIComponent(dim)}&val=${encodeURIComponent(r.dimensionValue || '')}')" title="Filter PO Monitor by this ${esc(dimLabel)}"`;
         const cellHtml = dim === 'Supplier'
-          ? (r.dimensionLabel || r.dimensionValue || '—')
+          ? esc(r.dimensionLabel || r.dimensionValue || '—')
           : ORG_UNIT_DIMS.has(dim)
             ? Labels.displayHtml(dim, r.dimensionValue)
-            : (r.dimensionValue || '—');
+            : esc(r.dimensionValue || '—');
         return `<tr ${nav}>
           <td style="width:36px;color:var(--sl-text-muted);font-size:12px">${i + 1}</td>
           <td><strong>${cellHtml}</strong></td>
