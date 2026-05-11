@@ -28,11 +28,11 @@ async function getConfig() {
   try {
     const { AppConfig } = cds.db.entities;
     const row = await SELECT.one.from(AppConfig).where({ configKey: 'main' });
-    const cfg = row || { authMode: process.env.SPEND_AUTH_MODE || 'basic', destinationName: 'S4D_PP' };
+    const cfg = row || { destinationName: 'S4D_PP' };
     cfgCache.set('appConfig', cfg);
     return cfg;
   } catch {
-    return { authMode: process.env.SPEND_AUTH_MODE || 'basic', destinationName: 'S4D_PP' };
+    return { destinationName: 'S4D_PP' };
   }
 }
 
@@ -143,42 +143,13 @@ module.exports = class SpendService extends cds.ApplicationService {
 
   // ─── Auth scope injection ──────────────────────────────────────────────────
 
-  /**
-   * For service-user mode, inject mandatory org-scope filters derived from
-   * the authenticated AppUser's AppUserScope records so users can never
-   * read data outside their assigned org units.
-   */
-  async _buildScopeFilter(req) {
-    const { authMode } = await getConfig();
-    if (authMode !== 'service') return null;
-    const scopes = req.user?.attr?.scopes || [];
-    if (!scopes.length) return null;
-    const allowedDims = new Set([
-      'CompanyCode',
-      'Plant',
-      'Supplier',
-      'PurchasingOrganization',
-      'PurchasingGroup',
-      'PurchaseOrderType'
-    ]);
-    // Group scopes by dimension → single IN filter per dimension
-    const byDim = {};
-    for (const s of scopes) {
-      if (!s || typeof s !== 'object') continue;
-      const dim = typeof s.dimension === 'string' ? s.dimension.trim() : '';
-      const val = s.value == null ? '' : String(s.value).trim();
-      if (!dim || !val || !allowedDims.has(dim)) continue;
-      (byDim[dim] = byDim[dim] || []).push(val);
-    }
-    return Object.keys(byDim).length ? byDim : null; // { CompanyCode: ['1000','2000'], Plant: ['0001'] }
-  }
+  // Org-unit scoping is handled by XSUAA / BTP Cockpit role assignments.
+  _buildScopeFilter() { return null; }
 
   // ─── Cache helpers ─────────────────────────────────────────────────────────
 
-  async _cacheKey(operation, params, req) {
-    const { authMode } = await getConfig();
-    const userId = authMode === 'service' ? (req.user?.id || 'anon') : '__shared__';
-    return `${operation}:${userId}:${JSON.stringify(params)}`;
+  _cacheKey(operation, params) {
+    return `${operation}:__shared__:${JSON.stringify(params)}`;
   }
 
   // ─── Raw data cache helpers ────────────────────────────────────────────────

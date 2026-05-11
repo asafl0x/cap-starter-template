@@ -11,9 +11,8 @@ sap.ui.define([
 
     onInit() {
       this._model = new JSONModel({
-        authMode: 'basic', destinationName: 'S4D',
+        destinationName: 'S4D_PP',
         directUrl: '', odataPath: '/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001',
-        serviceUsername: '', servicePassword: '',
         testStatus: 'untested', testMessage: '', testDuration: 0, destinations: [],
         enableDeepLinks: false, deepLinkType: 'sapgui', deepLinkBaseUrl: '', sapClient: '',
         capexCategories: 'A,P,Q', orgUnitLabels: '{}'
@@ -61,16 +60,6 @@ sap.ui.define([
 
           <section class="sl-settings-section">
             <div class="sl-settings-section-header">
-              <div class="sl-settings-section-title">Authentication</div>
-              <div class="sl-settings-section-desc">How users authenticate against S/4HANA</div>
-            </div>
-            <div class="sl-settings-section-body">
-              ${this._authFields()}
-            </div>
-          </section>
-
-          <section class="sl-settings-section">
-            <div class="sl-settings-section-header">
               <div class="sl-settings-section-title">Navigation &amp; Deep Links</div>
               <div class="sl-settings-section-desc">Direct links from PO tables to S/4HANA documents</div>
             </div>
@@ -111,10 +100,8 @@ sap.ui.define([
 
         </div>`;
 
-      this._bindAuthTiles();
       this._bindInputs();
       this._bindDeepLinks();
-      this._updatePasswordToggle(this._model.getProperty('/authMode'));
     },
 
     // ── Section bodies ─────────────────────────────────────────────────────────
@@ -148,68 +135,6 @@ sap.ui.define([
               style="font-family:monospace;font-size:0.82rem"
               value="/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001"/>
             <div class="sl-hint">Default path for API_PURCHASEORDER_2 (OData v4). Usually unchanged.</div>
-          </div>
-        </div>`;
-    },
-
-    _authFields() {
-      return `
-        <div class="sl-form-row">
-          <div class="sl-form-label">Auth Method</div>
-          <div class="sl-form-control">
-            <div class="sl-auth-tiles" role="radiogroup" aria-label="Authentication method">
-              <div class="sl-auth-tile selected" data-authclass="credential"
-                tabindex="0" role="radio" aria-checked="true" aria-label="Basic / Service User">
-                <div class="sl-auth-tile-name">Basic / Service User</div>
-                <div class="sl-auth-tile-desc">Authenticate with SAP username and password.</div>
-              </div>
-              <div class="sl-auth-tile" data-authclass="principal"
-                tabindex="0" role="radio" aria-checked="false" aria-label="Principal Propagation">
-                <div class="sl-auth-tile-name">Principal Propagation</div>
-                <div class="sl-auth-tile-desc">Single sign-on via SAP BTP. No credentials required.</div>
-              </div>
-            </div>
-
-            <div id="sl-cred-subtype" style="margin-top:12px;padding:12px;background:var(--sl-bg);border-radius:6px;border:1px solid var(--sl-border)">
-              <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--sl-text-muted);margin-bottom:10px">User type</div>
-              <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;margin-bottom:10px">
-                <input type="radio" name="credType" value="basic" checked
-                  style="margin-top:3px;accent-color:var(--sl-brand)"/>
-                <div>
-                  <div style="font-size:13px;font-weight:500;color:var(--sl-text)">Per-user credentials (Basic Auth)</div>
-                  <div style="font-size:11px;color:var(--sl-text-muted)">Each user logs in with their own SAP account. No passwords stored in SpendLens.</div>
-                </div>
-              </label>
-              <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer">
-                <input type="radio" name="credType" value="service"
-                  style="margin-top:3px;accent-color:var(--sl-brand)"/>
-                <div>
-                  <div style="font-size:13px;font-weight:500;color:var(--sl-text)">Shared service account</div>
-                  <div style="font-size:11px;color:var(--sl-text-muted)">A fixed technical SAP user connects on behalf of all SpendLens users.</div>
-                </div>
-              </label>
-            </div>
-
-            <div id="sl-cred-panel" class="sl-cred-panel hidden" style="margin-top:12px">
-              <div class="sl-form-row" style="margin-bottom:12px">
-                <div class="sl-form-label" style="padding-top:8px">SAP Username <span class="sl-required">*</span></div>
-                <input id="sl-svcUser" class="sl-input" type="text" aria-label="SAP Username" aria-required="true" placeholder="SRV_SPENDLENS"/>
-              </div>
-              <div class="sl-form-row" style="margin-bottom:0">
-                <div class="sl-form-label" style="padding-top:8px">SAP Password <span class="sl-required">*</span></div>
-                <div style="position:relative">
-                  <input id="sl-svcPass" class="sl-input" type="password" aria-label="SAP Password" aria-required="true" placeholder="••••••••"/>
-                  <button type="button" aria-label="Toggle password visibility"
-                    onclick="(function(b){var i=document.getElementById('sl-svcPass');i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'👁':'🙈'})(this)"
-                    style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;font-size:1rem;padding:0">👁</button>
-                </div>
-              </div>
-            </div>
-
-            <div id="sl-auth-principal-hint" class="sl-hint"
-              style="margin-top:10px;padding:8px 12px;background:var(--sl-info-bg);border-radius:6px;border-left:3px solid var(--sl-info);display:none">
-              The BTP Destination handles SSO. No credentials need to be stored in SpendLens.
-            </div>
           </div>
         </div>`;
     },
@@ -408,42 +333,6 @@ sap.ui.define([
 
     // ── Bindings ───────────────────────────────────────────────────────────────
 
-    _bindAuthTiles() {
-      document.querySelectorAll('.sl-auth-tile').forEach(tile => {
-        const activate = () => {
-          document.querySelectorAll('.sl-auth-tile').forEach(t => {
-            t.classList.remove('selected');
-            t.setAttribute('aria-checked', 'false');
-          });
-          tile.classList.add('selected');
-          tile.setAttribute('aria-checked', 'true');
-          const authClass = tile.dataset.authclass;
-          const subtypePanel = document.getElementById('sl-cred-subtype');
-          const principalHint = document.getElementById('sl-auth-principal-hint');
-          if (authClass === 'principal') {
-            if (subtypePanel)    subtypePanel.style.display = 'none';
-            if (principalHint)   principalHint.style.display = 'block';
-            this._model.setProperty('/authMode', 'principal');
-          } else {
-            if (subtypePanel)    subtypePanel.style.display = 'block';
-            if (principalHint)   principalHint.style.display = 'none';
-            const credType = document.querySelector('input[name=credType]:checked')?.value || 'basic';
-            this._model.setProperty('/authMode', credType);
-          }
-          this._updatePasswordToggle(this._model.getProperty('/authMode'));
-        };
-        tile.addEventListener('click', activate);
-        tile.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); activate(); } });
-      });
-
-      document.querySelectorAll('input[name=credType]').forEach(radio => {
-        radio.addEventListener('change', () => {
-          this._model.setProperty('/authMode', radio.value);
-          this._updatePasswordToggle(radio.value);
-        });
-      });
-    },
-
     _bindInputs() {
       const bind = (id, prop) => {
         const el = document.getElementById(id);
@@ -471,8 +360,6 @@ sap.ui.define([
       }
       bind('sl-directUrl',       '/directUrl');
       bind('sl-odataPath',       '/odataPath');
-      bind('sl-svcUser',         '/serviceUsername');
-      bind('sl-svcPass',         '/servicePassword');
       bind('sl-deepLinkBaseUrl', '/deepLinkBaseUrl');
       bind('sl-sapClient',       '/sapClient');
     },
@@ -494,43 +381,15 @@ sap.ui.define([
       });
     },
 
-    _updatePasswordToggle(mode) {
-      const cred = document.getElementById('sl-cred-panel');
-      if (cred) {
-        cred.classList.toggle('hidden', mode !== 'service');
-      }
-    },
-
-    _selectAuthTile(mode) {
-      const authClass = mode === 'principal' ? 'principal' : 'credential';
-      document.querySelectorAll('.sl-auth-tile').forEach(t => {
-        const isMe = t.dataset.authclass === authClass;
-        t.classList.toggle('selected', isMe);
-        t.setAttribute('aria-checked', String(isMe));
-      });
-      const subtypePanel  = document.getElementById('sl-cred-subtype');
-      const principalHint = document.getElementById('sl-auth-principal-hint');
-      if (authClass === 'credential') {
-        if (subtypePanel)  subtypePanel.style.display  = 'block';
-        if (principalHint) principalHint.style.display = 'none';
-        const radio = document.querySelector(`input[name=credType][value="${mode}"]`);
-        if (radio) radio.checked = true;
-      } else {
-        if (subtypePanel)  subtypePanel.style.display  = 'none';
-        if (principalHint) principalHint.style.display = 'block';
-      }
-    },
-
     // ── Config load ────────────────────────────────────────────────────────────
 
     async _loadConfig() {
       try {
         const data = await Api.getConfig();
         if (!data || !data.destinationName) return;
-        this._model.setProperty('/destinationName',  data.destinationName  || 'S4D');
+        this._model.setProperty('/destinationName',  data.destinationName  || 'S4D_PP');
         this._model.setProperty('/directUrl',        data.directUrl        || '');
         this._model.setProperty('/odataPath',        data.odataPath        || '');
-        this._model.setProperty('/authMode',         data.authMode         || 'basic');
         this._model.setProperty('/enableDeepLinks',  !!data.enableDeepLinks);
         this._model.setProperty('/deepLinkType',     data.deepLinkType     || 'sapgui');
         this._model.setProperty('/deepLinkBaseUrl',  data.deepLinkBaseUrl  || '');
@@ -539,8 +398,6 @@ sap.ui.define([
         this._model.setProperty('/orgUnitLabels',    data.orgUnitLabels    || '{}');
         Labels.init(data);
         this._syncDomFromModel();
-        this._selectAuthTile(data.authMode || 'basic');
-        this._updatePasswordToggle(data.authMode || 'basic');
         if (data.lastTestStatus && data.lastTestStatus !== 'untested') {
           this._renderTestResult(data.lastTestStatus, data.lastTestMessage, data.lastTestDurationMs, '', data.lastTestedAt);
         }
@@ -570,19 +427,15 @@ sap.ui.define([
     onSave: async function () {
       const strip = this.byId('msgStrip');
       const body = {
-        destinationName: document.getElementById('sl-destinationName')?.value || 'S4D',
+        destinationName: document.getElementById('sl-destinationName')?.value || 'S4D_PP',
         directUrl:       document.getElementById('sl-directUrl')?.value || '',
         odataPath:       document.getElementById('sl-odataPath')?.value || '',
-        authMode:        this._model.getProperty('/authMode'),
-        serviceUsername: document.getElementById('sl-svcUser')?.value || '',
-        servicePassword: document.getElementById('sl-svcPass')?.value || '',
         enableDeepLinks: !!document.getElementById('sl-enableDeepLinks')?.checked,
         deepLinkType:    this._model.getProperty('/deepLinkType') || 'sapgui',
         deepLinkBaseUrl: document.getElementById('sl-deepLinkBaseUrl')?.value || '',
         sapClient:       document.getElementById('sl-sapClient')?.value || ''
       };
       if (!body.destinationName) { this._showMsg(strip, 'error', 'Destination Name is required.'); return; }
-      if (body.authMode === 'service' && !body.serviceUsername) { this._showMsg(strip, 'error', 'Service Username is required for Service Account mode.'); return; }
       try {
         this.byId('btnSave').setBusy(true);
         const res = await fetch("/config/Config('main')", {
@@ -602,10 +455,7 @@ sap.ui.define([
       this._renderTestResult('testing', 'Connecting to S/4HANA…', 0, '');
       const body = {
         destinationName: document.getElementById('sl-destinationName')?.value,
-        directUrl:       document.getElementById('sl-directUrl')?.value,
-        authMode:        this._model.getProperty('/authMode'),
-        serviceUsername: document.getElementById('sl-svcUser')?.value || '',
-        servicePassword: document.getElementById('sl-svcPass')?.value || ''
+        directUrl:       document.getElementById('sl-directUrl')?.value
       };
       try {
         const data   = await Api.testConnection(body);

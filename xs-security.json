@@ -7,8 +7,12 @@
       "description": "Read-only access to SpendLens dashboards, analytics, PO Monitor, and Suppliers"
     },
     {
+      "name": "$XSAPPNAME.Manage",
+      "description": "Create, edit, and delete spend limit alerts; all Viewer permissions"
+    },
+    {
       "name": "$XSAPPNAME.Admin",
-      "description": "Full access: configure connections, manage alerts, view all data"
+      "description": "Full access: configure connection settings, view audit log; all Manager permissions"
     }
   ],
   "attributes": [],
@@ -20,9 +24,15 @@
       "attribute-references": []
     },
     {
+      "name": "SpendLensManager",
+      "description": "SpendLens manager — all Viewer permissions plus alert/limit management",
+      "scope-references": ["$XSAPPNAME.View", "$XSAPPNAME.Manage"],
+      "attribute-references": []
+    },
+    {
       "name": "SpendLensAdmin",
-      "description": "SpendLens administrator — full access including settings and alert management",
-      "scope-references": ["$XSAPPNAME.View", "$XSAPPNAME.Admin"],
+      "description": "SpendLens administrator — full access including system settings and audit log",
+      "scope-references": ["$XSAPPNAME.View", "$XSAPPNAME.Manage", "$XSAPPNAME.Admin"],
       "attribute-references": []
     }
   ],
@@ -31,6 +41,11 @@
       "name": "SpendLens Viewer",
       "description": "Grants read-only access to SpendLens",
       "role-template-references": ["$XSAPPNAME.SpendLensViewer"]
+    },
+    {
+      "name": "SpendLens Manager",
+      "description": "Grants Viewer access plus spend limit management",
+      "role-template-references": ["$XSAPPNAME.SpendLensManager"]
     },
     {
       "name": "SpendLens Administrator",

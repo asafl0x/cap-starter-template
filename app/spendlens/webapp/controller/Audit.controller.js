@@ -82,7 +82,6 @@ sap.ui.define([
               <option value="DELETE">Delete</option>
               <option value="TEST_CONNECTION">Test Conn</option>
               <option value="DISMISS">Dismiss</option>
-              <option value="SET_PASSWORD">Pwd Reset</option>
             </select>
             <button class="sl-btn sl-btn-ghost"
               onclick="document.querySelector('[data-sl-audit]').__ctrl._load()">↻ Refresh</button>

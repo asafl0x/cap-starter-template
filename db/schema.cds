@@ -1,33 +1,5 @@
 using { cuid, managed } from '@sap/cds/common';
 
-// ─── Auth Mode 3: Built-in user / role management ───────────────────────────
-// Only used when SPEND_AUTH_MODE=service. Ignored for basic/principal modes.
-
-/** Application users managed by the app (service-user auth mode only). */
-entity AppUser : cuid, managed {
-  username     : String(100) not null;
-  passwordHash : String(255) not null; // bcrypt
-  displayName  : String(200);
-  email        : String(200);
-  isActive     : Boolean default true;
-  lastLogin    : DateTime;
-  roles        : Composition of many AppUserRole on roles.user = $self;
-}
-
-/** Roles assigned to an app user. One user may hold multiple roles. */
-entity AppUserRole : cuid {
-  user         : Association to AppUser;
-  role         : String(20) not null; // 'SpendAdmin' | 'SpendViewer' | 'SpendManager'
-  scopes       : Composition of many AppUserScope on scopes.userRole = $self;
-}
-
-/** Org-unit scoping per role assignment (empty = all units visible). */
-entity AppUserScope : cuid {
-  userRole     : Association to AppUserRole;
-  dimension    : String(20) not null; // 'CompanyCode' | 'Plant' | 'PurchasingOrg'
-  value        : String(10) not null; // e.g. '1000', '0603', 'EURP'
-}
-
 // ─── Spend Alerts ────────────────────────────────────────────────────────────
 
 /** Threshold alert definitions. Each alert watches one dimension/metric/period combo. */
@@ -88,17 +60,7 @@ entity AuditLog {
   changes         : LargeString;           // JSON {field: {old, new}} — populated for UPDATE
 }
 
-// ─── App Session (service-user mode) ────────────────────────────────────────
-
-/** Short-lived session tokens for service-user auth mode. */
-entity AppSession : cuid {
-  user       : Association to AppUser;
-  token      : String(255) not null; // secure random, hashed
-  expiresAt  : DateTime    not null;
-  ipAddress  : String(45);
-}
-
-// ─── Connection & Auth Configuration ────────────────────────────────────────
+// ─── Connection Configuration ────────────────────────────────────────────────
 
 /**
  * Singleton config row (key = 'main').
@@ -110,10 +72,6 @@ entity AppConfig {
   destinationName     : String(100) not null default 'S4D_PP';
   directUrl           : String(500);       // optional: bypass BTP connectivity (dev/on-prem)
   odataPath           : String(500) default '/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001';
-  // Auth
-  authMode            : String(20)  not null default 'basic'; // 'basic'|'principal'|'service'
-  serviceUsername     : String(100);       // service-user mode only
-  servicePassword     : String(500);       // service-user mode only — AES-256-GCM encrypted at rest
   // Connection test result (written by TestConnection action)
   lastTestStatus      : String(20)  default 'untested'; // 'ok'|'error'|'untested'
   lastTestMessage     : String(500);

@@ -9,7 +9,6 @@ const DEFAULT_CONFIG = {
   configKey:       'main',
   destinationName: 'S4D_PP',
   odataPath:       '/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001',
-  authMode:        'basic',
   lastTestStatus:  'untested',
   enableDeepLinks: false,
   deepLinkType:    'sapgui',
@@ -29,7 +28,7 @@ module.exports = class ConfigService extends cds.ApplicationService {
       req._configBefore = await SELECT.one.from(AppConfig).where({ configKey: 'main' });
     });
     this.after('UPDATE', 'Config', async (_, req) => {
-      const changes = audit.diff(req._configBefore, req.data, ['servicePassword']);
+      const changes = audit.diff(req._configBefore, req.data);
       if (!changes) return;
       await audit.log({
         actor:      req.user?.id || 'unknown',
@@ -74,12 +73,6 @@ module.exports = class ConfigService extends cds.ApplicationService {
       return [...byName.values()];
     });
 
-    // Before returning Config, mask the stored password
-    this.after('READ', 'Config', rows => {
-      for (const r of [rows].flat()) {
-        if (r.servicePassword) r.servicePassword = '••••••••';
-      }
-    });
 
     await super.init();
   }
@@ -96,12 +89,9 @@ module.exports = class ConfigService extends cds.ApplicationService {
   async _testConnection(req) {
     const savedConfig = await SELECT.one.from(cds.db.entities.AppConfig).where({ configKey: 'main' });
     const {
-      destinationName = savedConfig?.destinationName || 'S4D',
+      destinationName = savedConfig?.destinationName || 'S4D_PP',
       directUrl = savedConfig?.directUrl || '',
       odataPath = savedConfig?.odataPath || DEFAULT_CONFIG.odataPath,
-      authMode = savedConfig?.authMode || 'basic',
-      serviceUsername = savedConfig?.serviceUsername || '',
-      servicePassword = savedConfig?.servicePassword || '',
     } = req.data || {};
     const start = Date.now();
 
@@ -111,7 +101,7 @@ module.exports = class ConfigService extends cds.ApplicationService {
       let result;
       if (directUrl?.trim()) {
         const fullUrl = `${directUrl.trim().replace(/\/$/, '')}${normalizedPath}/$metadata`;
-        result = await this._httpGet(fullUrl, { authMode, serviceUsername, servicePassword });
+        result = await this._httpGet(fullUrl);
       } else if (destinationName?.trim()) {
         result = await this._destinationGet(destinationName.trim(), `${normalizedPath}/$metadata`);
       } else {
@@ -162,17 +152,12 @@ module.exports = class ConfigService extends cds.ApplicationService {
     });
   }
 
-  /** Simple HTTP/HTTPS GET with optional Basic auth. */
-  _httpGet(url, { authMode, serviceUsername, servicePassword } = {}) {
+  /** Simple HTTP/HTTPS GET for direct-URL connection tests (local dev only). */
+  _httpGet(url) {
     return new Promise((resolve, reject) => {
       const parsed   = new URL(url);
       const lib      = parsed.protocol === 'https:' ? https : http;
       const headers  = { Accept: 'application/xml,application/json' };
-
-      if (authMode === 'service' && serviceUsername) {
-        headers['Authorization'] = 'Basic ' +
-          Buffer.from(`${serviceUsername}:${servicePassword || ''}`).toString('base64');
-      }
 
       const t0 = Date.now();
       const reqOpts = {

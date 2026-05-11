@@ -1,40 +1,12 @@
-using { AppUser, AppUserRole, AppUserScope } from '../db/schema';
-
 /**
- * Admin service — user management for service-auth mode.
- * Restricted to SpendLens Admin role in production (XSUAA).
- * In dev mode all endpoints are accessible without auth.
+ * Admin service — informational endpoint for role management.
+ *
+ * User and role assignment is managed entirely via SAP BTP Cockpit using the
+ * role collections defined in xs-security.json (SpendLensViewer, SpendLensManager,
+ * SpendLensAdmin). There is no local user store.
  */
 @path: '/admin'
 @requires: 'Admin'
 service AdminService {
-
-  entity Users as projection on AppUser {
-    ID, username, displayName, email, isActive, lastLogin, createdAt, createdBy,
-    roles : redirected to Roles
-  };
-
-  entity Roles as projection on AppUserRole {
-    ID, role,
-    user : redirected to Users,
-    scopes : redirected to Scopes
-  };
-
-  entity Scopes as projection on AppUserScope {
-    ID, dimension, value,
-    userRole : redirected to Roles
-  };
-
-  action CreateUser(
-    username    : String(100),
-    password    : String(200),
-    displayName : String(200),
-    email       : String(200),
-    role        : String(20)
-  ) returns Boolean;
-
-  action SetPassword(
-    userId   : UUID,
-    password : String(200)
-  ) returns Boolean;
+  // Intentionally empty — authorization is delegated to XSUAA / BTP Cockpit.
 }
