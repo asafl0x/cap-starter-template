@@ -65,7 +65,7 @@ sap.ui.define([
       this._charts = {};
       this._loading = false;
       this._pendingRefresh = false;
-      this._dashTopDim    = 'Plant';
+      this._dashTopDim    = 'Supplier';
       this._dashTopN      = 10;
       this._trendGrouping = 'monthly';
       this._lastTrendRows = [];

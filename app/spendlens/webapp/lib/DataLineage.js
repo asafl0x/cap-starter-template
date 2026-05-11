@@ -61,7 +61,7 @@ sap.ui.define([], function () {
       entities:    ['PurchaseOrder', 'PurchaseOrderItem'],
       capFunction: 'SpendService/SpendByDimension(dimension, dateFrom, dateTo, dateField, filters)',
       aggregation: [
-        'Dimension can be: CompanyCode, PurchasingOrganization, PurchasingGroup, Supplier, PurchaseOrderType (header-level) or Plant, MaterialGroup (item-level)',
+        'Dimension can be: CompanyCode, PurchasingOrganization, PurchasingGroup, Supplier, PurchaseOrderType (header-level) or Plant, MaterialGroup, RequisitionerName (item-level) or CapExOpEx (virtual, from AccountAssignmentCategory)',
         'Header-level dims: PO→dim lookup, NetAmount aggregated per dim value',
         'Item-level dims: aggregated directly from item fields',
         'Top 50 values by netAmount returned',
@@ -112,7 +112,7 @@ sap.ui.define([], function () {
       aggregation: [
         'Uses shared rawDataCache (same data as KPI / Analytics) — no additional S/4 calls',
         'PO headers filtered by date range + active dimensions in-memory',
-        'Item data aggregated per PO: sum NetAmount, collect Plants/MaterialGroups, derive status flags',
+        'Item data aggregated per PO: sum NetAmount, collect Plants/MaterialGroups/Requestors, derive status flags',
         'Overdue: GoodsReceiptLatestCreationDate < today AND NOT IsCompletelyDelivered',
         'Pending Release: ReleaseIsNotCompleted = true on PO header',
         'Unacknowledged: IsOrderAcknRqd = true on any item',
