@@ -22,6 +22,9 @@ sap.ui.define([
   // Dimensions where org-unit labels from Settings should be applied
   const ORG_UNIT_DIMS = new Set(['CompanyCode', 'Plant', 'PurchasingOrganization', 'PurchasingGroup']);
 
+  // Header-level dimensions supported by the groupBy parameter of SpendTrend
+  const TREND_CAPABLE_DIMS = new Set(['Supplier', 'CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'PurchaseOrderType']);
+
   // Plain-string label for chart axes (Chart.js expects strings)
   function dimLabel(dim, r) {
     if (dim === 'Supplier') return r.dimensionLabel || r.dimensionValue || '—';
@@ -59,6 +62,7 @@ sap.ui.define([
       this._limitAlerts = [];
       this._activeDim   = 'Supplier';
       this._compareEnabled = false;
+      this._viewMode    = 'value';
       this._loading = false;
       this._pendingRefresh = false;
 
@@ -132,20 +136,20 @@ sap.ui.define([
       el.innerHTML = `
         <div class="sl-page-header">
           <div><h1 class="sl-page-title">Spend Analytics</h1><p class="sl-page-subtitle" id="sl-ana-period"></p></div>
-          <div style="display:flex;gap:8px;align-items:center">
-            <label class="sl-compare-toggle">
-              <input type="checkbox" id="sl-ana-compare" onchange="document.querySelector('[data-sl-analytics]').__ctrl._onCompareToggle(this.checked)">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <div class="sl-btn-group" role="group" aria-label="Chart view">
+              <button class="sl-btn sl-btn-ghost sl-btn-sm${this._viewMode !== 'trend' ? ' active' : ''}"
+                onclick="document.querySelector('[data-sl-analytics]').__ctrl._setViewMode('value')">By Value</button>
+              <button class="sl-btn sl-btn-ghost sl-btn-sm${this._viewMode === 'trend' ? ' active' : ''}"
+                onclick="document.querySelector('[data-sl-analytics]').__ctrl._setViewMode('trend')">Over Time</button>
+            </div>
+            <label class="sl-compare-toggle" id="sl-ana-compare-wrap" style="${this._viewMode === 'trend' ? 'display:none' : ''}">
+              <input type="checkbox" id="sl-ana-compare" ${this._compareEnabled ? 'checked' : ''} onchange="document.querySelector('[data-sl-analytics]').__ctrl._onCompareToggle(this.checked)">
               Compare to prior period
             </label>
-            <button class="sl-btn sl-btn-ghost" onclick="window.print()" aria-label="Print / PDF">
-              ⎙ Print
-            </button>
-            <button class="sl-btn sl-btn-ghost" onclick="document.querySelector('[data-sl-analytics]').__ctrl._export()" aria-label="Export CSV">
-              ⬇ Export CSV
-            </button>
-            <button class="sl-btn sl-btn-ghost" onclick="document.querySelector('[data-sl-analytics]').__ctrl._exportPPTX()" aria-label="Export PPTX">
-              ↓ PPTX
-            </button>
+            <button class="sl-btn sl-btn-ghost" onclick="window.print()" aria-label="Print / PDF">⎙ Print</button>
+            <button class="sl-btn sl-btn-ghost" onclick="document.querySelector('[data-sl-analytics]').__ctrl._export()" aria-label="Export CSV">⬇ Export CSV</button>
+            <button class="sl-btn sl-btn-ghost" onclick="document.querySelector('[data-sl-analytics]').__ctrl._exportPPTX()" aria-label="Export PPTX">↓ PPTX</button>
           </div>
         </div>
 
@@ -185,6 +189,15 @@ sap.ui.define([
         b.classList.toggle('active', isActive);
         b.setAttribute('aria-pressed', String(isActive));
       });
+      // Reset to value view when switching to a dim that doesn't support trend
+      if (this._viewMode === 'trend' && !TREND_CAPABLE_DIMS.has(dim)) {
+        this._viewMode = 'value';
+        document.querySelectorAll('[data-sl-analytics] .sl-btn-group .sl-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.textContent.trim().toLowerCase() === 'by value');
+        });
+        const cw = document.getElementById('sl-ana-compare-wrap');
+        if (cw) cw.style.display = '';
+      }
       const title = document.getElementById('sl-ana-chart-title');
       if (title) title.textContent = `Spend by ${DIMENSIONS.find(d => d.key === dim)?.label || dim}`;
       this._load();
@@ -192,6 +205,25 @@ sap.ui.define([
 
     _onCompareToggle(enabled) {
       this._compareEnabled = enabled;
+      this._load();
+    },
+
+    _setViewMode(mode) {
+      if (this._viewMode === mode) return;
+      // If requesting trend but dim doesn't support it, silently stay on value
+      if (mode === 'trend' && !TREND_CAPABLE_DIMS.has(this._activeDim)) {
+        sap.m.MessageToast.show('Over Time view is available for Supplier, Company Code, Purchasing Org, Purchasing Group, and PO Type.');
+        return;
+      }
+      this._viewMode = mode;
+      // Update toggle buttons
+      document.querySelectorAll('[data-sl-analytics] .sl-btn-group .sl-btn').forEach(btn => {
+        const lbl = btn.textContent.trim().toLowerCase();
+        btn.classList.toggle('active', (lbl === 'by value' && mode === 'value') || (lbl === 'over time' && mode === 'trend'));
+      });
+      // Show/hide compare toggle (not applicable in trend mode)
+      const cw = document.getElementById('sl-ana-compare-wrap');
+      if (cw) cw.style.display = mode === 'trend' ? 'none' : '';
       this._load();
     },
 
@@ -206,20 +238,26 @@ sap.ui.define([
       const p = this._params();
 
       try {
-        const calls = [Api.spendByDimension(p)];
-        if (this._compareEnabled) {
-          const s = this._state();
-          const { dateFrom: pFrom, dateTo: pTo } = this._priorPeriod(s.getProperty('/dateFrom'), s.getProperty('/dateTo'));
-          calls.push(Api.spendByDimension({ ...p, dateFrom: pFrom, dateTo: pTo }));
+        if (this._viewMode === 'trend') {
+          const res  = await Api.spendTrend({ dateFrom: p.dateFrom, dateTo: p.dateTo, dateField: p.dateField, filters: p.filters, groupBy: this._activeDim });
+          const rows = res?.value ?? res ?? [];
+          this._renderTrendView(rows);
+        } else {
+          const calls = [Api.spendByDimension(p)];
+          if (this._compareEnabled) {
+            const s = this._state();
+            const { dateFrom: pFrom, dateTo: pTo } = this._priorPeriod(s.getProperty('/dateFrom'), s.getProperty('/dateTo'));
+            calls.push(Api.spendByDimension({ ...p, dateFrom: pFrom, dateTo: pTo }));
+          }
+
+          const [cur, prior] = await Promise.all(calls);
+          const curRows   = cur?.value   ?? cur   ?? [];
+          const priorRows = prior?.value ?? prior ?? [];
+
+          this._data = curRows;
+          this._renderChart(curRows, priorRows, p);
+          this._renderTable(curRows, priorRows, p.dimension);
         }
-
-        const [cur, prior] = await Promise.all(calls);
-        const curRows   = cur?.value   ?? cur   ?? [];
-        const priorRows = prior?.value ?? prior ?? [];
-
-        this._data = curRows;
-        this._renderChart(curRows, priorRows, p);
-        this._renderTable(curRows, priorRows, p.dimension);
       } catch (e) {
         console.error('Analytics load failed', e);
         this._renderTableError(e.message);
@@ -341,6 +379,84 @@ sap.ui.define([
           },
           onHover: (evt, elements) => {
             evt.native.target.style.cursor = (elements.length && this._activeDim !== 'CapExOpEx') ? 'pointer' : 'default';
+          }
+        }
+      });
+    },
+
+    // ── Trend view (Over Time) ────────────────────────────────────────────────
+
+    _renderTrendView(rows) {
+      const canvas = document.getElementById('sl-ana-chart');
+      if (this._chart) { try { this._chart.destroy(); } catch {} this._chart = null; }
+
+      // Clear the detail table (not applicable in trend mode)
+      const tableEl = document.getElementById('sl-ana-table');
+      if (tableEl) tableEl.innerHTML = '';
+
+      if (!rows || !rows.length) {
+        if (canvas) canvas.parentElement.innerHTML = '<div class="sl-empty" style="padding:40px"><div class="sl-empty-icon">📈</div><div class="sl-empty-title">No trend data for this period</div></div>';
+        return;
+      }
+
+      // Build month order (sorted chronologically)
+      const monthOrder = new Map();
+      const sortedRows = [...rows].sort((a, b) => (a.year * 100 + a.month) - (b.year * 100 + b.month));
+      sortedRows.forEach(r => { if (!monthOrder.has(r.label)) monthOrder.set(r.label, monthOrder.size); });
+      const months = [...monthOrder.keys()];
+
+      // Aggregate by groupByValue → monthly totals
+      const groups = new Map();
+      for (const r of sortedRows) {
+        const key = r.groupByValue || '(blank)';
+        const g   = groups.get(key) || { total: 0, byMonth: new Map() };
+        g.total       += Number(r.netAmount || 0);
+        g.byMonth.set(r.label, (g.byMonth.get(r.label) || 0) + Number(r.netAmount || 0));
+        groups.set(key, g);
+      }
+
+      // Top 6 groups by total spend
+      const top6 = [...groups.entries()]
+        .sort(([, a], [, b]) => b.total - a.total)
+        .slice(0, 6);
+
+      const cur = rows[0]?.currency || '';
+      const title = document.getElementById('sl-ana-chart-title');
+      if (title) {
+        const dimLabel2 = DIMENSIONS.find(d => d.key === this._activeDim)?.label || this._activeDim;
+        const shown = top6.length < groups.size ? ` (top ${top6.length} of ${groups.size})` : '';
+        title.innerHTML = `Spend Trend by ${dimLabel2}${shown} ${Lineage.infoBtn('spendTrend')}`;
+      }
+
+      const datasets = top6.map(([key, g], i) => {
+        const name = Labels.get(this._activeDim, key);
+        const label = name ? `${key} – ${name}` : key;
+        return {
+          label,
+          data: months.map(m => g.byMonth.get(m) || 0),
+          borderColor: CHART_PALETTE[i % CHART_PALETTE.length],
+          backgroundColor: CHART_PALETTE[i % CHART_PALETTE.length] + '18',
+          fill: false,
+          tension: 0.3,
+          pointRadius: months.length > 18 ? 0 : 3,
+          pointHoverRadius: 5,
+          borderWidth: 2,
+        };
+      });
+
+      if (!canvas || typeof Chart === 'undefined') return;
+      this._chart = new Chart(canvas, {
+        type: 'line',
+        data: { labels: months, datasets },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: {
+            legend: { display: true, position: 'top', labels: { font: { size: 11 }, boxWidth: 14 } },
+            tooltip: { callbacks: { label: ctx => ` ${Fmt.compact(ctx.raw, cur)}` } }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { font: { size: 11 }, maxRotation: 45 } },
+            y: { grid: { color: '#eee' }, ticks: { font: { size: 11 }, callback: v => Fmt.compact(v, '') } }
           }
         }
       });
