@@ -209,6 +209,7 @@ sap.ui.define([
            </button>`
         : '';
 
+      const esc = s => this._esc(s);
       const q = this._listSearch || '';
       const visible = q
         ? this._suppliers.filter(s =>
@@ -224,13 +225,13 @@ sap.ui.define([
         const cur = s.currency || '';
         return `
           <div class="sl-supplier-item${isActive ? ' active' : ''}" role="button" tabindex="0"
-            aria-label="${s.supplierName || s.supplier}"
+            aria-label="${esc(s.supplierName || s.supplier)}"
             onclick="document.querySelector('[data-sl-suppliers]').__ctrl._onSupplierClick('${s.supplier}')"
             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.querySelector('[data-sl-suppliers]').__ctrl._onSupplierClick('${s.supplier}')}">
             <div class="sl-supplier-rank">#${i+1}</div>
             <div style="flex:1;min-width:0">
-              <div class="sl-supplier-name" title="${s.supplierName || s.supplier}">${s.supplierName || s.supplier || '—'}</div>
-              ${s.supplierName && s.supplierName !== s.supplier ? `<div class="sl-supplier-id">${s.supplier}</div>` : ''}
+              <div class="sl-supplier-name" title="${esc(s.supplierName || s.supplier)}">${esc(s.supplierName || s.supplier || '—')}</div>
+              ${s.supplierName && s.supplierName !== s.supplier ? `<div class="sl-supplier-id">${esc(s.supplier)}</div>` : ''}
               <div class="sl-share-bar" style="width:100%;margin-top:4px" aria-label="${Fmt.percent(s.sharePercent)} share">
                 <div class="sl-share-fill" style="width:${pct}%;background:${isActive ? 'var(--sl-brand-dark)' : 'var(--sl-brand)'}"></div>
               </div>
@@ -242,7 +243,7 @@ sap.ui.define([
           </div>`;
       }).join('');
       const emptySearch = q && !visible.length
-        ? `<div class="sl-empty" style="padding:20px"><div>No results for "${q}"</div></div>`
+        ? `<div class="sl-empty" style="padding:20px"><div>No results for &ldquo;${esc(q)}&rdquo;</div></div>`
         : '';
       listEl.innerHTML = backBtn + rows + emptySearch;
     },
@@ -258,9 +259,10 @@ sap.ui.define([
       }
       const groupLabel = GROUPS.find(g => g.key === this._groupBy)?.label || this._groupBy;
       const maxSpend = Number(rows[0]?.netAmount || 1);
+      const esc = s => this._esc(s);
       const itemsHtml = rows.slice(0, 20).map((r, i) => {
         const pct = Math.min(100, (Number(r.netAmount) / maxSpend) * 100).toFixed(1);
-        const label = r.dimensionLabel || r.dimensionValue || '—';
+        const label = esc(r.dimensionLabel || r.dimensionValue || '—');
         const val   = r.dimensionValue || '';
         const cur   = r.currency || '';
         return `
@@ -271,7 +273,7 @@ sap.ui.define([
             <div style="flex:1;min-width:0">
               <div class="sl-supplier-name" title="${label}">${label}</div>
               ${r.dimensionLabel && r.dimensionLabel !== r.dimensionValue
-                ? `<div class="sl-supplier-id">${r.dimensionValue}</div>` : ''}
+                ? `<div class="sl-supplier-id">${esc(r.dimensionValue)}</div>` : ''}
               <div class="sl-share-bar" style="width:100%;margin-top:4px">
                 <div class="sl-share-fill" style="width:${pct}%"></div>
               </div>
@@ -373,13 +375,16 @@ sap.ui.define([
 
         setTimeout(() => this._renderTrendChart(trendData, kpiData.currency || cur), 50);
       } catch (e) {
-        detailEl.innerHTML = `<div class="sl-empty"><div class="sl-empty-icon">⚠</div><div>${e.message}</div></div>`;
+        detailEl.innerHTML = `<div class="sl-empty"><div class="sl-empty-icon">⚠</div><div>${this._esc(e.message)}</div></div>`;
       }
     },
 
     _renderInfoboard(supplier, addr, kpiData, cur, profile) {
-      const name    = supplier.supplierName || supplier.supplier;
-      const id      = supplier.supplier;
+      const esc      = s => this._esc(s);
+      const rawName  = supplier.supplierName || supplier.supplier || '';
+      const name     = esc(rawName);
+      const id       = esc(supplier.supplier);
+      const initial  = rawName.charAt(0).toUpperCase() || '?';
       const addrHtml = SupplierUtils.formatAddress(addr);
       const avgValYr = profile?.avgValuePerYear > 0
         ? Fmt.compact(profile.avgValuePerYear, kpiData.currency || cur) + ' / yr'
@@ -407,7 +412,7 @@ sap.ui.define([
       return `
         <div class="sl-supplier-infoboard">
           <div class="sl-infoboard-identity">
-            <div class="sl-infoboard-avatar">${name.charAt(0).toUpperCase()}</div>
+            <div class="sl-infoboard-avatar">${initial}</div>
             <div style="flex:1;min-width:0">
               <h2 class="sl-infoboard-name">${name}</h2>
               <div class="sl-infoboard-id">Supplier ID: ${id}</div>
@@ -481,6 +486,10 @@ sap.ui.define([
           }
         }
       });
+    },
+
+    _esc(s) {
+      return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     },
 
     async _exportPPTX(btn) {
