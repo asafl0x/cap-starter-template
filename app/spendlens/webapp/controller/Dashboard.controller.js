@@ -405,17 +405,31 @@ sap.ui.define([
 
     _renderAlertsStrip(alertItems) {
       const triggered = (alertItems || []).filter(a => a.isTriggered);
-      if (!triggered.length) return '';
-      const items = triggered.slice(0, 3).map(a => {
-        const actual    = this._fmtAlertValue(a.lastActualValue, a.metric, a.currency);
-        const threshold = a.threshold != null ? this._fmtAlertValue(a.threshold, a.metric, a.currency) : null;
-        const lower     = a.thresholdLower != null ? this._fmtAlertValue(a.thresholdLower, a.metric, a.currency) : null;
-        const limitStr  = threshold ? `upper ${threshold}` : lower ? `lower ${lower}` : '—';
-        return `<div class="sl-alert-item">⚡ <strong>${a.label || a.metric}</strong>: ${actual} (limit: ${limitStr})</div>`;
-      }).join('');
-      const more = triggered.length > 3 ? `<div class="sl-alert-item"><a style="color:var(--sl-text-muted);cursor:pointer" onclick="window.sl_navTo('alerts')">+${triggered.length - 3} more…</a></div>` : '';
+      // Warn = approaching upper threshold (warnAt% <= pct < 100%) but not yet triggered
+      const warned = (alertItems || []).filter(a => {
+        if (a.isTriggered) return false;
+        if (a.threshold == null || a.lastActualValue == null) return false;
+        const pct = (Number(a.lastActualValue) / Number(a.threshold)) * 100;
+        const warnAt = a.warnAt ?? 80;
+        return pct >= warnAt;
+      });
+
+      if (!triggered.length && !warned.length) return '';
       const ctrlRef = `document.querySelector('[data-sl-dashboard]').__ctrl`;
-      return `
+
+      let html = '';
+      if (triggered.length) {
+        const items = triggered.slice(0, 3).map(a => {
+          const actual   = this._fmtAlertValue(a.lastActualValue, a.metric, a.currency);
+          const upper    = a.threshold      != null ? this._fmtAlertValue(a.threshold,      a.metric, a.currency) : null;
+          const lower    = a.thresholdLower != null ? this._fmtAlertValue(a.thresholdLower, a.metric, a.currency) : null;
+          const dir      = Number(a.lastActualValue) > Number(a.threshold) ? `↑ above ${upper}` : `↓ below ${lower}`;
+          return `<div class="sl-alert-item">⚡ <strong>${a.label || a.metric}</strong>: ${actual} (${dir})</div>`;
+        }).join('');
+        const more = triggered.length > 3
+          ? `<div class="sl-alert-item"><a style="color:var(--sl-text-muted);cursor:pointer" onclick="window.sl_navTo('alerts')">+${triggered.length - 3} more…</a></div>`
+          : '';
+        html += `
         <div class="sl-alert-strip" role="alert">
           <div class="sl-alert-strip-icon">⚡</div>
           <div class="sl-alert-strip-body" style="flex:1">
@@ -429,6 +443,20 @@ sap.ui.define([
             ${items}${more}
           </div>
         </div>`;
+      }
+      if (warned.length) {
+        const warnItems = warned.slice(0, 2).map(a => {
+          const pct = Math.round((Number(a.lastActualValue) / Number(a.threshold)) * 100);
+          return `<span class="sl-alert-item" style="color:var(--sl-text-muted)">⚠ <strong>${a.label || a.metric}</strong>: ${pct}% of limit</span>`;
+        }).join('');
+        const warnMore = warned.length > 2 ? ` <span style="color:var(--sl-text-muted);font-size:12px">+${warned.length - 2} more</span>` : '';
+        html += `
+        <div style="padding:6px 12px;background:var(--sl-warning-bg);border-left:3px solid var(--sl-warning);border-radius:4px;margin-bottom:8px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12px">
+          ${warnItems}${warnMore}
+          <a style="color:var(--sl-text-muted);cursor:pointer;margin-left:auto" onclick="window.sl_navTo('alerts')">View limits →</a>
+        </div>`;
+      }
+      return html;
     },
 
     _renderSupplierTable(suppliers, cur) {

@@ -321,6 +321,8 @@ sap.ui.define([
               ${this._kpiTile('Overdue POs', Fmt.number(kpiData.overduePOCount), '', kpiData.overduePOCount > 0 ? 'kpi-error' : 'kpi-success')}
               ${supplier.avgLeadDays != null ? this._kpiTile('Avg Lead Time', `${supplier.avgLeadDays} days`, 'planned delivery', '') : ''}
               ${profile.onTimeDeliveryPct != null ? this._kpiTile('On-Time Delivery', `${profile.onTimeDeliveryPct} %`, 'within GR deadline', profile.onTimeDeliveryPct >= 80 ? 'kpi-success' : 'kpi-warning') : ''}
+              ${(kpiData.capexAmount || 0) + (kpiData.opexAmount || 0) > 0 ? this._kpiTile('CapEx', Fmt.compact(kpiData.capexAmount, kpiData.currency || cur), 'capital expenditure', '') : ''}
+              ${(kpiData.capexAmount || 0) + (kpiData.opexAmount || 0) > 0 ? this._kpiTile('OpEx', Fmt.compact(kpiData.opexAmount, kpiData.currency || cur), 'operational expenditure', '') : ''}
             </div>
 
             <div class="sl-chart-grid" style="margin-bottom:16px">
