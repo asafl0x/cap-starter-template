@@ -187,6 +187,12 @@ sap.ui.define([
       if (wrap) wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
     },
 
+    _onPageSizeChange(size) {
+      this._pageSize = size;
+      this._page = 1;
+      this._renderTable();
+    },
+
     // ── Load ──────────────────────────────────────────────────────────────────
 
     async _load() {
@@ -388,6 +394,9 @@ sap.ui.define([
           onclick="document.querySelector('[data-sl-po]').__ctrl._onPageClick(${p})">${p}</button>`;
       }).join('');
 
+      const pageSizeOpts = [25, 50, 100, 200].map(n =>
+        `<option value="${n}"${n === this._pageSize ? ' selected' : ''}>${n}</option>`).join('');
+
       return `
         <div class="sl-pagination-bar">
           <button class="sl-page-btn" ${cur <= 1 ? 'disabled' : ''}
@@ -396,6 +405,14 @@ sap.ui.define([
           <button class="sl-page-btn" ${cur >= totalPages ? 'disabled' : ''}
             onclick="document.querySelector('[data-sl-po]').__ctrl._onPageClick(${cur + 1})">→</button>
           <span class="sl-page-info">Showing ${from}–${to} of ${total}</span>
+          <label class="sl-page-size-label" style="margin-left:auto;display:flex;align-items:center;gap:4px;font-size:12px;color:var(--sl-text-muted)">
+            Per page:
+            <select class="sl-page-size-sel"
+              onchange="document.querySelector('[data-sl-po]').__ctrl._onPageSizeChange(+this.value)"
+              style="height:26px;padding:0 4px;border:1px solid var(--sl-border);border-radius:4px;font-size:12px;background:var(--sl-bg)">
+              ${pageSizeOpts}
+            </select>
+          </label>
         </div>`;
     },
 
