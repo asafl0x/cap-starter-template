@@ -31,6 +31,7 @@ sap.ui.define([
       } catch { this._model.setProperty('/destinations', []); }
       this._renderPage();
       this._loadConfig();
+      this._loadAlertPollingStatus();
     },
 
     // ── Page render ────────────────────────────────────────────────────────────
@@ -95,6 +96,16 @@ sap.ui.define([
             </div>
             <div class="sl-settings-section-body">
               ${this._orgUnitFields()}
+            </div>
+          </section>
+
+          <section class="sl-settings-section" id="sl-alert-polling-section">
+            <div class="sl-settings-section-header">
+              <div class="sl-settings-section-title">Spend Limit Auto-Refresh</div>
+              <div class="sl-settings-section-desc">Shows the current auto-refresh schedule derived from active limits. Configure per-limit refresh intervals in the Limits view.</div>
+            </div>
+            <div class="sl-settings-section-body" id="sl-alert-polling-body">
+              <div style="color:var(--sl-text-muted);font-size:13px">Loading…</div>
             </div>
           </section>
 
@@ -626,6 +637,33 @@ sap.ui.define([
         const text = { ok:'✓ Connected', error:'✗ Error', testing:'⏳ Testing…', untested:'Not tested' };
         badge.className   = `sl-badge ${cls[status] || 'sl-badge-neutral'}`;
         badge.textContent = text[status] || status;
+      }
+    },
+
+    async _loadAlertPollingStatus() {
+      const el = document.getElementById('sl-alert-polling-body');
+      if (!el) return;
+      try {
+        const alerts = await Api.getAlerts();
+        const active = (Array.isArray(alerts?.value) ? alerts.value : (Array.isArray(alerts) ? alerts : []))
+          .filter(a => a.isActive && a.refreshIntervalMinutes > 0);
+        if (!active.length) {
+          el.innerHTML = '<div style="color:var(--sl-text-muted);font-size:13px">No limits with auto-refresh configured. Set a refresh interval on any active limit in the <a onclick="window.sl_navTo(\'alerts\')" style="cursor:pointer;color:var(--sl-brand)">Limits</a> view.</div>';
+          return;
+        }
+        const minInterval = Math.min(...active.map(a => a.refreshIntervalMinutes));
+        const rows = active.map(a => `
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:13px">
+            <span class="sl-badge sl-badge-info" style="min-width:48px;text-align:center">↻ ${a.refreshIntervalMinutes}m</span>
+            <span>${a.label || a.metric || '—'}</span>
+          </div>`).join('');
+        el.innerHTML = `
+          <div style="margin-bottom:12px;padding:8px 12px;background:var(--sl-success-bg);border-radius:6px;font-size:13px;color:var(--sl-text)">
+            Polling active — fastest interval: every <strong>${minInterval} min</strong>
+          </div>
+          ${rows}`;
+      } catch (e) {
+        el.innerHTML = `<div style="color:var(--sl-text-muted);font-size:13px">Could not load limits: ${e.message}</div>`;
       }
     },
 
