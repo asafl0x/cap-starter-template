@@ -119,6 +119,7 @@ sap.ui.define([
               onclick="window.print()">⎙ Print</button>
             <button class="sl-btn sl-btn-ghost" aria-label="Export CSV"
               onclick="document.querySelector('[data-sl-po]').__ctrl._export()">⬇ Export CSV</button>
+            <button class="sl-btn sl-btn-ghost" onclick="document.querySelector('.sl-audit-card')?.scrollIntoView({behavior:'smooth',block:'start'})" aria-label="Jump to data source">ⓘ Data Source</button>
           </div>
         </div>
         <div class="sl-dim-buttons" role="tablist" aria-label="Filter purchase orders">${tabHtml}</div>

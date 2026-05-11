@@ -45,16 +45,6 @@ sap.ui.define([
         <div class="sl-settings-form">
 
           <section class="sl-settings-section">
-            <div class="sl-settings-section-header">
-              <div class="sl-settings-section-title">Authentication</div>
-              <div class="sl-settings-section-desc">How users authenticate against S/4HANA</div>
-            </div>
-            <div class="sl-settings-section-body">
-              ${this._authFields()}
-            </div>
-          </section>
-
-          <section class="sl-settings-section">
             <div class="sl-settings-section-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
               <div>
                 <div class="sl-settings-section-title">System Connection</div>
@@ -65,6 +55,16 @@ sap.ui.define([
             <div class="sl-settings-section-body">
               ${this._connectionFields()}
               ${this._statusFields()}
+            </div>
+          </section>
+
+          <section class="sl-settings-section">
+            <div class="sl-settings-section-header">
+              <div class="sl-settings-section-title">Authentication</div>
+              <div class="sl-settings-section-desc">How users authenticate against S/4HANA</div>
+            </div>
+            <div class="sl-settings-section-body">
+              ${this._authFields()}
             </div>
           </section>
 

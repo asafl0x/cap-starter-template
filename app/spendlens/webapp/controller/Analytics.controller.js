@@ -150,6 +150,7 @@ sap.ui.define([
             <button class="sl-btn sl-btn-ghost" onclick="window.print()" aria-label="Print / PDF">⎙ Print</button>
             <button class="sl-btn sl-btn-ghost" onclick="document.querySelector('[data-sl-analytics]').__ctrl._export()" aria-label="Export CSV">⬇ Export CSV</button>
             <button class="sl-btn sl-btn-ghost" onclick="document.querySelector('[data-sl-analytics]').__ctrl._exportPPTX()" aria-label="Export PPTX">↓ PPTX</button>
+            <button class="sl-btn sl-btn-ghost" onclick="document.querySelector('.sl-audit-card')?.scrollIntoView({behavior:'smooth',block:'start'})" aria-label="Jump to data source">ⓘ Data Source</button>
           </div>
         </div>
 

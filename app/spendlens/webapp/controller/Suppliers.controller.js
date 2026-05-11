@@ -106,6 +106,7 @@ sap.ui.define([
               onclick="window.print()">⎙ Print</button>
             <button class="sl-btn sl-btn-ghost sl-export-hide" aria-label="Export PPTX"
               onclick="document.querySelector('[data-sl-suppliers]').__ctrl._exportPPTX(this)">↓ PPTX</button>
+            <button class="sl-btn sl-btn-ghost sl-export-hide" onclick="document.querySelector('.sl-audit-card')?.scrollIntoView({behavior:'smooth',block:'start'})" aria-label="Jump to data source">ⓘ Data Source</button>
           </div>
         </div>
         <div class="sl-supplier-grid">

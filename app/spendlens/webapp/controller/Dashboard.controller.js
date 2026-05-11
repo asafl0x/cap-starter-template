@@ -332,6 +332,7 @@ sap.ui.define([
             <span style="font-size:11px;color:var(--sl-text-muted)">Data loaded at ${loadedAt} &nbsp;<span title="Cache TTL: 5 min KPIs · 24 h raw data (Refresh button to clear)">ℹ</span></span>
             <button class="sl-btn sl-btn-ghost sl-btn-sm sl-export-hide" onclick="window.print()" aria-label="Print / PDF">⎙ Print</button>
             <button class="sl-btn sl-btn-ghost sl-btn-sm sl-export-hide" onclick="document.querySelector('[data-sl-dashboard]').__ctrl._exportPPTX()" aria-label="Export PPTX">↓ PPTX</button>
+            <button class="sl-btn sl-btn-ghost sl-btn-sm sl-export-hide" onclick="document.querySelector('.sl-audit-card')?.scrollIntoView({behavior:'smooth',block:'start'})" aria-label="Jump to data source">ⓘ Data Source</button>
           </div>
         </div>
         ${alertsStrip}
