@@ -51,6 +51,10 @@
     };
   }
 
+  function _esc(s) {
+    return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
   /**
    * Format an address object from _SupplierAddress expand into a single HTML string.
    * Fields: OrganizationName1, StreetName, PostalCode, CityName, Country.
@@ -62,10 +66,10 @@
   function formatAddress(addr) {
     if (!addr) return '';
     const parts = [];
-    if (addr.StreetName) parts.push(addr.StreetName);
-    const cityLine = [addr.PostalCode, addr.CityName].filter(Boolean).join(' ');
+    if (addr.StreetName) parts.push(_esc(addr.StreetName));
+    const cityLine = [addr.PostalCode, addr.CityName].filter(Boolean).map(_esc).join(' ');
     if (cityLine) parts.push(cityLine);
-    if (addr.Country) parts.push(addr.Country);
+    if (addr.Country) parts.push(_esc(addr.Country));
     return parts.join('<br>');
   }
 

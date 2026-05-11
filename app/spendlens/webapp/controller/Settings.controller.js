@@ -123,8 +123,8 @@ sap.ui.define([
       const dests    = this._model.getProperty('/destinations') || [];
       const selected = this._model.getProperty('/destinationName') || '';
       const options  = dests.length
-        ? dests.map(d => `<option value="${d.name}"${d.name === selected ? ' selected' : ''}>${d.name}${d.url ? ` (${d.url})` : ''}</option>`).join('')
-        : `<option value="${selected}">${selected || 'No destinations found'}</option>`;
+        ? dests.map(d => `<option value="${this._esc(d.name)}"${d.name === selected ? ' selected' : ''}>${this._esc(d.name)}${d.url ? ` (${this._esc(d.url)})` : ''}</option>`).join('')
+        : `<option value="${this._esc(selected)}">${this._esc(selected) || 'No destinations found'}</option>`;
       return `
         <div class="sl-form-row">
           <div class="sl-form-label">Destination Name <span class="sl-required">*</span></div>
@@ -268,7 +268,7 @@ sap.ui.define([
         <div class="sl-form-row">
           <div class="sl-form-label">CapEx Categories</div>
           <div class="sl-form-control">
-            <input id="sl-capexCategories" class="sl-input" type="text" value="${cats}"
+            <input id="sl-capexCategories" class="sl-input" type="text" value="${this._esc(cats)}"
               placeholder="A,P,Q" style="max-width:260px"
               aria-label="Comma-separated AccountAssignmentCategory codes for CapEx"/>
             <div class="sl-hint">
@@ -298,9 +298,10 @@ sap.ui.define([
       const rows  = this._getOrgLabelRows(this._model.getProperty('/orgUnitLabels'));
       const rowsHtml = rows.length ? rows.map(r => `
         <tr>
-          <td>${r.type}</td><td>${r.id}</td><td>${r.name}</td>
+          <td>${this._esc(r.type)}</td><td>${this._esc(r.id)}</td><td>${this._esc(r.name)}</td>
           <td><button class="sl-btn sl-btn-danger" style="font-size:11px;padding:2px 8px"
-            onclick="document.querySelector('[data-sl-settings]').__ctrl._removeOrgLabel('${r.type}','${r.id}')">Remove</button></td>
+            data-ol-type="${this._esc(r.type)}" data-ol-id="${this._esc(r.id)}"
+            onclick="(function(el){document.querySelector('[data-sl-settings]').__ctrl._removeOrgLabel(el.dataset.olType,el.dataset.olId)})(this)">Remove</button></td>
         </tr>`).join('') : '<tr><td colspan="4" style="padding:12px;text-align:center;color:var(--sl-text-muted)">No labels configured</td></tr>';
       return `
         <div class="sl-table-wrap" style="margin-bottom:16px">
@@ -379,9 +380,10 @@ sap.ui.define([
       const rows = this._getOrgLabelRows(this._model.getProperty('/orgUnitLabels'));
       tbody.innerHTML = rows.length ? rows.map(r => `
         <tr>
-          <td>${r.type}</td><td>${r.id}</td><td>${r.name}</td>
+          <td>${this._esc(r.type)}</td><td>${this._esc(r.id)}</td><td>${this._esc(r.name)}</td>
           <td><button class="sl-btn sl-btn-danger" style="font-size:11px;padding:2px 8px"
-            onclick="document.querySelector('[data-sl-settings]').__ctrl._removeOrgLabel('${r.type}','${r.id}')">Remove</button></td>
+            data-ol-type="${this._esc(r.type)}" data-ol-id="${this._esc(r.id)}"
+            onclick="(function(el){document.querySelector('[data-sl-settings]').__ctrl._removeOrgLabel(el.dataset.olType,el.dataset.olId)})(this)">Remove</button></td>
         </tr>`).join('') : '<tr><td colspan="4" style="padding:12px;text-align:center;color:var(--sl-text-muted)">No labels configured</td></tr>';
     },
 
@@ -622,10 +624,10 @@ sap.ui.define([
       el.innerHTML = `
         <div class="sl-test-icon">${icons[status] || '❓'}</div>
         <div>
-          <div class="sl-test-title">${titles[status] || status}</div>
-          <div class="sl-test-msg">${message || ''}</div>
-          ${systemInfo ? `<div class="sl-test-meta">${systemInfo}</div>`  : ''}
-          ${durationMs ? `<div class="sl-test-meta">Response time: ${durationMs} ms</div>` : ''}
+          <div class="sl-test-title">${this._esc(titles[status] || status)}</div>
+          <div class="sl-test-msg">${this._esc(message || '')}</div>
+          ${systemInfo ? `<div class="sl-test-meta">${this._esc(systemInfo)}</div>` : ''}
+          ${durationMs ? `<div class="sl-test-meta">Response time: ${Number(durationMs)} ms</div>` : ''}
         </div>`;
       const s = id => document.getElementById(id);
       if (s('sl-info-tested')) s('sl-info-tested').textContent = testedAt ? new Date(testedAt).toLocaleString() : 'Never';
@@ -654,16 +656,16 @@ sap.ui.define([
         const minInterval = Math.min(...active.map(a => a.refreshIntervalMinutes));
         const rows = active.map(a => `
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:13px">
-            <span class="sl-badge sl-badge-info" style="min-width:48px;text-align:center">↻ ${a.refreshIntervalMinutes}m</span>
-            <span>${a.label || a.metric || '—'}</span>
+            <span class="sl-badge sl-badge-info" style="min-width:48px;text-align:center">↻ ${Number(a.refreshIntervalMinutes)}m</span>
+            <span>${this._esc(a.label || a.metric || '—')}</span>
           </div>`).join('');
         el.innerHTML = `
           <div style="margin-bottom:12px;padding:8px 12px;background:var(--sl-success-bg);border-radius:6px;font-size:13px;color:var(--sl-text)">
-            Polling active — fastest interval: every <strong>${minInterval} min</strong>
+            Polling active — fastest interval: every <strong>${Number(minInterval)} min</strong>
           </div>
           ${rows}`;
       } catch (e) {
-        el.innerHTML = `<div style="color:var(--sl-text-muted);font-size:13px">Could not load limits: ${e.message}</div>`;
+        el.innerHTML = `<div style="color:var(--sl-text-muted);font-size:13px">Could not load limits: ${this._esc(e.message)}</div>`;
       }
     },
 
@@ -672,6 +674,10 @@ sap.ui.define([
       strip.setType(type === 'success' ? 'Success' : type === 'error' ? 'Error' : 'Information');
       strip.setText(text);
       strip.setVisible(true);
+    },
+
+    _esc(s) {
+      return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
   });
 });

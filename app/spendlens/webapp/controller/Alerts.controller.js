@@ -109,7 +109,7 @@ sap.ui.define([
         this._renderTable(this._alerts);
         this._renderHistory(history);
       } catch (e) {
-        if (wrap) wrap.innerHTML = `<div class="sl-empty"><div class="sl-empty-icon">⚠</div><div>${e.message}</div></div>`;
+        if (wrap) wrap.innerHTML = `<div class="sl-empty"><div class="sl-empty-icon">⚠</div><div>${this._esc(e.message)}</div></div>`;
       }
     },
 
@@ -195,9 +195,11 @@ sap.ui.define([
             <td>
               <div style="display:flex;gap:6px;flex-wrap:nowrap">
                 <button class="sl-btn sl-btn-ghost" style="font-size:12px;padding:4px 10px"
-                  onclick="${ctrl}._showEditPopup('${a.ID}')">Edit</button>
+                  data-alert-id="${this._esc(a.ID)}"
+                  onclick="(function(el){document.querySelector('[data-sl-alerts]').__ctrl._showEditPopup(el.dataset.alertId)})(this)">Edit</button>
                 <button class="sl-btn sl-btn-danger" style="font-size:12px;padding:4px 10px"
-                  onclick="${ctrl}._deleteAlert('${a.ID}')">Delete</button>
+                  data-alert-id="${this._esc(a.ID)}"
+                  onclick="(function(el){document.querySelector('[data-sl-alerts]').__ctrl._deleteAlert(el.dataset.alertId)})(this)">Delete</button>
               </div>
             </td>
           </tr>`;
@@ -321,11 +323,13 @@ sap.ui.define([
 
             <div style="display:flex;justify-content:space-between;align-items:center">
               <button class="sl-btn sl-btn-danger" style="font-size:12px"
-                onclick="${ctrl}._deleteAlertFromPopup('${a.ID}')">Delete Limit</button>
+                data-alert-id="${this._esc(a.ID)}"
+                onclick="(function(el){document.querySelector('[data-sl-alerts]').__ctrl._deleteAlertFromPopup(el.dataset.alertId)})(this)">Delete Limit</button>
               <div style="display:flex;gap:8px">
                 <button class="sl-btn sl-btn-ghost" onclick="${ctrl}._closeEditPopup()">Cancel</button>
                 <button class="sl-btn sl-btn-primary"
-                  onclick="${ctrl}._saveEditPopup('${a.ID}')">Save</button>
+                  data-alert-id="${this._esc(a.ID)}"
+                  onclick="(function(el){document.querySelector('[data-sl-alerts]').__ctrl._saveEditPopup(el.dataset.alertId)})(this)">Save</button>
               </div>
             </div>
           </div>
@@ -430,7 +434,7 @@ sap.ui.define([
     },
 
     _esc(s) {
-      return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
   });
 });
