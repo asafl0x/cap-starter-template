@@ -25,6 +25,8 @@ sap.ui.define([
       this._entries  = [];
       this._filter   = { entityType: '', action: '' };
       this._search   = '';
+      this._page     = 0;          // 0-based page index
+      this._pageSize = 100;        // entries per page
 
       const router = this.getOwnerComponent().getRouter();
       router.getRoute('audit').attachPatternMatched(this._onMatched, this);
@@ -57,7 +59,7 @@ sap.ui.define([
             <h1 class="sl-page-title">Audit Log</h1>
             <p class="sl-page-subtitle">All write operations on configuration, alerts, and users</p>
           </div>
-          <div style="display:flex;gap:8px;align-items:center">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
             <input type="search" id="sl-audit-search" placeholder="Search actor, description…"
               style="height:34px;padding:0 10px;border:1px solid var(--sl-border);border-radius:4px;font-size:13px;width:200px"
               oninput="document.querySelector('[data-sl-audit]').__ctrl._onSearch(this.value)"/>
@@ -65,7 +67,7 @@ sap.ui.define([
               onchange="document.querySelector('[data-sl-audit]').__ctrl._onTypeFilter(this.value)">
               <option value="">All entities</option>
               <option value="Config">Config</option>
-              <option value="Alert">Alert</option>
+              <option value="Alert">Limit</option>
               <option value="User">User</option>
             </select>
             <select id="sl-audit-action" class="sl-input" style="height:34px;width:130px"
@@ -80,6 +82,8 @@ sap.ui.define([
             </select>
             <button class="sl-btn sl-btn-ghost"
               onclick="document.querySelector('[data-sl-audit]').__ctrl._load()">↻ Refresh</button>
+            <button class="sl-btn sl-btn-ghost"
+              onclick="document.querySelector('[data-sl-audit]').__ctrl._exportCsv()">⬇ CSV</button>
           </div>
         </div>
         <div id="sl-audit-content"></div>`;
@@ -95,32 +99,62 @@ sap.ui.define([
       try {
         const qs = new URLSearchParams({
           $orderby: 'performedAt desc',
-          $top: 500
+          $top: 500,
+          $skip: this._page * 500
         }).toString();
         const res = await fetch(`/audit/Log?${qs}`, { headers: { Accept: 'application/json' } });
         if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
         const data = await res.json();
         this._entries = data?.value ?? data ?? [];
+        this._hasMore = this._entries.length === 500;
         this._render();
       } catch (e) {
         if (content) content.innerHTML = `<div class="sl-empty"><div class="sl-empty-icon">⚠</div><div class="sl-empty-title">Load failed</div><div>${e.message}</div></div>`;
       }
     },
 
+    _prevPage() { if (this._page > 0) { this._page--; this._load(); } },
+    _nextPage() { if (this._hasMore)   { this._page++; this._load(); } },
+
+    // ── CSV export ─────────────────────────────────────────────────────────────
+
+    _exportCsv() {
+      const rows = this._filtered();
+      if (!rows.length) return;
+      const escape = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const header = ['Performed At','Actor','Entity Type','Entity Key','Action','Description','Changes'];
+      const lines  = rows.map(e => [
+        escape(e.performedAt), escape(e.actor), escape(e.entityType),
+        escape(e.entityKey), escape(e.action), escape(e.description),
+        escape(e.changes || '')
+      ].join(','));
+      const csv  = [header.join(','), ...lines].join('\r\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement('a');
+      a.href = url;
+      a.download = `AuditLog_${new Date().toISOString().slice(0,10)}.csv`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    },
+
     // ── Filter / Search ──────────────────────────────────────────────────────
 
     _onSearch(val) {
       this._search = (val || '').toLowerCase().trim();
+      this._page = 0;
       this._render();
     },
 
     _onTypeFilter(val) {
       this._filter.entityType = val;
+      this._page = 0;
       this._render();
     },
 
     _onActionFilter(val) {
       this._filter.action = val;
+      this._page = 0;
       this._render();
     },
 
@@ -171,8 +205,20 @@ sap.ui.define([
           </div>`;
       }).join('');
 
+      const pageLabel  = `Page ${this._page + 1}`;
+      const prevDisabled = this._page === 0 ? 'disabled' : '';
+      const nextDisabled = !this._hasMore   ? 'disabled' : '';
+      const paginationHtml = `
+        <div class="sl-pagination-bar" style="justify-content:space-between;border-top:none;border-bottom:1px solid var(--sl-border)">
+          <button class="sl-page-btn" ${prevDisabled}
+            onclick="document.querySelector('[data-sl-audit]').__ctrl._prevPage()">← Prev</button>
+          <span style="font-size:12px;color:var(--sl-text-muted)">${pageLabel} · ${rows.length} of ${this._entries.length} entries${this._entries.length !== rows.length ? ' (filtered)' : ''}</span>
+          <button class="sl-page-btn" ${nextDisabled}
+            onclick="document.querySelector('[data-sl-audit]').__ctrl._nextPage()">Next →</button>
+        </div>`;
+
       content.innerHTML = `
-        <div class="sl-audit-summary">${rows.length} ${rows.length === 1 ? 'entry' : 'entries'}${this._entries.length !== rows.length ? ` (filtered from ${this._entries.length})` : ''}</div>
+        ${paginationHtml}
         <div class="sl-audit-list">${rowsHtml}</div>`;
     },
 

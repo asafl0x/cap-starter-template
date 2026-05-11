@@ -76,45 +76,62 @@ sap.ui.define([
           <div style="background:#fff;border-radius:8px;padding:24px;width:440px;max-width:96vw;box-shadow:0 8px 32px rgba(0,0,0,.18)">
             <h2 style="font-size:16px;font-weight:700;margin:0 0 16px" id="sl-alert-dialog-title">New Limit</h2>
             <div class="sl-field">
-              <label class="sl-label" for="sl-al-label">Alert Name <span class="sl-required">*</span></label>
-              <input id="sl-al-label" class="sl-input" type="text" placeholder="e.g. High Supplier Concentration" aria-required="true"/>
+              <label class="sl-label" for="sl-al-label">Limit Name <span class="sl-required">*</span></label>
+              <input id="sl-al-label" class="sl-input" type="text" placeholder="e.g. Monthly Spend Cap" aria-required="true"/>
             </div>
-            <div class="sl-field">
-              <label class="sl-label" for="sl-al-dim">Dimension</label>
-              <select id="sl-al-dim" class="sl-input">
-                <option value="">— Any —</option>
-                ${DIMENSIONS.map(d => `<option value="${d}">${d}</option>`).join('')}
-              </select>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px">
+              <div class="sl-field">
+                <label class="sl-label" for="sl-al-dim">Dimension</label>
+                <select id="sl-al-dim" class="sl-input">
+                  <option value="">— Global —</option>
+                  ${DIMENSIONS.map(d => `<option value="${d}">${d}</option>`).join('')}
+                </select>
+              </div>
+              <div class="sl-field">
+                <label class="sl-label" for="sl-al-dimval">Value (blank = any)</label>
+                <input id="sl-al-dimval" class="sl-input" type="text" placeholder="e.g. 1000"/>
+              </div>
             </div>
-            <div class="sl-field">
-              <label class="sl-label" for="sl-al-dimval">Dimension Value</label>
-              <input id="sl-al-dimval" class="sl-input" type="text" placeholder="e.g. 1000 (leave blank for any)"/>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px">
+              <div class="sl-field">
+                <label class="sl-label" for="sl-al-metric">Metric <span class="sl-required">*</span></label>
+                <select id="sl-al-metric" class="sl-input" aria-required="true">
+                  ${METRICS.map(m => `<option value="${m.key}">${m.label}</option>`).join('')}
+                </select>
+              </div>
+              <div class="sl-field">
+                <label class="sl-label" for="sl-al-period">Period</label>
+                <select id="sl-al-period" class="sl-input">
+                  <option value="MTD">Month to Date</option>
+                  <option value="QTD">Quarter to Date</option>
+                  <option value="YTD">Year to Date</option>
+                  <option value="ROLLING90D">Rolling 90 Days</option>
+                </select>
+              </div>
             </div>
-            <div class="sl-field">
-              <label class="sl-label" for="sl-al-metric">Metric <span class="sl-required">*</span></label>
-              <select id="sl-al-metric" class="sl-input" aria-required="true">
-                ${METRICS.map(m => `<option value="${m.key}">${m.label}</option>`).join('')}
-              </select>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px">
+              <div class="sl-field">
+                <label class="sl-label" for="sl-al-threshold">Threshold <span class="sl-required">*</span></label>
+                <input id="sl-al-threshold" class="sl-input" type="number" placeholder="e.g. 1000000" aria-required="true"/>
+              </div>
+              <div class="sl-field">
+                <label class="sl-label" for="sl-al-currency">Currency</label>
+                <input id="sl-al-currency" class="sl-input" type="text" placeholder="EUR" maxlength="5"/>
+              </div>
             </div>
-            <div class="sl-field">
-              <label class="sl-label" for="sl-al-threshold">Threshold <span class="sl-required">*</span></label>
-              <input id="sl-al-threshold" class="sl-input" type="number" placeholder="e.g. 1000000" aria-required="true"/>
-            </div>
-            <div class="sl-field">
-              <label class="sl-label" for="sl-al-currency">Currency</label>
-              <input id="sl-al-currency" class="sl-input" type="text" placeholder="EUR" maxlength="5"/>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px">
+              <div class="sl-field">
+                <label class="sl-label" for="sl-al-warnAt">Warn at % of threshold</label>
+                <input id="sl-al-warnAt" class="sl-input" type="number" min="1" max="100" step="1" placeholder="80"/>
+              </div>
+              <div class="sl-field">
+                <label class="sl-label" for="sl-al-interval">Auto-refresh (min, 0=off)</label>
+                <input id="sl-al-interval" class="sl-input" type="number" min="0" step="15" placeholder="0"/>
+              </div>
             </div>
             <div class="sl-field">
               <label class="sl-label" for="sl-al-email">Notify Email (optional)</label>
               <input id="sl-al-email" class="sl-input" type="email" placeholder="you@company.com"/>
-            </div>
-            <div class="sl-field">
-              <label class="sl-label" for="sl-al-warnAt">Warn at (% of threshold, e.g. 80)</label>
-              <input id="sl-al-warnAt" class="sl-input" type="number" min="1" max="100" step="1" placeholder="80"/>
-            </div>
-            <div class="sl-field">
-              <label class="sl-label" for="sl-al-interval">Auto-Refresh Interval (minutes, 0 = manual only)</label>
-              <input id="sl-al-interval" class="sl-input" type="number" min="0" step="15" placeholder="0"/>
             </div>
             <div style="display:flex;gap:8px;margin-top:20px;justify-content:flex-end">
               <button class="sl-btn sl-btn-ghost" onclick="document.querySelector('[data-sl-alerts]').__ctrl._closeDialog()">Cancel</button>
@@ -176,7 +193,7 @@ sap.ui.define([
             <div class="sl-alert-card-header">
               <div>
                 <div class="sl-alert-name">${a.label || a.metric || '—'}</div>
-                <div class="sl-alert-meta">${a.dimension ? `${a.dimension}: ${a.dimensionValue || 'Any'}` : 'All dimensions'} · ${metaLabel}</div>
+                <div class="sl-alert-meta">${a.dimension ? `${a.dimension}: ${a.dimensionValue || 'Any'}` : 'Global'} · ${metaLabel} · ${a.period || 'MTD'}</div>
               </div>
               <span class="sl-badge ${triggered ? 'sl-badge-error' : (a.isActive ? 'sl-badge-success' : 'sl-badge-neutral')}">
                 ${triggered ? 'TRIGGERED' : (a.isActive ? 'Active' : 'Inactive')}
@@ -240,6 +257,7 @@ sap.ui.define([
         .forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
       document.getElementById('sl-al-dim').value    = '';
       document.getElementById('sl-al-metric').value = 'totalNetAmount';
+      document.getElementById('sl-al-period').value = 'MTD';
       document.getElementById('sl-al-warnAt').value = '80';
       document.getElementById('sl-alert-dialog').style.display = 'flex';
       document.getElementById('sl-al-label').focus();
@@ -258,6 +276,7 @@ sap.ui.define([
         set('sl-al-threshold', a.threshold);
         set('sl-al-currency', a.currency || 'EUR');
         set('sl-al-email',    a.notifyEmail);
+        set('sl-al-period',   a.period || 'MTD');
         set('sl-al-warnAt',   a.warnAt ?? 80);
         set('sl-al-interval', a.refreshIntervalMinutes || 0);
       }
@@ -295,7 +314,7 @@ sap.ui.define([
         dimensionValue: document.getElementById('sl-al-dimval')?.value   || null,
         currency:       document.getElementById('sl-al-currency')?.value || 'EUR',
         notifyEmail:    document.getElementById('sl-al-email')?.value    || null,
-        period:         'MTD',
+        period:         document.getElementById('sl-al-period')?.value || 'MTD',
         dateField:      'CreationDate',
         isActive:       true,
         warnAt,
