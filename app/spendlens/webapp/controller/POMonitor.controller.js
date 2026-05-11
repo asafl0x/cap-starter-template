@@ -54,6 +54,13 @@ sap.ui.define([
       }
     },
 
+    _clearDrillFilter() {
+      this._drillFilter = null;
+      this._page = 1;
+      this._renderShell();
+      this._load();
+    },
+
     async _onMatched(evt) {
       const query = evt.getParameter('arguments')?.['?query'] || {};
       this._page = 1;
@@ -99,7 +106,9 @@ sap.ui.define([
         <div class="sl-page-header">
           <div>
             <h1 class="sl-page-title">PO Monitor ${Lineage.infoBtn('poMonitor')}</h1>
-            <p class="sl-page-subtitle" id="sl-po-period"></p>
+            <p class="sl-page-subtitle" id="sl-po-period">
+              ${this._drillFilter ? `<a style="font-size:11px;cursor:pointer;color:var(--sl-brand)" onclick="document.querySelector('[data-sl-po]').__ctrl._clearDrillFilter()" title="Remove drill filter">✕ Clear drill filter</a>` : ''}
+            </p>
           </div>
           <div style="display:flex;gap:8px;align-items:center">
             <input type="search" id="sl-po-search" placeholder="Search PO# or Supplier…"
@@ -118,7 +127,11 @@ sap.ui.define([
 
       const s = this._state();
       const pEl = document.getElementById('sl-po-period');
-      if (pEl) pEl.textContent = `${s.getProperty('/dateFrom')} – ${s.getProperty('/dateTo')}`;
+      if (!pEl) return;
+      const drillSuffix = this._drillFilter
+        ? ` · ${this._drillFilter.dim}: ${Labels.display(this._drillFilter.dim, this._drillFilter.val)}`
+        : '';
+      pEl.textContent = `${s.getProperty('/dateFrom')} – ${s.getProperty('/dateTo')}${drillSuffix}`;
     },
 
     _onTabClick(tab) {
