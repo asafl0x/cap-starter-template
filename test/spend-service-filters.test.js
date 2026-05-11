@@ -251,3 +251,116 @@ describe('_fnParams (via service method simulation)', () => {
     expect(result.filters).toBeUndefined();
   });
 });
+
+// ── KPI aggregation cross-check ───────────────────────────────────────────
+// Validates the _kpiSummary aggregation logic against known data.
+// Mirrors the in-process aggregation loop without calling the real async method.
+
+function aggregateKpi(items, headers, capexCategories = 'A,P,Q') {
+  const today = '2099-12-31'; // far future so nothing is overdue
+  const poTotals = new Map();
+  const poOpen = new Set();
+  const poOutstanding = new Set();
+  const poUnack = new Set();
+  let totalNet = 0, openValue = 0, outstandingValue = 0;
+  let invoicedValue = 0, deliveredValue = 0;
+
+  for (const r of items) {
+    const po = r.PurchaseOrder;
+    const net = Number(r.NetAmount || 0);
+    totalNet += net;
+    poTotals.set(po, (poTotals.get(po) || 0) + net);
+    if (!r.IsFinallyInvoiced) { openValue += net; poOpen.add(po); }
+    if (r.InvoiceIsExpected && !r.IsFinallyInvoiced) { outstandingValue += net; poOutstanding.add(po); }
+    if (r.IsOrderAcknRqd) poUnack.add(po);
+    if (r.IsFinallyInvoiced)     invoicedValue  += net;
+    if (r.IsCompletelyDelivered) deliveredValue += net;
+  }
+
+  const capexSet = new Set((capexCategories).split(',').map(s => s.trim()).filter(Boolean));
+  let capexAmount = 0, opexAmount = 0;
+  for (const r of items) {
+    const net = Number(r.NetAmount || 0);
+    const cat = r.AccountAssignmentCategory || '';
+    if (capexSet.has(cat)) capexAmount += net; else opexAmount += net;
+  }
+
+  const fullyInvoicedPct      = totalNet > 0 ? (invoicedValue  / totalNet) * 100 : 0;
+  const deliveryCompletionPct = totalNet > 0 ? (deliveredValue / totalNet) * 100 : 0;
+
+  return {
+    totalNetAmount: totalNet,
+    openPOValue: openValue,
+    outstandingInvoiceValue: outstandingValue,
+    unacknowledgedPOCount: poUnack.size,
+    capexAmount, opexAmount,
+    fullyInvoicedPct, deliveryCompletionPct,
+  };
+}
+
+describe('KPI aggregation cross-check', () => {
+  const headers = [
+    { PurchaseOrder: 'PO1', DocumentCurrency: 'EUR', ReleaseIsNotCompleted: false, PurchasingProcessingStatus: '' },
+    { PurchaseOrder: 'PO2', DocumentCurrency: 'EUR', ReleaseIsNotCompleted: false, PurchasingProcessingStatus: '' },
+  ];
+  const items = [
+    { PurchaseOrder: 'PO1', NetAmount: 10000, IsFinallyInvoiced: false, IsCompletelyDelivered: false, InvoiceIsExpected: true,  IsOrderAcknRqd: true,  AccountAssignmentCategory: 'A' },
+    { PurchaseOrder: 'PO1', NetAmount:  5000, IsFinallyInvoiced: true,  IsCompletelyDelivered: true,  InvoiceIsExpected: false, IsOrderAcknRqd: false, AccountAssignmentCategory: 'K' },
+    { PurchaseOrder: 'PO2', NetAmount:  8000, IsFinallyInvoiced: false, IsCompletelyDelivered: false, InvoiceIsExpected: true,  IsOrderAcknRqd: false, AccountAssignmentCategory: 'P' },
+    { PurchaseOrder: 'PO2', NetAmount:  2000, IsFinallyInvoiced: true,  IsCompletelyDelivered: true,  InvoiceIsExpected: false, IsOrderAcknRqd: false, AccountAssignmentCategory: '' },
+  ];
+
+  test('totalNetAmount equals sum of all item NetAmounts', () => {
+    const { totalNetAmount } = aggregateKpi(items, headers);
+    expect(totalNetAmount).toBe(25000); // 10000+5000+8000+2000
+  });
+
+  test('openPOValue is sum of not-finally-invoiced items', () => {
+    const { openPOValue } = aggregateKpi(items, headers);
+    expect(openPOValue).toBe(18000); // 10000+8000
+  });
+
+  test('outstandingInvoiceValue is sum of invoice-expected and not-invoiced items', () => {
+    const { outstandingInvoiceValue } = aggregateKpi(items, headers);
+    expect(outstandingInvoiceValue).toBe(18000); // 10000+8000
+  });
+
+  test('capexAmount + opexAmount equals totalNetAmount', () => {
+    const { capexAmount, opexAmount, totalNetAmount } = aggregateKpi(items, headers);
+    expect(capexAmount + opexAmount).toBe(totalNetAmount);
+  });
+
+  test('capexAmount counts A and P category items', () => {
+    const { capexAmount } = aggregateKpi(items, headers, 'A,P,Q');
+    expect(capexAmount).toBe(18000); // PO1 item A=10000, PO2 item P=8000
+  });
+
+  test('opexAmount counts K and blank category items', () => {
+    const { opexAmount } = aggregateKpi(items, headers, 'A,P,Q');
+    expect(opexAmount).toBe(7000); // PO1 item K=5000, PO2 item blank=2000
+  });
+
+  test('unacknowledgedPOCount counts POs with any item requiring ack', () => {
+    const { unacknowledgedPOCount } = aggregateKpi(items, headers);
+    expect(unacknowledgedPOCount).toBe(1); // only PO1 has IsOrderAcknRqd=true
+  });
+
+  test('fullyInvoicedPct reflects invoiced fraction of total spend', () => {
+    const { fullyInvoicedPct, totalNetAmount } = aggregateKpi(items, headers);
+    const invoicedValue = items.filter(r => r.IsFinallyInvoiced).reduce((s, r) => s + r.NetAmount, 0);
+    expect(fullyInvoicedPct).toBeCloseTo((invoicedValue / totalNetAmount) * 100);
+  });
+
+  test('all-invoiced items give 100% fullyInvoicedPct', () => {
+    const allInvoiced = items.map(r => ({ ...r, IsFinallyInvoiced: true }));
+    const { fullyInvoicedPct } = aggregateKpi(allInvoiced, headers);
+    expect(fullyInvoicedPct).toBe(100);
+  });
+
+  test('empty items give zero KPIs', () => {
+    const { totalNetAmount, capexAmount, opexAmount } = aggregateKpi([], []);
+    expect(totalNetAmount).toBe(0);
+    expect(capexAmount).toBe(0);
+    expect(opexAmount).toBe(0);
+  });
+});
