@@ -477,6 +477,11 @@
 .sl-btn-primary:hover { background: var(--sl-brand-dark); }
 .sl-btn-ghost    { background: none; color: var(--sl-text-muted); border-color: var(--sl-border); }
 .sl-btn-ghost:hover  { background: var(--sl-bg); }
+.sl-btn-ghost.active { background: var(--sl-brand); color: #fff; border-color: var(--sl-brand); }
+.sl-btn-group { display: flex; }
+.sl-btn-group .sl-btn { border-radius: 0; margin-left: -1px; }
+.sl-btn-group .sl-btn:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+.sl-btn-group .sl-btn:last-child  { border-radius: 0 6px 6px 0; }
 .sl-btn-danger   { background: none; color: var(--sl-error); border-color: var(--sl-error); }
 .sl-btn-danger:hover { background: var(--sl-error-bg); }
 

@@ -340,6 +340,8 @@ module.exports = class SpendService extends cds.ApplicationService {
     let overdueValue = 0;
     const today = new Date().toISOString().split('T')[0];
 
+    let invoicedValue = 0;
+    let deliveredValue = 0;
     for (const r of filteredItems) {
       const po = r.PurchaseOrder;
       const net = Number(r.NetAmount || 0);
@@ -359,6 +361,8 @@ module.exports = class SpendService extends cds.ApplicationService {
         poOverdue.add(po);
         overdueValue += net;
       }
+      if (r.IsFinallyInvoiced)     invoicedValue  += net;
+      if (r.IsCompletelyDelivered) deliveredValue += net;
     }
 
     const pendingReleaseSet = new Set(headerRows.filter(r => r.ReleaseIsNotCompleted).map(r => r.PurchaseOrder));
@@ -394,13 +398,6 @@ module.exports = class SpendService extends cds.ApplicationService {
     const top3Spend = [...supplierSpendMap.values()].sort((a, b) => b - a).slice(0, 3).reduce((s, v) => s + v, 0);
     const supplierConcentrationPct = totalNet > 0 ? (top3Spend / totalNet) * 100 : 0;
 
-    let invoicedValue = 0;
-    let deliveredValue = 0;
-    for (const r of filteredItems) {
-      const net = Number(r.NetAmount || 0);
-      if (r.IsFinallyInvoiced)     invoicedValue  += net;
-      if (r.IsCompletelyDelivered) deliveredValue += net;
-    }
     const fullyInvoicedPct      = totalNet > 0 ? (invoicedValue  / totalNet) * 100 : 0;
     const deliveryCompletionPct = totalNet > 0 ? (deliveredValue / totalNet) * 100 : 0;
 

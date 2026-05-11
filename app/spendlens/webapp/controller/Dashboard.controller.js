@@ -62,8 +62,11 @@ sap.ui.define([
       this._charts = {};
       this._loading = false;
       this._pendingRefresh = false;
-      this._dashTopDim = 'Plant';
-      this._dashTopN   = 10;
+      this._dashTopDim    = 'Plant';
+      this._dashTopN      = 10;
+      this._trendGrouping = 'monthly';
+      this._lastTrendRows = [];
+      this._lastTrendCur  = '';
 
       const router = this.getOwnerComponent().getRouter();
       router.getRoute('dashboard').attachPatternMatched(this._onMatched, this);
@@ -337,7 +340,16 @@ sap.ui.define([
         <div class="sl-chart-grid">
           <div class="sl-card sl-card-full">
             <div class="sl-card-header">
-              <div><div class="sl-card-title">Monthly Spend Trend ${Lineage.infoBtn('spendTrend')}</div><div class="sl-card-subtitle">Net amount by month</div></div>
+              <div>
+                <div class="sl-card-title" id="sl-trend-card-title">${this._trendGrouping === 'quarterly' ? 'Quarterly' : 'Monthly'} Spend Trend ${Lineage.infoBtn('spendTrend')}</div>
+                <div class="sl-card-subtitle">Net amount by ${this._trendGrouping === 'quarterly' ? 'quarter' : 'month'}</div>
+              </div>
+              <div class="sl-btn-group sl-export-hide" role="group" aria-label="Trend grouping">
+                <button class="sl-btn sl-btn-ghost sl-btn-sm${this._trendGrouping !== 'quarterly' ? ' active' : ''}"
+                  onclick="document.querySelector('[data-sl-dashboard]').__ctrl._setTrendGrouping('monthly')">Monthly</button>
+                <button class="sl-btn sl-btn-ghost sl-btn-sm${this._trendGrouping === 'quarterly' ? ' active' : ''}"
+                  onclick="document.querySelector('[data-sl-dashboard]').__ctrl._setTrendGrouping('quarterly')">Quarterly</button>
+              </div>
             </div>
             <div class="sl-card-body"><div class="sl-chart-wrap"><canvas id="sl-trend-chart"></canvas></div></div>
           </div>
@@ -366,6 +378,8 @@ sap.ui.define([
         t.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); t.click(); } });
       });
 
+      this._lastTrendRows = trendRows;
+      this._lastTrendCur  = cur;
       setTimeout(() => {
         this._renderTrendChart(trendRows, cur);
         this._renderSupplierChart(suppliers, cur);
@@ -493,6 +507,37 @@ sap.ui.define([
 
     // ── Charts ────────────────────────────────────────────────────────────────
 
+    _groupByQuarter(rows) {
+      const qMap = new Map();
+      for (const r of rows) {
+        const q   = Math.ceil(r.month / 3);
+        const key = `${r.year}-Q${q}`;
+        const cur = qMap.get(key) || { year: r.year, quarter: q, label: `Q${q} ${r.year}`, netAmount: 0, poCount: 0, currency: r.currency };
+        cur.netAmount += Number(r.netAmount || 0);
+        cur.poCount   += Number(r.poCount   || 0);
+        qMap.set(key, cur);
+      }
+      return [...qMap.values()].sort((a, b) => (a.year - b.year) || (a.quarter - b.quarter));
+    },
+
+    _setTrendGrouping(mode) {
+      if (this._trendGrouping === mode) return;
+      this._trendGrouping = mode;
+      // Update card title text without a full reload
+      const title = document.getElementById('sl-trend-card-title');
+      if (title) {
+        title.innerHTML = `${mode === 'quarterly' ? 'Quarterly' : 'Monthly'} Spend Trend`;
+      }
+      // Update toggle button active state
+      document.querySelectorAll('[data-sl-dashboard] .sl-btn-group .sl-btn').forEach(btn => {
+        const label = btn.textContent.trim().toLowerCase();
+        btn.classList.toggle('active', label === mode);
+      });
+      // Re-render chart with the stored rows
+      if (this._charts.trend) { try { this._charts.trend.destroy(); } catch {} delete this._charts.trend; }
+      this._renderTrendChart(this._lastTrendRows, this._lastTrendCur);
+    },
+
     _renderTrendChart(rows, cur) {
       const canvas = document.getElementById('sl-trend-chart');
       if (!canvas || typeof Chart === 'undefined') return;
@@ -500,10 +545,13 @@ sap.ui.define([
         canvas.parentElement.innerHTML = '<div class="sl-empty" style="padding:40px"><div class="sl-empty-icon">📈</div><div class="sl-empty-title">No trend data</div></div>';
         return;
       }
-      // Sort by year+month
-      const sorted = [...rows].sort((a, b) => (a.year * 100 + a.month) - (b.year * 100 + b.month));
-      const labels = sorted.map(r => r.label || `${r.year}-${String(r.month).padStart(2,'0')}`);
-      const values = sorted.map(r => Number(r.netAmount || 0));
+      const useQuarterly = this._trendGrouping === 'quarterly';
+      // Sort by year+month, then optionally aggregate to quarters
+      const byMonth = [...rows].sort((a, b) => (a.year * 100 + a.month) - (b.year * 100 + b.month));
+      const sorted  = useQuarterly ? this._groupByQuarter(byMonth) : byMonth;
+      const labels  = sorted.map(r => r.label || `${r.year}-${String(r.month || 1).padStart(2,'0')}`);
+      const values  = sorted.map(r => Number(r.netAmount || 0));
+      const periodLabel = useQuarterly ? 'QoQ' : 'MoM';
 
       // Collect global totalNetAmount limits as dashed reference lines
       const limitLines = (this._alertData || [])
@@ -551,7 +599,7 @@ sap.ui.define([
                   if (ctx.datasetIndex !== 0) return ` ${Fmt.compact(ctx.raw, cur)}`;
                   const prev = ctx.dataIndex > 0 ? values[ctx.dataIndex - 1] : null;
                   const delta = prev != null && prev > 0
-                    ? ` (${ctx.raw >= prev ? '+' : ''}${(((ctx.raw - prev) / prev) * 100).toFixed(1)}% MoM)`
+                    ? ` (${ctx.raw >= prev ? '+' : ''}${(((ctx.raw - prev) / prev) * 100).toFixed(1)}% ${periodLabel})`
                     : '';
                   return ` ${Fmt.compact(ctx.raw, cur)}${delta}`;
                 }

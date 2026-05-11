@@ -3,8 +3,9 @@ sap.ui.define([
   'spendlens/app/lib/ApiClient',
   'spendlens/app/lib/Formatters',
   'spendlens/app/lib/DataLineage',
-  'spendlens/app/lib/ExportUtils'
-], function (Controller, Api, Fmt, Lineage, ExportUtils) {
+  'spendlens/app/lib/ExportUtils',
+  'spendlens/app/lib/Labels'
+], function (Controller, Api, Fmt, Lineage, ExportUtils, Labels) {
   'use strict';
 
   const DIMENSIONS = [
@@ -14,8 +15,29 @@ sap.ui.define([
     { key: 'Plant',                 label: 'Plant' },
     { key: 'PurchasingGroup',       label: 'Purchasing Group' },
     { key: 'PurchasingOrganization',label: 'Purchasing Org' },
+    { key: 'RequisitionerName',     label: 'Requestor' },
     { key: 'CapExOpEx',             label: 'CapEx / OpEx' }
   ];
+
+  // Dimensions where org-unit labels from Settings should be applied
+  const ORG_UNIT_DIMS = new Set(['CompanyCode', 'Plant', 'PurchasingOrganization', 'PurchasingGroup']);
+
+  // Plain-string label for chart axes (Chart.js expects strings)
+  function dimLabel(dim, r) {
+    if (dim === 'Supplier') return r.dimensionLabel || r.dimensionValue || '—';
+    if (ORG_UNIT_DIMS.has(dim)) {
+      const name = Labels.get(dim, r.dimensionValue);
+      return name ? `${r.dimensionValue} – ${name}` : (r.dimensionValue || '—');
+    }
+    return r.dimensionValue || '—';
+  }
+
+  // HTML label for table cells — shows ID + name on two lines when a label is configured
+  function dimLabelHtml(dim, r) {
+    if (dim === 'Supplier') return r.dimensionLabel || r.dimensionValue || '—';
+    if (ORG_UNIT_DIMS.has(dim)) return Labels.displayHtml(dim, r.dimensionValue);
+    return r.dimensionValue || '—';
+  }
 
   const CHART_PALETTE = [
     '#0064B0','#00A9E0','#7B2FA0','#E76500','#107E3E',
@@ -240,7 +262,7 @@ sap.ui.define([
         return;
       }
       const cur  = sorted[0]?.currency || '';
-      const labels = sorted.map(r => r.dimensionLabel || r.dimensionValue || '—');
+      const labels = sorted.map(r => dimLabel(this._activeDim, r));
       const values = sorted.map(r => Number(r.netAmount || 0));
 
       const datasets = [{
@@ -363,7 +385,7 @@ sap.ui.define([
         const drillTarget = dimension === 'Supplier' ? 'Suppliers' : 'PO Monitor';
         return `
           <tr ${drillable ? `class="sl-row-link" title="Open ${drillTarget} for ${r.dimensionLabel || r.dimensionValue}"` : ''} ${nav}>
-            <td><strong>${r.dimensionLabel || r.dimensionValue || '—'}</strong></td>
+            <td><strong>${dimLabelHtml(dimension, r)}</strong></td>
             <td class="sl-amount">${Fmt.compact(r.netAmount, cur)}</td>
             <td>
               <div style="display:flex;align-items:center;gap:8px">
