@@ -530,7 +530,7 @@ sap.ui.define([
       // Update card title text without a full reload
       const title = document.getElementById('sl-trend-card-title');
       if (title) {
-        title.innerHTML = `${mode === 'quarterly' ? 'Quarterly' : 'Monthly'} Spend Trend`;
+        title.innerHTML = `${mode === 'quarterly' ? 'Quarterly' : 'Monthly'} Spend Trend ${Lineage.infoBtn('spendTrend')}`;
       }
       // Update toggle button active state
       document.querySelectorAll('[data-sl-dashboard] .sl-btn-group .sl-btn').forEach(btn => {

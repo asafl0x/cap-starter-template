@@ -364,3 +364,45 @@ describe('KPI aggregation cross-check', () => {
     expect(opexAmount).toBe(0);
   });
 });
+
+// ── POMonitorRows item-filter exclusion ───────────────────────────────────────
+
+// Mirrors the merged-row exclusion logic added to _poMonitorRows:
+// When item-level filters are active, POs with no matching items must be excluded.
+function applyMonitorItemExclusion(headerRows, aggMap, itemFilters) {
+  const hasItemFilters = Object.keys(itemFilters || {}).length > 0;
+  return headerRows.filter(h => !hasItemFilters || aggMap.has(h.PurchaseOrder));
+}
+
+describe('POMonitorRows item-filter exclusion', () => {
+  const headers = [
+    { PurchaseOrder: 'PO1' },
+    { PurchaseOrder: 'PO2' },
+    { PurchaseOrder: 'PO3' },
+  ];
+
+  test('no item filters — all headers pass through', () => {
+    const aggMap = new Map([['PO1', {}], ['PO2', {}]]);
+    const result = applyMonitorItemExclusion(headers, aggMap, {});
+    expect(result).toHaveLength(3);
+  });
+
+  test('item filter active — only headers in aggMap survive', () => {
+    const aggMap = new Map([['PO1', {}]]);
+    const result = applyMonitorItemExclusion(headers, aggMap, { RequisitionerName: ['john.doe'] });
+    expect(result).toHaveLength(1);
+    expect(result[0].PurchaseOrder).toBe('PO1');
+  });
+
+  test('item filter active — PO with no matching items excluded', () => {
+    const aggMap = new Map([['PO2', {}], ['PO3', {}]]);
+    const result = applyMonitorItemExclusion(headers, aggMap, { Plant: ['0001'] });
+    expect(result.map(h => h.PurchaseOrder)).toEqual(['PO2', 'PO3']);
+    expect(result.find(h => h.PurchaseOrder === 'PO1')).toBeUndefined();
+  });
+
+  test('item filter active but aggMap empty — result is empty', () => {
+    const result = applyMonitorItemExclusion(headers, new Map(), { MaterialGroup: ['MG01'] });
+    expect(result).toHaveLength(0);
+  });
+});

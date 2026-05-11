@@ -928,7 +928,10 @@ module.exports = class SpendService extends cds.ApplicationService {
       if (grDate && (!a.grlcDate || grDate > a.grlcDate)) a.grlcDate = grDate;
     }
 
-    const merged = headerRows.map(h => {
+    const hasItemFilters = Object.keys(itemFilters).length > 0;
+    const merged = headerRows
+      .filter(h => !hasItemFilters || aggMap.has(h.PurchaseOrder))
+      .map(h => {
       const a   = aggMap.get(h.PurchaseOrder) || {
         netAmount: 0, isFinallyInvoiced: false, isCompletelyDelivered: false,
         isOrderAcknRqd: false, invoiceIsExpected: false,

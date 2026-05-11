@@ -634,11 +634,13 @@ sap.ui.define([
     async _export() {
       const s = this._state();
       try {
+        const af = { ...(s.getProperty('/activeFilters') || {}) };
+        if (this._drillFilter) af[this._drillFilter.dim] = [this._drillFilter.val];
         const csv = await Api.exportPOItems({
           dateFrom:  s.getProperty('/dateFrom'),
           dateTo:    s.getProperty('/dateTo'),
           dateField: s.getProperty('/dateField'),
-          filters:   FilterUtils.buildFilters(s.getProperty('/activeFilters')),
+          filters:   FilterUtils.buildFilters(af),
           maxRows:   10000
         });
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });

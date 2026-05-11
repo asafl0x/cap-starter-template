@@ -60,6 +60,7 @@ sap.ui.define([
     onInit() {
       this._chart       = null;
       this._data        = [];
+      this._trendRows   = [];
       this._limitAlerts = [];
       this._activeDim   = 'Supplier';
       this._compareEnabled = false;
@@ -243,6 +244,7 @@ sap.ui.define([
         if (this._viewMode === 'trend') {
           const res  = await Api.spendTrend({ dateFrom: p.dateFrom, dateTo: p.dateTo, dateField: p.dateField, filters: p.filters, groupBy: this._activeDim });
           const rows = res?.value ?? res ?? [];
+          this._trendRows = rows;
           this._renderTrendView(rows);
         } else {
           const calls = [Api.spendByDimension(p)];
@@ -591,29 +593,51 @@ sap.ui.define([
     },
 
     _export() {
-      const rows = [...this._data].sort((a, b) => Number(b.netAmount) - Number(a.netAmount));
-      if (!rows.length) { sap.m.MessageToast.show('No data to export.'); return; }
-      const dim   = DIMENSIONS.find(d => d.key === this._activeDim)?.label || this._activeDim;
-      const cur   = rows[0]?.currency || '';
-      const total = rows.reduce((s, r) => s + Number(r.netAmount || 0), 0);
       const escape = v => { const s = String(v ?? ''); return (s.includes(',') || s.includes('"') || s.includes('\n')) ? `"${s.replace(/"/g, '""')}"` : s; };
-      const lines = [[dim, 'ID', 'Net Spend', `Amount (${cur || 'raw'})`, 'Share %', 'PO Count'].join(',')];
-      for (const r of rows) {
-        const share = total > 0 ? ((Number(r.netAmount) / total) * 100).toFixed(2) : '0.00';
-        lines.push([
-          dimLabel(this._activeDim, r),
-          r.dimensionValue || '',
-          Fmt.compact(r.netAmount, cur),
-          Number(r.netAmount || 0).toFixed(2),
-          share,
-          r.poCount || 0
-        ].map(escape).join(','));
+      const dim    = DIMENSIONS.find(d => d.key === this._activeDim)?.label || this._activeDim;
+
+      let lines, filename;
+      if (this._viewMode === 'trend') {
+        const rows = this._trendRows;
+        if (!rows.length) { sap.m.MessageToast.show('No trend data to export.'); return; }
+        const cur = rows[0]?.currency || '';
+        lines = [['Period', 'Year', 'Month', dim, 'Net Spend', `Amount (${cur || 'raw'})`, 'PO Count'].join(',')];
+        for (const r of rows) {
+          lines.push([
+            r.label || `${r.year}-${String(r.month).padStart(2,'0')}`,
+            r.year, r.month,
+            r.groupByValue || '',
+            Fmt.compact(r.netAmount, cur),
+            Number(r.netAmount || 0).toFixed(2),
+            r.poCount || 0
+          ].map(escape).join(','));
+        }
+        filename = `SpendLens_Trend_${this._activeDim}_${new Date().toISOString().split('T')[0]}.csv`;
+      } else {
+        const rows = [...this._data].sort((a, b) => Number(b.netAmount) - Number(a.netAmount));
+        if (!rows.length) { sap.m.MessageToast.show('No data to export.'); return; }
+        const cur   = rows[0]?.currency || '';
+        const total = rows.reduce((s, r) => s + Number(r.netAmount || 0), 0);
+        lines = [[dim, 'ID', 'Net Spend', `Amount (${cur || 'raw'})`, 'Share %', 'PO Count'].join(',')];
+        for (const r of rows) {
+          const share = total > 0 ? ((Number(r.netAmount) / total) * 100).toFixed(2) : '0.00';
+          lines.push([
+            dimLabel(this._activeDim, r),
+            r.dimensionValue || '',
+            Fmt.compact(r.netAmount, cur),
+            Number(r.netAmount || 0).toFixed(2),
+            share,
+            r.poCount || 0
+          ].map(escape).join(','));
+        }
+        filename = `SpendLens_Analytics_${this._activeDim}_${new Date().toISOString().split('T')[0]}.csv`;
       }
+
       const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
       const url  = URL.createObjectURL(blob);
       const a    = document.createElement('a');
       a.href = url;
-      a.download = `SpendLens_Analytics_${this._activeDim}_${new Date().toISOString().split('T')[0]}.csv`;
+      a.download = filename;
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
       URL.revokeObjectURL(url);
     }
