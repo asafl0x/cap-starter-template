@@ -15,6 +15,7 @@ sap.ui.define([
     { key: 'Plant',                 label: 'Plant' },
     { key: 'PurchasingGroup',       label: 'Purchasing Group' },
     { key: 'PurchasingOrganization',label: 'Purchasing Org' },
+    { key: 'PurchaseOrderType',     label: 'PO Type' },
     { key: 'RequisitionerName',     label: 'Requestor' },
     { key: 'CapExOpEx',             label: 'CapEx / OpEx' }
   ];
