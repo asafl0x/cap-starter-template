@@ -420,11 +420,16 @@ sap.ui.define([
       let html = '';
       if (triggered.length) {
         const items = triggered.slice(0, 3).map(a => {
-          const actual   = this._fmtAlertValue(a.lastActualValue, a.metric, a.currency);
-          const upper    = a.threshold      != null ? this._fmtAlertValue(a.threshold,      a.metric, a.currency) : null;
-          const lower    = a.thresholdLower != null ? this._fmtAlertValue(a.thresholdLower, a.metric, a.currency) : null;
-          const dir      = Number(a.lastActualValue) > Number(a.threshold) ? `↑ above ${upper}` : `↓ below ${lower}`;
-          return `<div class="sl-alert-item">⚡ <strong>${a.label || a.metric}</strong>: ${actual} (${dir})</div>`;
+          const actual      = this._fmtAlertValue(a.lastActualValue, a.metric, a.currency);
+          const upper       = a.threshold      != null ? this._fmtAlertValue(a.threshold,      a.metric, a.currency) : null;
+          const lower       = a.thresholdLower != null ? this._fmtAlertValue(a.thresholdLower, a.metric, a.currency) : null;
+          const aboveUpper  = a.threshold != null && Number(a.lastActualValue) > Number(a.threshold);
+          const dir         = aboveUpper ? `↑ above ${upper}` : `↓ below ${lower}`;
+          return `<div class="sl-alert-item" style="display:flex;align-items:center;gap:8px">
+            <span>⚡ <strong>${a.label || a.metric}</strong>: ${actual} (${dir})</span>
+            <a style="font-size:11px;color:var(--sl-text-muted);cursor:pointer;white-space:nowrap;flex-shrink:0"
+              onclick="${ctrlRef}._dismissAlert('${a.ID}')">Dismiss</a>
+          </div>`;
         }).join('');
         const more = triggered.length > 3
           ? `<div class="sl-alert-item"><a style="color:var(--sl-text-muted);cursor:pointer" onclick="window.sl_navTo('alerts')">+${triggered.length - 3} more…</a></div>`
@@ -838,6 +843,17 @@ sap.ui.define([
       try { await Api.evaluateAlerts(); } catch {}
       sap.ui.getCore().getEventBus().publish('spendlens', 'alertCountChanged');
       this._load();
+    },
+
+    async _dismissAlert(alertId) {
+      if (!alertId) return;
+      try {
+        await Api.dismissAlert(alertId);
+        sap.ui.getCore().getEventBus().publish('spendlens', 'alertCountChanged');
+        this._load();
+      } catch (e) {
+        sap.m.MessageToast.show('Dismiss failed: ' + e.message);
+      }
     },
 
     async _clearTileAlert(alertId) {
