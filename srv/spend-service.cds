@@ -121,6 +121,7 @@ service SpendService {
     poCount         : Integer;
     sharePercent    : Decimal(5,2);
     currency        : String(5);
+    avgLeadDays     : Integer;
   }
 
   type KpiSummaryResult {
@@ -168,6 +169,7 @@ service SpendService {
 
   type SystemInfoResult {
     destinationName     : String;
+    sapClient           : String;
     status              : String;   // 'connected' | 'error' | 'unknown'
     requestCountSession : Integer;
     requestCountToday   : Integer;

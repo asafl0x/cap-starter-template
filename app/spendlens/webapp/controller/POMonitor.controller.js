@@ -433,6 +433,7 @@ sap.ui.define([
       overlay.setAttribute('aria-hidden', 'true');
       overlay.onclick = () => this._closeDetail();
       document.body.appendChild(overlay);
+      this._detailOverlay = overlay;
 
       const panel = document.createElement('div');
       panel.id = 'sl-po-detail-panel';
@@ -445,6 +446,7 @@ sap.ui.define([
           '<div class="sl-empty" style="padding:48px 24px"><div class="sl-empty-icon">⏳</div><div>Loading items…</div></div>' +
         '</div>';
       document.body.appendChild(panel);
+      this._detailPanel = panel;
       requestAnimationFrame(() => panel.classList.add('open'));
 
       this._detailEscHandler = e => { if (e.key === 'Escape') this._closeDetail(); };
@@ -454,10 +456,10 @@ sap.ui.define([
     },
 
     _closeDetail() {
-      const panel   = document.getElementById('sl-po-detail-panel');
-      const overlay = document.getElementById('sl-po-detail-overlay');
-      if (panel)   { panel.classList.remove('open'); setTimeout(() => panel?.remove(), 280); }
-      if (overlay) overlay.remove();
+      const panel   = this._detailPanel;
+      const overlay = this._detailOverlay;
+      if (panel)   { this._detailPanel = null; panel.classList.remove('open'); setTimeout(() => panel.remove(), 280); }
+      if (overlay) { this._detailOverlay = null; overlay.remove(); }
       if (this._detailEscHandler) {
         document.removeEventListener('keydown', this._detailEscHandler);
         this._detailEscHandler = null;
