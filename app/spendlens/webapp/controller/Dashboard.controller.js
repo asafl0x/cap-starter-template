@@ -41,10 +41,10 @@ sap.ui.define([
 
   const TOP_DIMS = [
     { key: 'Plant',                  label: 'Plant' },
+    { key: 'CompanyCode',            label: 'Company Code' },
+    { key: 'MaterialGroup',          label: 'Material Group' },
     { key: 'PurchasingOrganization', label: 'Purch. Org' },
     { key: 'PurchasingGroup',        label: 'Purch. Group' },
-    { key: 'MaterialGroup',          label: 'Material Group' },
-    { key: 'CompanyCode',            label: 'Company Code' },
     { key: 'PurchaseOrderType',      label: 'PO Type' },
   ];
   const TOP_N_OPTIONS = [5, 10, 50, 100];
