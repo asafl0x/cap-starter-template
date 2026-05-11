@@ -1,6 +1,7 @@
 'use strict';
 const cds    = require('@sap/cds');
 const crypto = require('node:crypto');
+const audit  = require('./audit');
 
 const SCRYPT_PARAMS = { N: 8192, r: 8, p: 1 };
 const KEY_LEN       = 64;
@@ -50,6 +51,13 @@ module.exports = class AdminService extends cds.ApplicationService {
           role:    role.trim(),
         });
       }
+      await audit.log({
+        actor:      req.user?.id || 'unknown',
+        entityType: 'User',
+        entityKey:  userId,
+        action:     'CREATE',
+        description: `User created: ${username.trim()}${role ? ` (role: ${role})` : ''}`,
+      });
       return true;
     });
 
@@ -61,6 +69,13 @@ module.exports = class AdminService extends cds.ApplicationService {
       const { AppUser } = cds.db.entities;
       const n = await UPDATE(AppUser, userId).with({ passwordHash });
       if (!n) return req.error(404, 'User not found');
+      await audit.log({
+        actor:      req.user?.id || 'unknown',
+        entityType: 'User',
+        entityKey:  userId,
+        action:     'SET_PASSWORD',
+        description: `Password changed for user ${userId}`,
+      });
       return true;
     });
 

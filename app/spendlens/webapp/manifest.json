@@ -54,7 +54,8 @@
         { "name": "alerts",     "pattern": "alerts",            "target": "alerts"    },
         { "name": "settings",   "pattern": "settings",          "target": "settings"  },
         { "name": "admin",      "pattern": "admin",             "target": "admin"     },
-        { "name": "help",       "pattern": "help",              "target": "help"      }
+        { "name": "help",       "pattern": "help",              "target": "help"      },
+        { "name": "audit",      "pattern": "audit",             "target": "audit"     }
       ],
       "targets": {
         "dashboard": { "viewName": "Dashboard", "viewLevel": 1 },
@@ -64,7 +65,8 @@
         "alerts":    { "viewName": "Alerts",     "viewLevel": 1 },
         "settings":  { "viewName": "Settings",   "viewLevel": 1 },
         "admin":     { "viewName": "Admin",      "viewLevel": 1 },
-        "help":      { "viewName": "Help",       "viewLevel": 1 }
+        "help":      { "viewName": "Help",       "viewLevel": 1 },
+        "audit":     { "viewName": "Audit",      "viewLevel": 1 }
       }
     }
   }

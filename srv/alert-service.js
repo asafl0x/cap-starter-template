@@ -1,5 +1,6 @@
 'use strict';
-const cds = require('@sap/cds');
+const cds   = require('@sap/cds');
+const audit = require('./audit');
 
 const POLL_INTERVAL_MS = parseInt(process.env.SPEND_ALERT_POLL_MS || '900000'); // 15 min default
 
@@ -8,6 +9,52 @@ module.exports = class AlertService extends cds.ApplicationService {
   async init() {
     this.on('EvaluateAlerts', req => this._evaluate(req));
     this.on('DismissAlert',   req => this._dismiss(req));
+
+    // Audit Alert CRUD
+    this.after('CREATE', 'Alerts', async (alert, req) => {
+      await audit.log({
+        actor:      req.user?.id || 'unknown',
+        entityType: 'Alert',
+        entityKey:  alert.ID,
+        action:     'CREATE',
+        description: `Alert created: "${alert.label || alert.ID}" — ${alert.dimension}=${alert.dimensionValue}, ${alert.metric} > ${alert.threshold} ${alert.currency} (${alert.period})`,
+      });
+    });
+
+    this.before('UPDATE', 'Alerts', async req => {
+      const { SpendAlert } = cds.db.entities;
+      const id = req.params?.[0]?.ID || req.data?.ID;
+      if (id) req._alertBefore = await SELECT.one.from(SpendAlert).where({ ID: id });
+    });
+    this.after('UPDATE', 'Alerts', async (alert, req) => {
+      const id = req.params?.[0]?.ID || alert?.ID;
+      if (!id) return;
+      const changes = audit.diff(req._alertBefore, req.data);
+      await audit.log({
+        actor:      req.user?.id || 'unknown',
+        entityType: 'Alert',
+        entityKey:  id,
+        action:     'UPDATE',
+        description: `Alert updated: "${req._alertBefore?.label || id}"`,
+        changes,
+      });
+    });
+
+    this.before('DELETE', 'Alerts', async req => {
+      const { SpendAlert } = cds.db.entities;
+      const id = req.params?.[0]?.ID;
+      if (id) req._alertBefore = await SELECT.one.from(SpendAlert).where({ ID: id });
+    });
+    this.after('DELETE', 'Alerts', async (_, req) => {
+      const id = req.params?.[0]?.ID;
+      await audit.log({
+        actor:      req.user?.id || 'unknown',
+        entityType: 'Alert',
+        entityKey:  id || 'unknown',
+        action:     'DELETE',
+        description: `Alert deleted: "${req._alertBefore?.label || id}"`,
+      });
+    });
 
     // Start polling loop after server is ready
     cds.once('served', () => this._startPolling());
@@ -127,6 +174,13 @@ module.exports = class AlertService extends cds.ApplicationService {
     await UPDATE('db.SpendAlert', alertId)
       .with({ isTriggered: false })
       .where({ ownerKey }); // user can only dismiss own alerts
+    await audit.log({
+      actor:      req.user?.id || 'unknown',
+      entityType: 'Alert',
+      entityKey:  alertId,
+      action:     'DISMISS',
+      description: 'Alert dismissed (isTriggered reset to false)',
+    });
     return true;
   }
 

@@ -66,6 +66,24 @@ entity SpendAlertHistory : cuid {
   currency       : String(5);
 }
 
+// ─── Audit Log ───────────────────────────────────────────────────────────────
+
+/**
+ * Append-only record of every write action in the app.
+ * Covers: AppConfig changes, SpendAlert CRUD + dismiss, AppUser CRUD + password reset.
+ * Alert evaluation state (isTriggered) is not logged here — SpendAlertHistory covers that.
+ */
+entity AuditLog {
+  key ID          : UUID;
+  performedAt     : DateTime   not null;
+  actor           : String(100) not null;  // req.user.id or 'system'
+  entityType      : String(50)  not null;  // 'Config' | 'Alert' | 'User'
+  entityKey       : String(100) not null;  // primary key of the affected row
+  action          : String(30)  not null;  // 'CREATE' | 'UPDATE' | 'DELETE' | 'TEST_CONNECTION' | 'DISMISS' | 'SET_PASSWORD'
+  description     : String(500);           // human-readable summary
+  changes         : LargeString;           // JSON {field: {old, new}} — populated for UPDATE
+}
+
 // ─── App Session (service-user mode) ────────────────────────────────────────
 
 /** Short-lived session tokens for service-user auth mode. */

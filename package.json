@@ -38,7 +38,8 @@
         "auth": {
           "kind": "mocked",
           "users": {
-            "alice": { "roles": ["Admin"] }
+            "alice": { "roles": ["Admin"] },
+            "*":     { "roles": ["Admin"] }
           }
         }
       },

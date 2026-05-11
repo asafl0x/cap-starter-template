@@ -1,8 +1,9 @@
 'use strict';
-const cds  = require('@sap/cds');
-const http = require('node:http');
-const https = require('node:https');
+const cds    = require('@sap/cds');
+const http   = require('node:http');
+const https  = require('node:https');
 const { executeHttpRequest } = require('@sap-cloud-sdk/http-client');
+const audit  = require('./audit');
 
 const DEFAULT_CONFIG = {
   configKey:       'main',
@@ -21,6 +22,24 @@ module.exports = class ConfigService extends cds.ApplicationService {
     cds.once('served', () => this._ensureDefaultConfig());
 
     this.on('TestConnection', req => this._testConnection(req));
+
+    // Audit Config writes (PUT/PATCH from Settings UI)
+    this.before('UPDATE', 'Config', async req => {
+      const { AppConfig } = cds.db.entities;
+      req._configBefore = await SELECT.one.from(AppConfig).where({ configKey: 'main' });
+    });
+    this.after('UPDATE', 'Config', async (_, req) => {
+      const changes = audit.diff(req._configBefore, req.data, ['servicePassword']);
+      if (!changes) return;
+      await audit.log({
+        actor:      req.user?.id || 'unknown',
+        entityType: 'Config',
+        entityKey:  'main',
+        action:     'UPDATE',
+        description: 'Connection settings updated',
+        changes,
+      });
+    });
 
     // List all available destinations
     this.on('ListDestinations', async req => {
@@ -111,19 +130,24 @@ module.exports = class ConfigService extends cds.ApplicationService {
         const versionMatch = body.match(/Schema Namespace="([^"]+)"/);
         const systemInfo   = versionMatch ? `OData namespace: ${versionMatch[1]}` : 'Metadata OK';
 
-        // Persist test result
         await this._persistTestResult('ok', `HTTP 200 — connection successful`, Date.now() - start);
+        await audit.log({ actor: req.user?.id || 'unknown', entityType: 'Config', entityKey: 'main',
+          action: 'TEST_CONNECTION', description: `Connection test succeeded (${durationMs} ms) — ${systemInfo}` });
 
         return { status: 'ok', message: 'Connection successful', durationMs, systemInfo };
       }
 
       const msg = `HTTP ${status} — check destination config and user authorizations`;
       await this._persistTestResult('error', msg, Date.now() - start);
+      await audit.log({ actor: req.user?.id || 'unknown', entityType: 'Config', entityKey: 'main',
+        action: 'TEST_CONNECTION', description: `Connection test failed: ${msg}` });
       return { status: 'error', message: msg, durationMs: Date.now() - start, systemInfo: '' };
 
     } catch (err) {
       const msg = err.message || 'Connection failed';
       await this._persistTestResult('error', msg, Date.now() - start);
+      await audit.log({ actor: req.user?.id || 'unknown', entityType: 'Config', entityKey: 'main',
+        action: 'TEST_CONNECTION', description: `Connection test error: ${msg}` });
       return { status: 'error', message: msg, durationMs: Date.now() - start, systemInfo: '' };
     }
   }
@@ -173,7 +197,7 @@ module.exports = class ConfigService extends cds.ApplicationService {
   }
 
   _normalizeServicePath(path) {
-    const raw = (path || DEFAULT_CONFIG.odataPath).trim();
+    const raw = (path || '').trim() || DEFAULT_CONFIG.odataPath;
     const withLeadingSlash = raw.startsWith('/') ? raw : `/${raw}`;
     return withLeadingSlash.replace(/\/$/, '');
   }
