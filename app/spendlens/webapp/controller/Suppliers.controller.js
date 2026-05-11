@@ -36,6 +36,7 @@ sap.ui.define([
       this._trendChart = null;
       this._groupBy    = 'suppliers';
       this._drillDim   = null; // drilled dimension value when in a group view
+      this._listSearch = '';
 
       const router = this.getOwnerComponent().getRouter();
       router.getRoute('suppliers').attachPatternMatched(this._onMatched, this);
@@ -111,6 +112,10 @@ sap.ui.define([
           <div class="sl-supplier-list-panel">
             <div style="padding:8px 12px;border-bottom:1px solid var(--sl-border);flex-shrink:0">
               <div class="sl-dim-buttons" role="tablist" aria-label="Group by">${groupBtns}</div>
+              <input type="search" id="sl-sup-search" placeholder="Filter list…"
+                style="margin-top:8px;width:100%;height:30px;padding:0 8px;border:1px solid var(--sl-border);border-radius:4px;font-size:12px;box-sizing:border-box"
+                aria-label="Filter supplier list"
+                oninput="document.querySelector('[data-sl-suppliers]').__ctrl._onSupSearch(this.value)"/>
             </div>
             <div class="sl-supplier-list-scroll" id="sl-sup-list">
               <div class="sl-empty" style="padding:24px"><div class="sl-empty-icon">⏳</div><div>Loading…</div></div>
@@ -125,14 +130,22 @@ sap.ui.define([
     // ── Grouping ──────────────────────────────────────────────────────────────
 
     _onGroupClick(group) {
-      this._groupBy  = group;
-      this._drillDim = null;
-      this._selected = null;
+      this._groupBy    = group;
+      this._drillDim   = null;
+      this._selected   = null;
+      this._listSearch = '';
+      const searchEl = document.getElementById('sl-sup-search');
+      if (searchEl) searchEl.value = '';
       // Update button states
       document.querySelectorAll('[data-sl-suppliers] [data-group]').forEach(b => {
         b.classList.toggle('active', b.dataset.group === group);
       });
       this._load();
+    },
+
+    _onSupSearch(val) {
+      this._listSearch = (val || '').toLowerCase().trim();
+      this._renderList();
     },
 
     _onDimValueClick(val) {
@@ -195,8 +208,16 @@ sap.ui.define([
            </button>`
         : '';
 
-      const maxSpend = Number(this._suppliers[0]?.netAmount || 1);
-      const rows = this._suppliers.map((s, i) => {
+      const q = this._listSearch || '';
+      const visible = q
+        ? this._suppliers.filter(s =>
+            (s.supplier     || '').toLowerCase().includes(q) ||
+            (s.supplierName || '').toLowerCase().includes(q)
+          )
+        : this._suppliers;
+
+      const maxSpend = Number(visible[0]?.netAmount || this._suppliers[0]?.netAmount || 1);
+      const rows = visible.map((s, i) => {
         const pct = Math.min(100, (Number(s.netAmount) / maxSpend) * 100).toFixed(1);
         const isActive = s.supplier === this._selected;
         const cur = s.currency || '';
@@ -219,7 +240,10 @@ sap.ui.define([
             </div>
           </div>`;
       }).join('');
-      listEl.innerHTML = backBtn + rows;
+      const emptySearch = q && !visible.length
+        ? `<div class="sl-empty" style="padding:20px"><div>No results for "${q}"</div></div>`
+        : '';
+      listEl.innerHTML = backBtn + rows + emptySearch;
     },
 
     // ── Render list (dimension group mode) ────────────────────────────────────
