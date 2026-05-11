@@ -700,7 +700,10 @@ sap.ui.define([
             <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px">
               <div>
                 <div style="font-size:15px;font-weight:700;color:var(--sl-text)">${meta.label}</div>
-                <div style="font-size:12px;color:var(--sl-text-muted);margin-top:2px">Current: <strong>${fmtCurrent}</strong></div>
+                <div style="font-size:12px;color:var(--sl-text-muted);margin-top:2px">
+                  Current: <strong>${fmtCurrent}</strong>
+                  ${existingAlert?.isTriggered ? ' &nbsp;<span style="color:var(--sl-error);font-weight:600">⚡ Limit breached</span>' : ''}
+                </div>
               </div>
               <button onclick="${ctrlRef}._closeTileAlert()"
                 style="background:none;border:none;cursor:pointer;font-size:18px;color:var(--sl-text-muted);padding:0 0 0 8px;line-height:1">✕</button>
@@ -725,6 +728,8 @@ sap.ui.define([
               </div>
             </div>
 
+            <div style="font-size:11px;color:var(--sl-text-muted);margin:-8px 0 12px">Leave a field empty to disable that direction.</div>
+
             <div style="margin-bottom:18px">
               <div style="font-size:11px;font-weight:600;color:var(--sl-text-muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">Evaluation period</div>
               <select id="sl-ta-period" class="sl-input" style="height:34px;width:100%">${periodOpts}</select>
@@ -734,13 +739,13 @@ sap.ui.define([
               <button class="sl-btn sl-btn-danger" style="font-size:12px"
                 ${hasExisting ? '' : 'disabled style="opacity:.4;cursor:default;font-size:12px"'}
                 onclick="${ctrlRef}._clearTileAlert('${existingAlert?.ID || ''}')">
-                Clear Alert
+                Remove Limit
               </button>
               <div style="display:flex;gap:8px">
                 <button class="sl-btn sl-btn-ghost" onclick="${ctrlRef}._closeTileAlert()">Cancel</button>
                 <button class="sl-btn sl-btn-primary"
                   onclick="${ctrlRef}._saveTileAlert('${tileKey}','${meta.metric}','${existingAlert?.ID || ''}')">
-                  Save Alert
+                  Save Limit
                 </button>
               </div>
             </div>
@@ -784,6 +789,9 @@ sap.ui.define([
           await Api.createAlert(body);
         }
         this._closeTileAlert();
+        // Evaluate immediately so the tile reflects the current state
+        try { await Api.evaluateAlerts(); } catch {}
+        sap.ui.getCore().getEventBus().publish('spendlens', 'alertCountChanged');
         this._load();
       } catch (e) {
         sap.m.MessageToast.show('Save failed: ' + e.message);
