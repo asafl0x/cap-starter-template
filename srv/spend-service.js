@@ -886,7 +886,7 @@ module.exports = class SpendService extends cds.ApplicationService {
     const scope = await this._buildScopeFilter(req);
 
     const headerFilters = this._pickFilters(extra, ['CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'Supplier', 'PurchaseOrderType']);
-    const itemFilters   = this._pickFilters(extra, ['Plant', 'MaterialGroup']);
+    const itemFilters   = this._pickFilters(extra, ['Plant', 'MaterialGroup', 'RequisitionerName']);
 
     const [allHeaders, allItems] = await Promise.all([
       this._getRawHeaders(dateFrom, dateTo, dateField, scope, req),

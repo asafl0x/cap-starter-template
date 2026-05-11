@@ -15,7 +15,7 @@ sap.ui.define([
     MaterialGroup:          'Material Group',
     PurchaseOrderType:      'PO Type',
     Supplier:               'Supplier',
-    Requestor:              'Requestor',
+    RequisitionerName:      'Requestor',
   };
 
   const MCB_MAP = {
@@ -26,7 +26,7 @@ sap.ui.define([
     MaterialGroup:          'mcbMaterialGroup',
     PurchaseOrderType:      'mcbPurchaseOrderType',
     Supplier:               'mcbSupplier',
-    Requestor:              'mcbRequestor',
+    RequisitionerName:      'mcbRequestor',
   };
 
   return Controller.extend('spendlens.app.controller.App', {
@@ -241,7 +241,7 @@ sap.ui.define([
       this._state.setProperty('/dateField',  'CreationDate');
       this._state.setProperty('/activeFilters', {
         CompanyCode: [], Plant: [], PurchasingOrganization: [], PurchasingGroup: [],
-        MaterialGroup: [], PurchaseOrderType: [], Supplier: [], Requestor: [],
+        MaterialGroup: [], PurchaseOrderType: [], Supplier: [], RequisitionerName: [],
       });
       this.byId('datePresetSel').setSelectedKey('ROLLING90D');
       this.byId('dateFieldSel').setSelectedKey('CreationDate');
@@ -345,7 +345,7 @@ sap.ui.define([
         MaterialGroup:          getKeys('mcbMaterialGroup'),
         PurchaseOrderType:      getKeys('mcbPurchaseOrderType'),
         Supplier:               getKeys('mcbSupplier'),
-        Requestor:              getKeys('mcbRequestor'),
+        RequisitionerName:      getKeys('mcbRequestor'),
       });
       this._renderFilterChips();
       this._updateFilterToggleBtn();

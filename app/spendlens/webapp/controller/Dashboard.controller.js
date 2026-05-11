@@ -392,7 +392,7 @@ sap.ui.define([
       const s = this._state();
       const af = s.getProperty('/activeFilters') || {};
       const parts = [];
-      const labels = { CompanyCode: 'CC', PurchasingOrganization: 'POrg', PurchasingGroup: 'PGrp', Supplier: 'Supplier', Plant: 'Plant', MaterialGroup: 'MatGrp', PurchaseOrderType: 'PO Type' };
+      const labels = { CompanyCode: 'CC', PurchasingOrganization: 'POrg', PurchasingGroup: 'PGrp', Supplier: 'Supplier', Plant: 'Plant', MaterialGroup: 'MatGrp', PurchaseOrderType: 'PO Type', RequisitionerName: 'Requestor' };
       for (const [k, lbl] of Object.entries(labels)) {
         const vals = af[k];
         if (Array.isArray(vals) && vals.length) {
