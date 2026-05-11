@@ -358,9 +358,9 @@ sap.ui.define([
             </div>
 
             <div class="sl-chart-grid" style="margin-bottom:16px">
-              ${this._renderDimCard('Delivery Locations (Plants)', plants, kpiData.currency || cur)}
+              ${this._renderDimCard('Delivery Locations (Plants)', plants, kpiData.currency || cur, 'Plant')}
               ${this._renderDimCard('Material Groups', matGrps, kpiData.currency || cur)}
-              ${entities.length > 1 ? this._renderDimCard('Company Codes Served', entities, kpiData.currency || cur) : ''}
+              ${entities.length > 1 ? this._renderDimCard('Company Codes Served', entities, kpiData.currency || cur, 'CompanyCode') : ''}
             </div>
 
             <div class="sl-card">
@@ -418,14 +418,17 @@ sap.ui.define([
         </div>`;
     },
 
-    _renderDimCard(title, rows, cur) {
+    _renderDimCard(title, rows, cur, dimType) {
       if (!rows || !rows.length) return '';
       const top5 = rows.slice(0, 5);
       const total = top5.reduce((s, r) => s + Number(r.netAmount || 0), 0);
       const rowsHtml = top5.map(r => {
         const share = total > 0 ? ((Number(r.netAmount) / total) * 100).toFixed(0) : '0';
+        const cellHtml = dimType
+          ? Labels.displayHtml(dimType, r.dimensionValue)
+          : (r.dimensionLabel || r.dimensionValue || '—');
         return `<tr>
-          <td style="font-size:12px;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${r.dimensionValue}">${r.dimensionLabel || r.dimensionValue || '—'}</td>
+          <td style="font-size:12px;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${r.dimensionValue}">${cellHtml}</td>
           <td class="sl-amount" style="font-size:12px">${Fmt.compact(r.netAmount, cur)}</td>
           <td style="font-size:11px;color:var(--sl-text-muted);width:36px;text-align:right">${share}%</td>
         </tr>`;
