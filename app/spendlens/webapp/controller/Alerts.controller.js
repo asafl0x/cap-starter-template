@@ -174,7 +174,10 @@ sap.ui.define([
               <div style="font-weight:600;font-size:13px">${this._esc(a.label || a.metric || '—')}</div>
               <div style="font-size:11px;color:var(--sl-text-muted)">${this._esc(meta.label)}</div>
             </td>
-            <td style="font-size:12px;color:var(--sl-text-muted)">${this._esc(periodLbl)}</td>
+            <td style="font-size:12px;color:var(--sl-text-muted)">
+              ${this._esc(periodLbl)}
+              ${a.refreshIntervalMinutes > 0 ? `<div style="font-size:11px;margin-top:2px">↻ every ${a.refreshIntervalMinutes} min</div>` : ''}
+            </td>
             <td style="font-variant-numeric:tabular-nums">
               <div style="font-size:12px;color:var(--sl-text-muted);margin-bottom:2px">Upper</div>
               ${upperFmt}
@@ -266,6 +269,7 @@ sap.ui.define([
       const periodOpts = periods.map(([k, l]) =>
         `<option value="${k}"${k === period ? ' selected' : ''}>${l}</option>`).join('');
 
+      const refreshVal = a.refreshIntervalMinutes > 0 ? a.refreshIntervalMinutes : '';
       const ctrl = `document.querySelector('[data-sl-alerts]').__ctrl`;
 
       document.body.insertAdjacentHTML('beforeend', `
@@ -303,9 +307,16 @@ sap.ui.define([
               </div>
             </div>
 
-            <div style="margin-bottom:18px">
-              <div style="font-size:11px;font-weight:600;color:var(--sl-text-muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">Evaluation period</div>
-              <select id="sl-le-period" class="sl-input" style="height:34px;width:100%">${periodOpts}</select>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px;margin-bottom:18px">
+              <div>
+                <div style="font-size:11px;font-weight:600;color:var(--sl-text-muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">Evaluation period</div>
+                <select id="sl-le-period" class="sl-input" style="height:34px;width:100%">${periodOpts}</select>
+              </div>
+              <div>
+                <div style="font-size:11px;font-weight:600;color:var(--sl-text-muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">Auto-refresh (min)</div>
+                <input id="sl-le-refresh" class="sl-input" type="number" min="0" step="15" style="height:34px;width:100%"
+                  placeholder="0 = manual" value="${refreshVal}" title="Auto-evaluate every N minutes (0 = manual only, minimum 15)"/>
+              </div>
             </div>
 
             <div style="display:flex;justify-content:space-between;align-items:center">
@@ -331,11 +342,15 @@ sap.ui.define([
       const a = this._alerts.find(x => x.ID === id);
       if (!a) return;
 
-      const upperRaw = document.getElementById('sl-le-upper')?.value?.trim();
-      const lowerRaw = document.getElementById('sl-le-lower')?.value?.trim();
-      const period   = document.getElementById('sl-le-period')?.value || 'MTD';
-      const upper    = upperRaw !== '' ? parseFloat(upperRaw) : null;
-      const lower    = lowerRaw !== '' ? parseFloat(lowerRaw) : null;
+      const upperRaw   = document.getElementById('sl-le-upper')?.value?.trim();
+      const lowerRaw   = document.getElementById('sl-le-lower')?.value?.trim();
+      const refreshRaw = document.getElementById('sl-le-refresh')?.value?.trim();
+      const period     = document.getElementById('sl-le-period')?.value || 'MTD';
+      const upper      = upperRaw   !== '' ? parseFloat(upperRaw)   : null;
+      const lower      = lowerRaw   !== '' ? parseFloat(lowerRaw)   : null;
+      let   refresh    = refreshRaw !== '' ? parseInt(refreshRaw, 10) : 0;
+      if (isNaN(refresh) || refresh < 0) refresh = 0;
+      if (refresh > 0 && refresh < 15)   refresh = 15;
 
       if (upper === null && lower === null) {
         sap.m.MessageToast.show('Enter at least one limit value.');
@@ -344,13 +359,15 @@ sap.ui.define([
 
       try {
         await Api.updateAlert(id, {
-          threshold:      upper,
-          thresholdLower: lower,
+          threshold:              upper,
+          thresholdLower:         lower,
           period,
-          isActive: true,
+          isActive:               true,
+          refreshIntervalMinutes: refresh,
         });
         this._closeEditPopup();
-        this._load();
+        await this._load();
+        this._startPolling();
       } catch (e) {
         sap.m.MessageToast.show('Save failed: ' + e.message);
       }

@@ -107,6 +107,10 @@ sap.ui.define([
       page.setSideExpanded(!page.getSideExpanded());
     },
 
+    formatAlertCount(n) {
+      return n > 0 ? String(n) : '';
+    },
+
     onAlertsPress() {
       this.getOwnerComponent().getRouter().navTo('alerts');
     },

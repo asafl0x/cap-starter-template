@@ -27,7 +27,7 @@
         <Button id="btnRefresh" icon="sap-icon://refresh" type="Transparent"
           press=".onRefresh" tooltip="Refresh data from S/4HANA"/>
         <Button id="alertBtn" icon="sap-icon://bell" type="Transparent"
-          text="{state>/alertCount}" press=".onAlertsPress"
+          text="{path: 'state>/alertCount', formatter: '.formatAlertCount'}" press=".onAlertsPress"
           tooltip="Active spend limits / breaches"/>
       </tnt:ToolHeader>
     </tnt:header>
