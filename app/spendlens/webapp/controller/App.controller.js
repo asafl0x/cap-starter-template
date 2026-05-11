@@ -141,6 +141,7 @@ sap.ui.define([
         const dateTo    = this._state.getProperty('/dateTo');
         const dateField = this._state.getProperty('/dateField');
         const fv = await Api.filterValues({ dateFrom, dateTo, dateField });
+        this._lastFilterValues = fv;
         this._populateMCBs(fv);
       } catch (e) {
         console.warn('Filter values load failed', e);
@@ -148,13 +149,17 @@ sap.ui.define([
     },
 
     _populateMCBs(fv) {
-      // Plain string arrays → key=value, text=value
-      const populateStrings = (id, arr) => {
+      // Plain string arrays → key=value, text=value (with org-unit label if configured)
+      const populateStrings = (id, arr, dimType) => {
         const mcb = this.byId(id);
         if (!mcb) return;
         mcb.destroyItems();
         (arr || []).forEach(v => {
-          if (v != null && v !== '') mcb.addItem(new ListItem({ key: String(v), text: String(v) }));
+          if (v == null || v === '') return;
+          const s = String(v);
+          const label = dimType ? Labels.get(dimType, s) : null;
+          const text = label ? `${s} – ${label}` : s;
+          mcb.addItem(new ListItem({ key: s, text }));
         });
       };
       // PartnerEntry arrays [{id, name}] → key=id, text="id – name" (or just id if no name)
@@ -168,12 +173,12 @@ sap.ui.define([
           mcb.addItem(new ListItem({ key: pId, text }));
         });
       };
-      populateStrings('mcbCompanyCode',       fv.companyCodes);
-      populateStrings('mcbPlant',             fv.plants);
-      populateStrings('mcbPurchasingOrg',     fv.purchasingOrgs);
-      populateStrings('mcbPurchasingGroup',   fv.purchasingGroups);
-      populateStrings('mcbMaterialGroup',     fv.materialGroups);
-      populateStrings('mcbPurchaseOrderType', fv.purchaseOrderTypes);
+      populateStrings('mcbCompanyCode',       fv.companyCodes,      'CompanyCode');
+      populateStrings('mcbPlant',             fv.plants,            'Plant');
+      populateStrings('mcbPurchasingOrg',     fv.purchasingOrgs,    'PurchasingOrganization');
+      populateStrings('mcbPurchasingGroup',   fv.purchasingGroups,  'PurchasingGroup');
+      populateStrings('mcbMaterialGroup',     fv.materialGroups,    null);
+      populateStrings('mcbPurchaseOrderType', fv.purchaseOrderTypes, null);
       populatePartners('mcbSupplier',         fv.suppliers);
       populatePartners('mcbRequestor',        fv.requestors);
     },
@@ -397,6 +402,8 @@ sap.ui.define([
       try {
         const cfg = await Api.getConfig();
         Labels.init(cfg);
+        // Re-populate MCBs with label names now that labels are loaded
+        if (this._lastFilterValues) this._populateMCBs(this._lastFilterValues);
       } catch (e) {
         console.warn('Labels init failed', e);
       }
