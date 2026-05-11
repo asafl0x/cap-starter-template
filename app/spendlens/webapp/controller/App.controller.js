@@ -46,6 +46,8 @@ sap.ui.define([
           router.navTo(route);
         }
       };
+      // Global filter chip remove helper — avoids fragile SAPUI5 parent-chain traversal
+      window.sl_removeChip = (dim, val) => this._removeChip(dim, val);
       router.attachRouteMatched(this._onRouteMatched, this);
 
       // Restore filter expansion state from localStorage
@@ -382,7 +384,7 @@ sap.ui.define([
           }
           chips.push(`<span class="sl-filter-chip" role="status">${DIM_LABELS[dim] || dim}: <strong>${display}</strong>
             <button type="button" aria-label="Remove filter ${DIM_LABELS[dim] || dim} ${v}"
-              onclick="sap.ui.getCore().byId('app---app--filterChipsHtml').getParent().getParent().getParent().getController()._removeChip('${dim}','${v}')">×</button></span>`);
+              onclick="window.sl_removeChip('${dim}','${v}')">×</button></span>`);
         });
       });
       container.innerHTML = chips.join('');

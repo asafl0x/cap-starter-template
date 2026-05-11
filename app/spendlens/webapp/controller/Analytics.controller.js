@@ -582,7 +582,8 @@ sap.ui.define([
       const btn = document.querySelector('[data-sl-analytics] [aria-label="Export PPTX"]');
       if (btn) { btn.disabled = true; btn.textContent = '…'; }
       try {
-        const dim   = DIMENSIONS.find(d => d.key === this._activeDim)?.label || this._activeDim;
+        const dimLabel = DIMENSIONS.find(d => d.key === this._activeDim)?.label || this._activeDim;
+        const dim   = this._viewMode === 'trend' ? `Trend – ${dimLabel}` : dimLabel;
         const range = `${s.getProperty('/dateFrom') || ''} – ${s.getProperty('/dateTo') || ''}`;
         await ExportUtils.exportAnalytics(dim, range);
       } catch (e) {

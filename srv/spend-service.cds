@@ -127,13 +127,14 @@ service SpendService {
     totalNetAmount          : Decimal(18,2);
     openPOValue             : Decimal(18,2);
     pendingReleaseValue     : Decimal(18,2);
+    pendingReleaseCount     : Integer;
     outstandingInvoiceValue : Decimal(18,2);
     cashDiscountOpportunity : Decimal(18,2);
-    downPaymentExposure     : Decimal(18,2);
+    blockedPOCount          : Integer;
+    blockedPOValue          : Decimal(18,2);
     overduePOCount          : Integer;
     overduePOValue          : Decimal(18,2);
     unacknowledgedPOCount   : Integer;
-    pendingReleaseCount     : Integer;
     totalPOCount            : Integer;
     activeSupplierCount     : Integer;
     supplierConcentrationPct: Decimal(5,2);

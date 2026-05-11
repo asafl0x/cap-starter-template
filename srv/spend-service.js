@@ -235,7 +235,6 @@ module.exports = class SpendService extends cds.ApplicationService {
     return map;
   }
 
-  /** In-memory search filter equivalent to _withSearchFilter (for cached rows). */
   _applySearchInMemory(rows, search, fields) {
     const s = (search || '').trim().toLowerCase();
     if (!s) return rows;
@@ -784,28 +783,6 @@ module.exports = class SpendService extends cds.ApplicationService {
 
   _escapeODataString(v) {
     return String(v || '').replace(/'/g, "''");
-  }
-
-  _withSearchFilter(baseFilter, search, fields) {
-    const s = (search || '').trim();
-    if (!s) return baseFilter;
-    const safe = this._escapeODataString(s);
-    const clause = `(${(fields || []).map(f => `contains(${f},'${safe}')`).join(' or ')})`;
-    return baseFilter ? `${baseFilter} and ${clause}` : clause;
-  }
-
-  _pick(response, field, fallback) {
-    const val = response?.value?.[0]?.[field] ?? response?.[field];
-    return val != null ? Number(val) : fallback;
-  }
-
-  _calcCashDiscount(rows) {
-    if (!rows?.value) return 0;
-    return rows.value.reduce((sum, r) => {
-      const net  = Number(r.NetAmount          || 0);
-      const pct  = Number(r.CashDiscount1Percent || 0);
-      return sum + (net * pct / 100);
-    }, 0);
   }
 
   _resolveItemDateField(dateField) {
