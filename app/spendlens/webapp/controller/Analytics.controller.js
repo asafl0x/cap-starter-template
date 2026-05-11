@@ -296,7 +296,16 @@ sap.ui.define([
           responsive: true, maintainAspectRatio: false,
           plugins: {
             legend: { display: showLegend, position: 'top', labels: { font: { size: 11 } } },
-            tooltip: { callbacks: { label: ctx => ` ${Fmt.compact(ctx.raw, cur)}` } }
+            tooltip: {
+              callbacks: {
+                label: ctx => {
+                  if (ctx.datasetIndex !== 0) return ` ${Fmt.compact(ctx.raw, cur)}`;
+                  const total = ctx.dataset.data.reduce((s, v) => s + (v || 0), 0);
+                  const share = total > 0 ? ` (${((ctx.raw / total) * 100).toFixed(1)}%)` : '';
+                  return ` ${Fmt.compact(ctx.raw, cur)}${share}`;
+                }
+              }
+            }
           },
           scales: {
             x: { grid: { color: '#eee' }, ticks: { font: { size: 11 }, callback: v => Fmt.compact(v, '') } },
