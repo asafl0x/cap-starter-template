@@ -320,7 +320,7 @@ sap.ui.define([
               ${r._supplierName ? `<span style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px">${esc(r._supplierName)}</span><span style="font-size:10px;color:var(--sl-text-muted)">${esc(r.Supplier)}</span>` : esc(r.Supplier)}
             </span>` : '—'}
           </td>
-          <td>${Labels.display('CompanyCode', r.CompanyCode)}</td>
+          <td>${Labels.displayEscaped('CompanyCode', r.CompanyCode)}</td>
           <td>${r._plants || '—'}</td>
           <td>${r._materialGroups || '—'}</td>
           <td class="sl-amount">${Fmt.compact(r._netAmount, r._currency)}</td>
@@ -328,7 +328,7 @@ sap.ui.define([
           <td>${Fmt.paymentTerms(r.NetPaymentDays)}</td>
           <td><span class="sl-badge ${r._badge.cls}">${r._badge.text}</span></td>
           <td>${r._grlcDate ? Fmt.date(r._grlcDate) : '—'}</td>
-          <td title="${r.CreatedByUser}">${r.CreatedByUser || '—'}</td>
+          <td title="${esc(r.CreatedByUser)}">${esc(r.CreatedByUser) || '—'}</td>
         </tr>`).join('');
 
       const filteredTotal = filtered.reduce((s, r) => s + (r._netAmount || 0), 0);
@@ -560,9 +560,9 @@ sap.ui.define([
           <div class="sl-po-detail-grid">
             <div class="sl-po-detail-kv"><span>Net Amount</span><strong>${Fmt.compact(row?._netAmount, row?._currency)}</strong></div>
             <div class="sl-po-detail-kv"><span>Payment Terms</span><strong>${Fmt.paymentTerms(row?.NetPaymentDays)}</strong></div>
-            <div class="sl-po-detail-kv"><span>Company Code</span><strong>${Labels.display('CompanyCode', row?.CompanyCode)}</strong></div>
-            <div class="sl-po-detail-kv"><span>Purch. Org</span><strong>${Labels.display('PurchasingOrganization', row?.PurchasingOrganization)}</strong></div>
-            <div class="sl-po-detail-kv"><span>Purch. Group</span><strong>${Labels.display('PurchasingGroup', row?.PurchasingGroup)}</strong></div>
+            <div class="sl-po-detail-kv"><span>Company Code</span><strong>${Labels.displayEscaped('CompanyCode', row?.CompanyCode)}</strong></div>
+            <div class="sl-po-detail-kv"><span>Purch. Org</span><strong>${Labels.displayEscaped('PurchasingOrganization', row?.PurchasingOrganization)}</strong></div>
+            <div class="sl-po-detail-kv"><span>Purch. Group</span><strong>${Labels.displayEscaped('PurchasingGroup', row?.PurchasingGroup)}</strong></div>
             <div class="sl-po-detail-kv"><span>PO Type</span><strong>${row?.PurchaseOrderType || '—'}</strong></div>
             <div class="sl-po-detail-kv"><span>GR Deadline</span><strong>${row?._grlcDate ? Fmt.date(row._grlcDate) : '—'}</strong></div>
             <div class="sl-po-detail-kv"><span>Cash Discount</span><strong>${discount}</strong></div>
@@ -599,7 +599,7 @@ sap.ui.define([
           meta.push(`${Fmt.number(item.OrderQuantity, 3).replace(/\.?0+$/, '')} ${item.BaseUnit || ''}`);
         if (item.NetPriceAmount != null)
           meta.push(`${Fmt.compact(item.NetPriceAmount, item.DocumentCurrency)}/${item.BaseUnit || 'unit'}`);
-        if (item.Plant)        meta.push(`Plant ${Labels.display('Plant', item.Plant)}`);
+        if (item.Plant)        meta.push(`Plant ${Labels.displayEscaped('Plant', item.Plant)}`);
         if (item.MaterialGroup) meta.push(`MatGr ${item.MaterialGroup}`);
         if (item.AccountAssignmentCategory) {
           const cls = Labels.classifySpend(item.AccountAssignmentCategory);

@@ -22,6 +22,10 @@ sap.ui.define(['spendlens/app/lib/ApiClient'], function (Api) {
   /** Invalidate cache (call after settings save). */
   function invalidate() { _cfg = null; }
 
+  function _esc(s) {
+    return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
   /**
    * Build a deep link URL for a PO number.
    * Returns null if deep links are disabled or config is missing.
@@ -50,7 +54,7 @@ sap.ui.define(['spendlens/app/lib/ApiClient'], function (Api) {
    */
   async function poCell(poNumber, label) {
     const url = await poUrl(poNumber);
-    const display = label || poNumber || '—';
+    const display = _esc(label || poNumber || '—');
     if (!url) return `<strong>${display}</strong>`;
     return `<a href="${url}" target="_blank" rel="noopener" class="sl-deep-link" title="Open in S/4HANA">${display}</a>`;
   }
@@ -60,7 +64,7 @@ sap.ui.define(['spendlens/app/lib/ApiClient'], function (Api) {
    * Use after the first async call has populated the cache.
    */
   function poCellSync(poNumber, label) {
-    const display = label || poNumber || '—';
+    const display = _esc(label || poNumber || '—');
     if (!_cfg?.enableDeepLinks || !_cfg?.deepLinkBaseUrl || !poNumber) {
       return `<strong>${display}</strong>`;
     }
@@ -91,7 +95,7 @@ sap.ui.define(['spendlens/app/lib/ApiClient'], function (Api) {
       const txn = encodeURIComponent(`ME23N EKKO-EBELN=${poNumber}`);
       url = `${base}?~transaction=${txn}${client}`;
     }
-    return `<a href="${url}" target="_blank" rel="noopener" class="sl-po-link-icon" title="Open in S/4HANA" aria-label="Open PO ${poNumber} in S/4HANA">↗</a>`;
+    return `<a href="${url}" target="_blank" rel="noopener" class="sl-po-link-icon" title="Open in S/4HANA" aria-label="Open PO ${_esc(poNumber)} in S/4HANA">↗</a>`;
   }
 
   /** Pre-warm config cache — call once at app start or page load. */
