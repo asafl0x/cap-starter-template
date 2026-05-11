@@ -478,12 +478,12 @@ Date parameters use bare `YYYY-MM-DD` format. String parameters are single-quote
 
 | View | Route | Description |
 |---|---|---|
-| Dashboard | `/` | 13 KPI tiles with delta vs. prior period; spend trend chart; top suppliers chart + table; Spend Rankings (top N by any dimension). All tiles and chart bars are drilldown links. |
-| Analytics | `#analytics` | Spend by any dimension with optional prior-period compare. Chart bars and table rows drill through to PO Monitor (non-supplier) or Suppliers view. |
-| PO Monitor | `#po-monitor` | Full PO list with tabs (All / Overdue / Pending Release / Unacknowledged / Blocked / Not Invoiced); sort; pagination; CSV export. Supplier names link to Suppliers view. |
-| Suppliers | `#suppliers` | Top suppliers ranked by spend. Supplier detail: spend trend, KPIs, recent POs, profile metrics (first PO date, avg annual spend, on-time delivery). |
-| Alerts | `#alerts` | Threshold alert CRUD; breach history log. |
-| Settings | `#settings` | Authentication mode, system connection, deep link config. |
+| Dashboard | `/` | 15+ KPI tiles with delta vs. prior period; CapEx/OpEx tiles; spend trend chart; top suppliers; Spend Rankings. Tile 🔔 buttons set upper/lower limits — breaches shown in alert strip. |
+| Analytics | `#analytics` | Spend by any dimension (including CapEx/OpEx) with optional prior-period compare. Chart bars and table rows drill to PO Monitor or Suppliers view. |
+| PO Monitor | `#po-monitor` | Full PO list with tabs (All / Overdue / Pending Release / Unacknowledged / Blocked / Not Invoiced); sort; pagination; CSV export. Row click opens PO detail slide-in with line items. |
+| Suppliers | `#suppliers` | Top suppliers ranked by spend. Supplier detail: spend trend, KPIs (incl. CapEx/OpEx), recent POs, on-time delivery. PO rows link to PO Monitor detail. |
+| Spend Limits | `#alerts` | All configured KPI limits in one table; breach history log. Limits are set via the 🔔 button on Dashboard KPI tiles. Supports upper and lower thresholds per metric, with optional auto-refresh interval. |
+| Settings | `#settings` | Authentication mode, system connection, deep link config, CapEx/OpEx classification rules, org-unit display labels. |
 | Users | `#admin` | Application user management (service auth mode). |
 
 **Shared filter bar** (visible on all views except Settings, Alerts, Users):
@@ -500,6 +500,7 @@ Date parameters use bare `YYYY-MM-DD` format. String parameters are single-quote
 - Analytics table rows (other dimensions) → PO Monitor filtered by that dimension
 - Spend Rankings rows → Suppliers (Supplier) or PO Monitor (other dims)
 - PO Monitor supplier names → Suppliers view
+- Suppliers PO table `›` icon → PO Monitor with detail panel auto-opened
 
 **Export:** Every view has a ⎙ Print button (browser print/PDF). Dashboard and Analytics additionally offer ↓ PPTX (PptxGenJS — generates a slide deck with KPI tiles, charts as images, and detail tables).
 
@@ -513,7 +514,7 @@ Date parameters use bare `YYYY-MM-DD` format. String parameters are single-quote
 |---|---|---|
 | `PurchaseOrder` | `PurchaseOrder`, `CreationDate`, `LastChangeDateTime`, `CompanyCode`, `PurchasingOrganization`, `PurchasingGroup`, `Supplier`, `PurchaseOrderType`, `ReleaseIsNotCompleted`, `DocumentCurrency`, `CashDiscount1Percent`, `CashDiscount1Days`, `NetPaymentDays` | KPIs, trends, analytics, filter values |
 | `PurchaseOrder/_SupplierAddress` | `OrganizationName1` | Supplier display names (inline expand — no extra API call) |
-| `PurchaseOrderItem` | `PurchaseOrder`, `NetAmount`, `GrossAmount`, `DocumentCurrency`, `InvoiceIsExpected`, `IsFinallyInvoiced`, `IsCompletelyDelivered`, `IsOrderAcknRqd`, `GoodsReceiptLatestCreationDate`, `Plant`, `MaterialGroup`, `RequisitionerName`, `PurchaseOrderItemText` | KPI aggregations, PO Monitor item data |
+| `PurchaseOrderItem` | `PurchaseOrder`, `NetAmount`, `GrossAmount`, `DocumentCurrency`, `InvoiceIsExpected`, `IsFinallyInvoiced`, `IsCompletelyDelivered`, `IsOrderAcknRqd`, `GoodsReceiptLatestCreationDate`, `Plant`, `MaterialGroup`, `RequisitionerName`, `PurchaseOrderItemText`, `AccountAssignmentCategory` | KPI aggregations, PO Monitor item data, CapEx/OpEx classification |
 
 SpendLens does **not** access: FI/CO entities, MM material master, HR data, contracts, scheduling agreements, or any SAP module outside of MM/Purchasing.
 
@@ -527,7 +528,7 @@ SpendLens **never persists spend data**. The local database (SQLite in dev, SAP 
 
 | Entity | Purpose | Sensitive? |
 |---|---|---|
-| `AppConfig` | Connection settings, auth mode, destination name, encrypted service password | `servicePassword` — AES-256-GCM encrypted |
+| `AppConfig` | Connection settings, auth mode, destination name, encrypted service password, CapEx category rules, org-unit display labels | `servicePassword` — AES-256-GCM encrypted |
 | `AppUser` | App users (service auth mode only) | `passwordHash` — scrypt hash, not reversible |
 | `AppUserRole` | Role assignments | No |
 | `AppUserScope` | Org-unit scope restrictions | Dimension values only (e.g. `CompanyCode=1000`) |
