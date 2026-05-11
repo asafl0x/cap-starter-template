@@ -85,6 +85,7 @@ sap.ui.define([], function () {
   }
 
   function poStatusBadge(row) {
+    if (row.PurchasingProcessingStatus === 'B') return { text: 'Blocked', cls: 'sl-badge-error' };
     if (row.ReleaseIsNotCompleted) return { text: 'Pending Release', cls: 'sl-badge-warning' };
     if (row.IsCompletelyDelivered && row.IsFinallyInvoiced) return { text: 'Closed', cls: 'sl-badge-neutral' };
     if (row.IsCompletelyDelivered) return { text: 'Delivered', cls: 'sl-badge-success' };

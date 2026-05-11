@@ -215,6 +215,7 @@ sap.ui.define([
         this._allRows = rows.map(r => ({
           ...r,
           _badge: Fmt.poStatusBadge({
+            PurchasingProcessingStatus:     r.PurchasingProcessingStatus,
             ReleaseIsNotCompleted:          r.ReleaseIsNotCompleted,
             IsCompletelyDelivered:          r._isCompletelyDelivered,
             IsFinallyInvoiced:              r._isFinallyInvoiced,

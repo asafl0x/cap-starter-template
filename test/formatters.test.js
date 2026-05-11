@@ -210,7 +210,13 @@ describe('deltaBadge', () => {
 // ── poStatusBadge ─────────────────────────────────────────────────────────────
 
 describe('poStatusBadge', () => {
-  test('pending release takes priority over all other states', () => {
+  test('blocked status takes highest priority', () => {
+    const r = Fmt.poStatusBadge({ PurchasingProcessingStatus: 'B', ReleaseIsNotCompleted: true, IsCompletelyDelivered: true, IsFinallyInvoiced: true });
+    expect(r.text).toBe('Blocked');
+    expect(r.cls).toBe('sl-badge-error');
+  });
+
+  test('pending release takes priority over delivery/invoice states', () => {
     const r = Fmt.poStatusBadge({ ReleaseIsNotCompleted: true, IsCompletelyDelivered: true, IsFinallyInvoiced: true });
     expect(r.text).toBe('Pending Release');
     expect(r.cls).toBe('sl-badge-warning');
