@@ -370,6 +370,11 @@ sap.ui.define([
                 : text;
             }
           }
+          // If no MCB text found, try org-unit labels
+          if (display === v) {
+            const labeled = Labels.display(dim, v);
+            if (labeled !== v) display = labeled;
+          }
           chips.push(`<span class="sl-filter-chip" role="status">${DIM_LABELS[dim] || dim}: <strong>${display}</strong>
             <button type="button" aria-label="Remove filter ${DIM_LABELS[dim] || dim} ${v}"
               onclick="sap.ui.getCore().byId('app---app--filterChipsHtml').getParent().getParent().getParent().getController()._removeChip('${dim}','${v}')">×</button></span>`);
