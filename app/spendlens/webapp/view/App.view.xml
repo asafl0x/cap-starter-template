@@ -28,7 +28,7 @@
           press=".onRefresh" tooltip="Refresh data from S/4HANA"/>
         <Button id="alertBtn" icon="sap-icon://bell" type="Transparent"
           text="{state>/alertCount}" press=".onAlertsPress"
-          tooltip="Active alerts"/>
+          tooltip="Active spend limits / breaches"/>
       </tnt:ToolHeader>
     </tnt:header>
 
@@ -40,7 +40,7 @@
           <tnt:NavigationListItem text="Analytics"  key="analytics"  icon="sap-icon://bar-chart"/>
           <tnt:NavigationListItem text="PO Monitor" key="pomonitor"  icon="sap-icon://table-view"/>
           <tnt:NavigationListItem text="Suppliers"  key="suppliers"  icon="sap-icon://supplier"/>
-          <tnt:NavigationListItem text="Alerts"     key="alerts"     icon="sap-icon://alert"/>
+          <tnt:NavigationListItem text="Limits"     key="alerts"     icon="sap-icon://alert"/>
         </tnt:NavigationList>
         <tnt:fixedItem>
           <tnt:NavigationList>

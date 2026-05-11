@@ -55,18 +55,18 @@ sap.ui.define([
 
       el.innerHTML = `
         <div class="sl-page-header">
-          <div><h1 class="sl-page-title">Alerts</h1><p class="sl-page-subtitle">Configure spend thresholds and anomaly notifications</p></div>
+          <div><h1 class="sl-page-title">Spend Limits</h1><p class="sl-page-subtitle">Visual thresholds on KPI tiles and charts — with optional breach notifications</p></div>
           <div style="display:flex;gap:8px">
             <button class="sl-btn sl-btn-ghost" onclick="document.querySelector('[data-sl-alerts]').__ctrl._evaluate()"
-              aria-label="Evaluate all alerts now">⚡ Evaluate Now</button>
+              aria-label="Evaluate all limits now">⚡ Evaluate Now</button>
             <button class="sl-btn sl-btn-primary" onclick="document.querySelector('[data-sl-alerts]').__ctrl._showCreateDialog()"
-              aria-label="Create new alert">+ New Alert</button>
+              aria-label="Create new limit">+ New Limit</button>
           </div>
         </div>
         <div id="sl-alerts-grid" class="sl-alert-grid"></div>
         <div style="margin-top:32px">
           <div class="sl-card">
-            <div class="sl-card-header"><div class="sl-card-title">Alert History</div></div>
+            <div class="sl-card-header"><div class="sl-card-title">Breach History</div></div>
             <div class="sl-card-body" style="padding:0" id="sl-alert-history"></div>
           </div>
         </div>
@@ -74,7 +74,7 @@ sap.ui.define([
         <!-- Create/Edit Dialog -->
         <div id="sl-alert-dialog" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:999;align-items:center;justify-content:center">
           <div style="background:#fff;border-radius:8px;padding:24px;width:440px;max-width:96vw;box-shadow:0 8px 32px rgba(0,0,0,.18)">
-            <h2 style="font-size:16px;font-weight:700;margin:0 0 16px" id="sl-alert-dialog-title">New Alert</h2>
+            <h2 style="font-size:16px;font-weight:700;margin:0 0 16px" id="sl-alert-dialog-title">New Limit</h2>
             <div class="sl-field">
               <label class="sl-label" for="sl-al-label">Alert Name <span class="sl-required">*</span></label>
               <input id="sl-al-label" class="sl-input" type="text" placeholder="e.g. High Supplier Concentration" aria-required="true"/>
@@ -118,7 +118,7 @@ sap.ui.define([
             </div>
             <div style="display:flex;gap:8px;margin-top:20px;justify-content:flex-end">
               <button class="sl-btn sl-btn-ghost" onclick="document.querySelector('[data-sl-alerts]').__ctrl._closeDialog()">Cancel</button>
-              <button class="sl-btn sl-btn-primary" onclick="document.querySelector('[data-sl-alerts]').__ctrl._saveAlert()">Save Alert</button>
+              <button class="sl-btn sl-btn-primary" onclick="document.querySelector('[data-sl-alerts]').__ctrl._saveAlert()">Save Limit</button>
             </div>
           </div>
         </div>`;
@@ -153,7 +153,7 @@ sap.ui.define([
       const grid = document.getElementById('sl-alerts-grid');
       if (!grid) return;
       if (!alerts.length) {
-        grid.innerHTML = '<div class="sl-empty"><div class="sl-empty-icon">🔕</div><div class="sl-empty-title">No alerts configured</div><div style="color:var(--sl-text-muted)">Create your first alert with the button above.</div></div>';
+        grid.innerHTML = '<div class="sl-empty"><div class="sl-empty-icon">🔕</div><div class="sl-empty-title">No limits configured</div><div style="color:var(--sl-text-muted)">Create your first spend limit with the button above. Limits appear as progress bars on KPI tiles and dashed lines on charts.</div></div>';
         return;
       }
       grid.innerHTML = alerts.map(a => {
@@ -212,7 +212,7 @@ sap.ui.define([
       const el = document.getElementById('sl-alert-history');
       if (!el) return;
       if (!history.length) {
-        el.innerHTML = '<div class="sl-empty" style="padding:24px"><div class="sl-empty-icon">📜</div><div class="sl-empty-title">No alert history</div></div>';
+        el.innerHTML = '<div class="sl-empty" style="padding:24px"><div class="sl-empty-icon">📜</div><div class="sl-empty-title">No breach history yet</div></div>';
         return;
       }
       const rows = history.map(h => `
@@ -235,7 +235,7 @@ sap.ui.define([
 
     _showCreateDialog() {
       this._editingId = null;
-      document.getElementById('sl-alert-dialog-title').textContent = 'New Alert';
+      document.getElementById('sl-alert-dialog-title').textContent = 'New Limit';
       ['sl-al-label','sl-al-dim','sl-al-dimval','sl-al-metric','sl-al-threshold','sl-al-currency','sl-al-email','sl-al-warnAt','sl-al-interval']
         .forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
       document.getElementById('sl-al-dim').value    = '';
@@ -248,7 +248,7 @@ sap.ui.define([
     _editAlert(id) {
       const a = this._alerts.find(x => x.ID === id);
       this._editingId = id;
-      document.getElementById('sl-alert-dialog-title').textContent = 'Edit Alert';
+      document.getElementById('sl-alert-dialog-title').textContent = 'Edit Limit';
       if (a) {
         const set = (elId, val) => { const el = document.getElementById(elId); if (el) el.value = val ?? ''; };
         set('sl-al-label',    a.label);

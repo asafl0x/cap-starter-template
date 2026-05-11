@@ -355,12 +355,12 @@ sap.ui.define([
       const items = triggered.slice(0, 3).map(a =>
         `<div class="sl-alert-item">⚡ <strong>${a.label || a.metric}</strong>: ${Fmt.compact(a.lastEvaluated)} vs threshold ${Fmt.compact(a.threshold)}</div>`
       ).join('');
-      const more = triggered.length > 3 ? `<div class="sl-alert-item"><a style="color:var(--sl-text-muted);cursor:pointer" onclick="window.sl_navTo('alerts')">+${triggered.length - 3} more alerts…</a></div>` : '';
+      const more = triggered.length > 3 ? `<div class="sl-alert-item"><a style="color:var(--sl-text-muted);cursor:pointer" onclick="window.sl_navTo('alerts')">+${triggered.length - 3} more…</a></div>` : '';
       return `
         <div class="sl-alert-strip" role="alert">
           <div class="sl-alert-strip-icon">⚡</div>
           <div class="sl-alert-strip-body">
-            <div class="sl-alert-strip-title">${triggered.length} Alert${triggered.length > 1 ? 's' : ''} Active</div>
+            <div class="sl-alert-strip-title">${triggered.length} Limit Breach${triggered.length > 1 ? 'es' : ''}</div>
             ${items}${more}
           </div>
         </div>`;
