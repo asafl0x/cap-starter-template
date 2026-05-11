@@ -424,7 +424,6 @@ sap.ui.define([
       try {
         const info = await Api.systemInfo();
         const state = this._state;
-        state.setProperty('/destinationName',    info.destinationName || '—');
         const ok = info.status === 'connected';
         const clientLabel = info.sapClient ? ` Client ${info.sapClient}` : '';
         state.setProperty('/destinationName', `${info.destinationName || '—'}${clientLabel}`);

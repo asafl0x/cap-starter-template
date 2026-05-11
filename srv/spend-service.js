@@ -567,55 +567,56 @@ module.exports = class SpendService extends cds.ApplicationService {
   }
 
   async _topSuppliers(req) {
-    const { dateFrom, dateTo, dateField = 'CreationDate', filters = '{}', search = '' } = _fnParams(req);
+    const { dateFrom, dateTo, dateField = 'CreationDate', filters = '{}', search = '', top } = _fnParams(req);
     const extra = this._parseFilters(filters);
     const scope = await this._buildScopeFilter(req);
     const cacheKey = await this._cacheKey('topSuppliers', { dateFrom, dateTo, dateField, extra, search }, req);
 
-    const cached = kpiCache.get(cacheKey);
-    if (cached && !req.headers?.['x-spend-refresh']) return cached;
+    // Cache the full sorted list; apply top-N slice after (so cached result serves any top value)
+    let fullResult = kpiCache.get(cacheKey);
+    if (!fullResult || req.headers?.['x-spend-refresh']) {
+      const headerFilters = this._pickFilters(extra, ['CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'Supplier', 'PurchaseOrderType']);
+      const itemFilters   = this._pickFilters(extra, ['Plant', 'MaterialGroup', 'RequisitionerName']);
 
-    const headerFilters = this._pickFilters(extra, ['CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'Supplier', 'PurchaseOrderType']);
-    const itemFilters   = this._pickFilters(extra, ['Plant', 'MaterialGroup', 'RequisitionerName']);
+      const [allHeaders, allItems] = await Promise.all([
+        this._getRawHeaders(dateFrom, dateTo, dateField, scope, req),
+        this._getRawItems(req),
+      ]);
+      const searchedHeaders = this._applySearchInMemory(allHeaders, search, ['PurchaseOrder', 'Supplier', 'CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'PurchaseOrderType']);
+      const headers = this._applyRowFilters(searchedHeaders, headerFilters);
+      const poSet = new Set(headers.map(h => h.PurchaseOrder).filter(Boolean));
+      const itemsRaw = allItems.filter(i => poSet.has(i.PurchaseOrder));
+      const items = this._applyRowFilters(itemsRaw, itemFilters);
 
-    const [allHeaders, allItems] = await Promise.all([
-      this._getRawHeaders(dateFrom, dateTo, dateField, scope, req),
-      this._getRawItems(req),
-    ]);
-    const searchedHeaders = this._applySearchInMemory(allHeaders, search, ['PurchaseOrder', 'Supplier', 'CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'PurchaseOrderType']);
-    const headers = this._applyRowFilters(searchedHeaders, headerFilters);
-    const poSet = new Set(headers.map(h => h.PurchaseOrder).filter(Boolean));
-    const itemsRaw = allItems.filter(i => poSet.has(i.PurchaseOrder));
-    const items = this._applyRowFilters(itemsRaw, itemFilters);
+      const supNameMap = this._buildSupplierNameMap(headers);
+      const po2sup = new Map(headers.map(h => [h.PurchaseOrder, h.Supplier || '']));
+      const agg = new Map();
+      for (const it of items) {
+        const supplier = po2sup.get(it.PurchaseOrder);
+        if (!supplier) continue;
+        const cur = agg.get(supplier) || { supplier, netAmount: 0, pos: new Set(), currency: it.DocumentCurrency || 'EUR', leadSum: 0, leadCount: 0 };
+        cur.netAmount += Number(it.NetAmount || 0);
+        cur.pos.add(it.PurchaseOrder);
+        const ld = Number(it.PlannedDeliveryDurationInDays || 0);
+        if (ld > 0) { cur.leadSum += ld; cur.leadCount += 1; }
+        agg.set(supplier, cur);
+      }
 
-    const supNameMap = this._buildSupplierNameMap(headers);
-    const po2sup = new Map(headers.map(h => [h.PurchaseOrder, h.Supplier || '']));
-    const agg = new Map();
-    for (const it of items) {
-      const supplier = po2sup.get(it.PurchaseOrder);
-      if (!supplier) continue;
-      const cur = agg.get(supplier) || { supplier, netAmount: 0, pos: new Set(), currency: it.DocumentCurrency || 'EUR', leadSum: 0, leadCount: 0 };
-      cur.netAmount += Number(it.NetAmount || 0);
-      cur.pos.add(it.PurchaseOrder);
-      const ld = Number(it.PlannedDeliveryDurationInDays || 0);
-      if (ld > 0) { cur.leadSum += ld; cur.leadCount += 1; }
-      agg.set(supplier, cur);
+      const allRows = [...agg.values()].sort((a, b) => b.netAmount - a.netAmount);
+      const total = allRows.reduce((s, r) => s + r.netAmount, 0);
+      fullResult = allRows.map(r => ({
+        supplier: r.supplier,
+        supplierName: supNameMap.get(r.supplier) || r.supplier,
+        netAmount: r.netAmount,
+        poCount: r.pos.size,
+        sharePercent: total > 0 ? Math.round((r.netAmount / total) * 10000) / 100 : 0,
+        currency: extra.DocumentCurrency || r.currency || 'EUR',
+        avgLeadDays: r.leadCount > 0 ? Math.round(r.leadSum / r.leadCount) : null,
+      }));
+      kpiCache.set(cacheKey, fullResult);
     }
 
-    const rows = [...agg.values()].sort((a, b) => b.netAmount - a.netAmount);
-    const total = rows.reduce((s, r) => s + r.netAmount, 0);
-    const result = rows.map(r => ({
-      supplier: r.supplier,
-      supplierName: supNameMap.get(r.supplier) || r.supplier,
-      netAmount: r.netAmount,
-      poCount: r.pos.size,
-      sharePercent: total > 0 ? Math.round((r.netAmount / total) * 10000) / 100 : 0,
-      currency: extra.DocumentCurrency || r.currency || 'EUR',
-      avgLeadDays: r.leadCount > 0 ? Math.round(r.leadSum / r.leadCount) : null,
-    }));
-
-    kpiCache.set(cacheKey, result);
-    return result;
+    return top > 0 ? fullResult.slice(0, top) : fullResult;
   }
 
   async _exportPOItems(req) {
