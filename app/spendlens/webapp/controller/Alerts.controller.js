@@ -11,11 +11,12 @@ sap.ui.define([
   ];
 
   const METRICS = [
-    { key: 'totalNetAmount',      label: 'Total Spend'             },
-    { key: 'openPOValue',         label: 'Open PO Value'           },
-    { key: 'pendingReleaseValue', label: 'Pending Release Value'   },
-    { key: 'overduePOCount',      label: 'Overdue PO Count'        },
-    { key: 'pendingReleaseCount', label: 'Pending Release Count'   }
+    { key: 'totalNetAmount',          label: 'Total Spend'              },
+    { key: 'openPOValue',             label: 'Open PO Value'            },
+    { key: 'pendingReleaseValue',     label: 'Pending Release Value'    },
+    { key: 'outstandingInvoiceValue', label: 'GR/IR Exposure'           },
+    { key: 'overduePOCount',          label: 'Overdue PO Count'         },
+    { key: 'pendingReleaseCount',     label: 'Pending Release Count'    },
   ];
 
   return Controller.extend('spendlens.app.controller.Alerts', {
@@ -108,6 +109,10 @@ sap.ui.define([
               <input id="sl-al-email" class="sl-input" type="email" placeholder="you@company.com"/>
             </div>
             <div class="sl-field">
+              <label class="sl-label" for="sl-al-warnAt">Warn at (% of threshold, e.g. 80)</label>
+              <input id="sl-al-warnAt" class="sl-input" type="number" min="1" max="100" step="1" placeholder="80"/>
+            </div>
+            <div class="sl-field">
               <label class="sl-label" for="sl-al-interval">Auto-Refresh Interval (minutes, 0 = manual only)</label>
               <input id="sl-al-interval" class="sl-input" type="number" min="0" step="15" placeholder="0"/>
             </div>
@@ -152,8 +157,20 @@ sap.ui.define([
         return;
       }
       grid.innerHTML = alerts.map(a => {
-        const triggered = a.isTriggered;
-        const metaLabel = METRICS.find(m => m.key === a.metric)?.label || a.metric;
+        const triggered  = a.isTriggered;
+        const metaLabel  = METRICS.find(m => m.key === a.metric)?.label || a.metric;
+        const hasActual  = a.lastActualValue != null && Number(a.threshold) > 0;
+        const pct        = hasActual ? Math.min(150, (Number(a.lastActualValue) / Number(a.threshold)) * 100) : null;
+        const fillPct    = pct != null ? Math.min(100, pct).toFixed(1) : 0;
+        const warnAt     = a.warnAt ?? 80;
+        const fillCls    = pct != null ? (pct >= 100 ? 'sl-limit-exceeded' : pct >= warnAt ? 'sl-limit-warn' : 'sl-limit-ok') : 'sl-limit-ok';
+        const progressHtml = hasActual ? `
+          <div class="sl-kpi-limit" title="${pct.toFixed(0)}% of threshold">
+            <div class="sl-kpi-limit-bar">
+              <div class="sl-kpi-limit-fill ${fillCls}" style="width:${fillPct}%"></div>
+            </div>
+            <span class="sl-kpi-limit-pct">${Fmt.compact(a.lastActualValue, a.currency)} / ${Fmt.compact(a.threshold, a.currency)} (${pct.toFixed(0)}%)</span>
+          </div>` : '';
         return `
           <div class="sl-alert-card${triggered ? ' triggered' : ''}">
             <div class="sl-alert-card-header">
@@ -169,6 +186,7 @@ sap.ui.define([
               <div style="font-size:12px;color:var(--sl-text-muted)">Threshold</div>
               <div class="sl-alert-metric${triggered ? ' error' : ''}">${Fmt.compact(a.threshold, a.currency)}</div>
             </div>
+            ${progressHtml}
             <div style="font-size:12px;color:var(--sl-text-muted)">
               Last evaluated: ${a.lastEvaluated ? Fmt.date(a.lastEvaluated) : 'Never'}
               ${a.lastTriggered ? ` · Last triggered: ${Fmt.date(a.lastTriggered)}` : ''}
@@ -218,10 +236,11 @@ sap.ui.define([
     _showCreateDialog() {
       this._editingId = null;
       document.getElementById('sl-alert-dialog-title').textContent = 'New Alert';
-      ['sl-al-label','sl-al-dim','sl-al-dimval','sl-al-metric','sl-al-threshold','sl-al-currency','sl-al-email','sl-al-interval']
+      ['sl-al-label','sl-al-dim','sl-al-dimval','sl-al-metric','sl-al-threshold','sl-al-currency','sl-al-email','sl-al-warnAt','sl-al-interval']
         .forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
       document.getElementById('sl-al-dim').value    = '';
       document.getElementById('sl-al-metric').value = 'totalNetAmount';
+      document.getElementById('sl-al-warnAt').value = '80';
       document.getElementById('sl-alert-dialog').style.display = 'flex';
       document.getElementById('sl-al-label').focus();
     },
@@ -239,6 +258,7 @@ sap.ui.define([
         set('sl-al-threshold', a.threshold);
         set('sl-al-currency', a.currency || 'EUR');
         set('sl-al-email',    a.notifyEmail);
+        set('sl-al-warnAt',   a.warnAt ?? 80);
         set('sl-al-interval', a.refreshIntervalMinutes || 0);
       }
       document.getElementById('sl-alert-dialog').style.display = 'flex';
@@ -264,6 +284,8 @@ sap.ui.define([
 
       const intervalRaw = parseInt(document.getElementById('sl-al-interval')?.value || '0', 10) || 0;
       const refreshIntervalMinutes = intervalRaw > 0 ? Math.max(15, intervalRaw) : 0;
+      const warnAtRaw = parseInt(document.getElementById('sl-al-warnAt')?.value || '80', 10);
+      const warnAt = Math.max(1, Math.min(100, isNaN(warnAtRaw) ? 80 : warnAtRaw));
 
       const body = {
         label,
@@ -276,6 +298,7 @@ sap.ui.define([
         period:         'MTD',
         dateField:      'CreationDate',
         isActive:       true,
+        warnAt,
         refreshIntervalMinutes
       };
 

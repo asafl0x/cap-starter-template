@@ -129,6 +129,24 @@
 .sl-kpi-tile.kpi-error   .sl-kpi-value { color: var(--sl-error);   }
 .sl-kpi-tile.kpi-success .sl-kpi-value { color: var(--sl-success); }
 
+/* ── KPI limit / threshold indicator ────────────────────────────────────── */
+.sl-kpi-limit {
+  margin-top: 10px; display: flex; flex-direction: column; gap: 3px;
+}
+.sl-kpi-limit-bar {
+  height: 4px; border-radius: 2px; background: var(--sl-border);
+  overflow: hidden; width: 100%;
+}
+.sl-kpi-limit-fill {
+  height: 100%; border-radius: 2px; transition: width .3s ease;
+}
+.sl-limit-ok       { background: var(--sl-success); }
+.sl-limit-warn     { background: var(--sl-warning); }
+.sl-limit-exceeded { background: var(--sl-error);   }
+.sl-kpi-limit-pct {
+  font-size: 11px; color: var(--sl-text-muted);
+}
+
 /* ── Chart cards ─────────────────────────────────────────────────────────── */
 .sl-chart-grid {
   display: grid;

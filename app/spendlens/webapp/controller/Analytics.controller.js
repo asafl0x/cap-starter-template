@@ -32,9 +32,10 @@ sap.ui.define([
   return Controller.extend('spendlens.app.controller.Analytics', {
 
     onInit() {
-      this._chart = null;
-      this._data  = [];
-      this._activeDim = 'Supplier';
+      this._chart       = null;
+      this._data        = [];
+      this._limitAlerts = [];
+      this._activeDim   = 'Supplier';
       this._compareEnabled = false;
       this._loading = false;
       this._pendingRefresh = false;
@@ -60,7 +61,15 @@ sap.ui.define([
     async _onMatched() {
       await this._ensureDom();
       this._renderShell();
+      this._loadAlerts();
       this._load();
+    },
+
+    async _loadAlerts() {
+      try {
+        const res = await Api.getAlerts({ $filter: 'isActive eq true' });
+        this._limitAlerts = res?.value ?? res ?? [];
+      } catch { this._limitAlerts = []; }
     },
 
     _ensureDom() {
@@ -239,7 +248,8 @@ sap.ui.define([
         data: values,
         backgroundColor: CHART_PALETTE[0],
         borderRadius: 4,
-        borderSkipped: false
+        borderSkipped: false,
+        order: 1
       }];
 
       if (this._compareEnabled && priorRows.length) {
@@ -249,9 +259,34 @@ sap.ui.define([
           data: sorted.map(r => priorMap.get(r.dimensionValue) || 0),
           backgroundColor: CHART_PALETTE[1] + '99',
           borderRadius: 4,
-          borderSkipped: false
+          borderSkipped: false,
+          order: 2
         });
       }
+
+      // Reference lines: active limits for the current dimension
+      const seenThresholds = new Set();
+      (this._limitAlerts || []).forEach(a => {
+        if (a.dimension !== this._activeDim) return;
+        const key = `${a.metric}:${a.threshold}`;
+        if (seenThresholds.has(key)) return;
+        seenThresholds.add(key);
+        datasets.push({
+          type: 'line',
+          label: `${a.label || a.metric} limit: ${Fmt.compact(a.threshold, cur)}`,
+          data: sorted.map(() => Number(a.threshold)),
+          borderColor: '#BB0000',
+          backgroundColor: 'transparent',
+          borderDash: [5, 5],
+          borderWidth: 1.5,
+          pointRadius: 0,
+          fill: false,
+          tension: 0,
+          order: 0,
+        });
+      });
+
+      const showLegend = this._compareEnabled || seenThresholds.size > 0;
 
       this._chart = new Chart(canvas, {
         type: 'bar',
@@ -260,7 +295,7 @@ sap.ui.define([
           indexAxis: 'y',
           responsive: true, maintainAspectRatio: false,
           plugins: {
-            legend: { display: this._compareEnabled, position: 'top' },
+            legend: { display: showLegend, position: 'top', labels: { font: { size: 11 } } },
             tooltip: { callbacks: { label: ctx => ` ${Fmt.compact(ctx.raw, cur)}` } }
           },
           scales: {

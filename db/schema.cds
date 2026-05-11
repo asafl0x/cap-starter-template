@@ -49,6 +49,9 @@ entity SpendAlert : cuid, managed {
   lastTriggered  : DateTime;
   // Auto-refresh: 0 = manual only; minimum 15 when > 0
   refreshIntervalMinutes : Integer default 0;
+  // Visual limit indicator
+  warnAt          : Integer default 80;    // warn at % of threshold (1–100); 0 = off
+  lastActualValue : Decimal(18,2);         // last evaluated metric value (populated by EvaluateAlerts)
   // Notification
   notifyEmail    : String(200);
   // Who created (for basic/principal modes: SAP user ID; for service mode: AppUser.ID)

@@ -8,6 +8,16 @@ sap.ui.define([
 ], function (Controller, Api, Fmt, DateHelper, Lineage, ExportUtils) {
   'use strict';
 
+  // Maps alert metric key → tile key in the tiles array
+  const METRIC_TO_TILE = {
+    totalNetAmount:          'totalSpend',
+    openPOValue:             'openPO',
+    pendingReleaseValue:     'pendingRelease',
+    outstandingInvoiceValue: 'outstandingInvoice',
+    overduePOCount:          'overduePos',
+    pendingReleaseCount:     'pendingRelease',
+  };
+
   const CHART_PALETTE = [
     '#0064B0','#00A9E0','#7B2FA0','#E76500','#107E3E',
     '#BB0000','#2B6CB0','#D69E2E','#38A169','#805AD5'
@@ -159,6 +169,20 @@ sap.ui.define([
       el.setAttribute('data-sl-dashboard', '');
       el.__ctrl = this;
       this._lastParams = params;
+      this._alertData  = alertItems;
+
+      // Build limit map: tileKey → { threshold, warnAt, currency }
+      // Use the tightest (lowest) global limit per metric
+      const rawLimitMap = {};
+      (alertItems || []).forEach(a => {
+        if (!a.isActive || (a.dimension && a.dimensionValue)) return;
+        const tileKey = METRIC_TO_TILE[a.metric];
+        if (!tileKey) return;
+        const thr = Number(a.threshold);
+        if (!rawLimitMap[tileKey] || thr < rawLimitMap[tileKey].threshold) {
+          rawLimitMap[tileKey] = { threshold: thr, warnAt: a.warnAt ?? 80, currency: a.currency };
+        }
+      });
 
       // Show informative empty state when no POs found (e.g. date range outside available data)
       if (!kpi.totalPOCount && !kpi.totalNetAmount) {
@@ -213,14 +237,37 @@ sap.ui.define([
         const invertDelta = t.key === 'overduePos' || t.key === 'pendingRelease' || t.key === 'supplierConcentration';
         const delta = Fmt.deltaBadge(t.cur_raw, t.prior, invertDelta, t.deltaMode);
         const nav   = t.nav ? `onclick="window.sl_navTo('${t.nav}')" tabindex="0" role="button"` : '';
+
+        // Limit / threshold indicator
+        let limitHtml = '';
+        let effectiveCls = t.cls;
+        const lim = rawLimitMap[t.key];
+        if (lim && t.cur_raw != null && lim.threshold > 0) {
+          const pct     = Math.min(150, (t.cur_raw / lim.threshold) * 100);
+          const fillPct = Math.min(100, pct).toFixed(1);
+          const fillCls = pct >= 100 ? 'sl-limit-exceeded' : pct >= lim.warnAt ? 'sl-limit-warn' : 'sl-limit-ok';
+          // Override tile colour class when limit says worse
+          if (!effectiveCls || effectiveCls === '') {
+            effectiveCls = pct >= 100 ? 'kpi-error' : pct >= lim.warnAt ? 'kpi-warning' : '';
+          }
+          limitHtml = `
+            <div class="sl-kpi-limit" title="${pct.toFixed(0)}% of limit ${Fmt.compact(lim.threshold, lim.currency)}">
+              <div class="sl-kpi-limit-bar">
+                <div class="sl-kpi-limit-fill ${fillCls}" style="width:${fillPct}%"></div>
+              </div>
+              <span class="sl-kpi-limit-pct">${pct.toFixed(0)}% of limit</span>
+            </div>`;
+        }
+
         return `
-          <div class="sl-kpi-tile ${t.cls}" ${nav} aria-label="${t.label}: ${t.value}">
+          <div class="sl-kpi-tile ${effectiveCls}" ${nav} aria-label="${t.label}: ${t.value}">
             <div class="sl-kpi-label">${t.label}</div>
             <div class="sl-kpi-value">${t.value || '—'}</div>
             <div class="sl-kpi-meta">
               ${t.count ? `<span class="sl-kpi-count">${t.count}</span>` : ''}
               ${delta}
             </div>
+            ${limitHtml}
           </div>`;
       }).join('');
 
@@ -360,26 +407,46 @@ sap.ui.define([
       const labels = sorted.map(r => r.label || `${r.year}-${String(r.month).padStart(2,'0')}`);
       const values = sorted.map(r => Number(r.netAmount || 0));
 
+      // Collect global totalNetAmount limits as dashed reference lines
+      const limitLines = (this._alertData || [])
+        .filter(a => a.isActive && a.metric === 'totalNetAmount' && (!a.dimension || !a.dimensionValue))
+        .map(a => ({
+          label: `${a.label || 'Limit'}: ${Fmt.compact(a.threshold, a.currency)}`,
+          data:  sorted.map(() => Number(a.threshold)),
+          type:  'line',
+          borderColor: '#BB0000',
+          backgroundColor: 'transparent',
+          borderDash: [5, 5],
+          borderWidth: 1.5,
+          pointRadius: 0,
+          fill: false,
+          tension: 0,
+          order: 0,
+        }));
+
+      const datasets = [
+        {
+          label: `Net Spend (${cur})`,
+          data: values,
+          borderColor: CHART_PALETTE[0],
+          backgroundColor: CHART_PALETTE[0] + '18',
+          fill: true,
+          tension: 0.35,
+          pointRadius: values.length > 18 ? 0 : 3,
+          pointHoverRadius: 5,
+          borderWidth: 2,
+          order: 1,
+        },
+        ...limitLines
+      ];
+
       this._charts.trend = new Chart(canvas, {
         type: 'line',
-        data: {
-          labels,
-          datasets: [{
-            label: `Net Spend (${cur})`,
-            data: values,
-            borderColor: CHART_PALETTE[0],
-            backgroundColor: CHART_PALETTE[0] + '18',
-            fill: true,
-            tension: 0.35,
-            pointRadius: values.length > 18 ? 0 : 3,
-            pointHoverRadius: 5,
-            borderWidth: 2
-          }]
-        },
+        data: { labels, datasets },
         options: {
           responsive: true, maintainAspectRatio: false,
           plugins: {
-            legend: { display: false },
+            legend: { display: limitLines.length > 0, position: 'top', labels: { font: { size: 11 } } },
             tooltip: {
               callbacks: {
                 label: ctx => ` ${Fmt.compact(ctx.raw, cur)}`

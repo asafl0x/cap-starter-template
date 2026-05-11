@@ -101,9 +101,10 @@ module.exports = class AlertService extends cds.ApplicationService {
         const isNowTriggered = actual > Number(alert.threshold);
 
         await UPDATE('db.SpendAlert', alert.ID).with({
-          lastEvaluated: now,
-          isTriggered:   isNowTriggered,
-          lastTriggered: isNowTriggered ? now : alert.lastTriggered,
+          lastEvaluated:    now,
+          isTriggered:      isNowTriggered,
+          lastTriggered:    isNowTriggered ? now : alert.lastTriggered,
+          lastActualValue:  actual,
         });
 
         if (isNowTriggered) {
@@ -134,36 +135,26 @@ module.exports = class AlertService extends cds.ApplicationService {
 
   async _fetchMetricValue(alert, spendSvc) {
     const { dateFrom, dateTo } = this._periodDates(alert.period);
-    const filters = JSON.stringify({ [alert.dimension]: alert.dimensionValue });
+    const filters = (alert.dimension && alert.dimensionValue)
+      ? JSON.stringify({ [alert.dimension]: [alert.dimensionValue] })
+      : '';
 
-    switch (alert.metric) {
-      case 'NetAmount': {
-        const res = await spendSvc.send('KpiSummary', {
-          dateFrom, dateTo, dateField: alert.dateField, filters
-        });
-        return Number(res?.totalNetAmount || 0);
-      }
-      case 'OpenPOValue': {
-        const res = await spendSvc.send('KpiSummary', {
-          dateFrom, dateTo, dateField: alert.dateField, filters
-        });
-        return Number(res?.openPOValue || 0);
-      }
-      case 'PendingReleaseValue': {
-        const res = await spendSvc.send('KpiSummary', {
-          dateFrom, dateTo, dateField: alert.dateField, filters
-        });
-        return Number(res?.pendingReleaseValue || 0);
-      }
-      case 'OutstandingInvoiceValue': {
-        const res = await spendSvc.send('KpiSummary', {
-          dateFrom, dateTo, dateField: alert.dateField, filters
-        });
-        return Number(res?.outstandingInvoiceValue || 0);
-      }
-      default:
-        return 0;
-    }
+    // Map metric key → KpiSummary result field
+    const METRIC_FIELD = {
+      totalNetAmount:          'totalNetAmount',
+      openPOValue:             'openPOValue',
+      pendingReleaseValue:     'pendingReleaseValue',
+      outstandingInvoiceValue: 'outstandingInvoiceValue',
+      overduePOCount:          'overduePOCount',
+      pendingReleaseCount:     'pendingReleaseCount',
+    };
+    const field = METRIC_FIELD[alert.metric];
+    if (!field) return 0;
+
+    const res = await spendSvc.send('KpiSummary', {
+      dateFrom, dateTo, dateField: alert.dateField || 'CreationDate', filters
+    });
+    return Number(res?.[field] || 0);
   }
 
   // ─── Dismiss ────────────────────────────────────────────────────────────────
