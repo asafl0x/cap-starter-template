@@ -241,20 +241,6 @@ module.exports = class SpendService extends cds.ApplicationService {
     return rows.filter(r => fields.some(f => String(r[f] || '').toLowerCase().includes(s)));
   }
 
-  // ─── $apply query builder ──────────────────────────────────────────────────
-
-  /**
-   * Build an OData v4 $apply expression for groupby + aggregate.
-   * Example: groupby((CompanyCode),aggregate(NetAmount with sum as totalNet,PurchaseOrder with countdistinct as poCount))
-   */
-  _buildApply({ groupBy = [], aggregations = [] }) {
-    const grp  = groupBy.join(',');
-    const aggs = aggregations.map(a => `${a.field} with ${a.func} as ${a.alias}`).join(',');
-    if (grp && aggs) return `groupby((${grp}),aggregate(${aggs}))`;
-    if (aggs)        return `aggregate(${aggs})`;
-    return '';
-  }
-
   /** Convert date range + optional extra filters to OData $filter string. */
   _buildFilter({ dateFrom, dateTo, dateField = 'CreationDate', extraFilters = {}, scopeFilter = null }) {
     const parts = [];
