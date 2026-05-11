@@ -500,6 +500,7 @@ sap.ui.define([
       if (!rows || !rows.length) return '<div class="sl-empty" style="padding:24px"><div class="sl-empty-icon">📋</div><div class="sl-empty-title">No POs found</div></div>';
       const rowsHtml = rows.map(r => {
         const badge = Fmt.poStatusBadge({
+          PurchasingProcessingStatus:     r.PurchasingProcessingStatus,
           ReleaseIsNotCompleted:          r.ReleaseIsNotCompleted,
           IsCompletelyDelivered:          r._isCompletelyDelivered,
           IsFinallyInvoiced:              r._isFinallyInvoiced,

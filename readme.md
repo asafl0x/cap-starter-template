@@ -552,7 +552,7 @@ All caches are in-process memory — lost on restart or redeployment. Bypass wit
 ## Running Tests
 
 ```bash
-npm test                                           # All unit tests (~69)
+npm test                                           # All unit tests (342+)
 npx jest test/spend-service-filters.test.js        # Filter/aggregation logic
 npx jest test/date-helper.test.js                  # Date preset resolution
 npx jest test/filter-utils.test.js                 # Frontend filter utilities
