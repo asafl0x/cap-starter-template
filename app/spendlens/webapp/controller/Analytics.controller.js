@@ -391,7 +391,7 @@ sap.ui.define([
       const canvas = document.getElementById('sl-ana-chart');
       if (this._chart) { try { this._chart.destroy(); } catch {} this._chart = null; }
 
-      // Clear the detail table (not applicable in trend mode)
+      // Trend mode: table shows totals by group instead of period rows
       const tableEl = document.getElementById('sl-ana-table');
       if (tableEl) tableEl.innerHTML = '';
 
@@ -461,6 +461,31 @@ sap.ui.define([
           }
         }
       });
+
+      // Summary table — all groups by total spend descending
+      if (tableEl) {
+        const allGroups = [...groups.entries()].sort(([, a], [, b]) => b.total - a.total);
+        const grandTotal = allGroups.reduce((s, [, g]) => s + g.total, 0);
+        const dimLabelStr = DIMENSIONS.find(d => d.key === this._activeDim)?.label || this._activeDim;
+        const rowsHtml = allGroups.map(([key, g], i) => {
+          const share = grandTotal > 0 ? ((g.total / grandTotal) * 100).toFixed(1) : '0.0';
+          const labelHtml = dimLabelHtml(this._activeDim, { dimensionValue: key, dimensionLabel: key });
+          const navAttr = `class="sl-row-link" onclick="window.sl_navTo('pomonitor?dim=${encodeURIComponent(this._activeDim)}&val=${encodeURIComponent(key)}')" title="Filter PO Monitor"`;
+          return `<tr ${navAttr}>
+            <td style="width:36px;color:var(--sl-text-muted);font-size:12px">${i + 1}</td>
+            <td><strong>${labelHtml}</strong></td>
+            <td class="sl-amount">${Fmt.compact(g.total, cur)}</td>
+            <td style="font-size:12px;color:var(--sl-text-muted)">${share} %</td>
+          </tr>`;
+        }).join('');
+        tableEl.innerHTML = `
+          <div class="sl-table-wrap" style="border:none">
+            <table class="sl-table" aria-label="Trend totals by ${dimLabelStr}">
+              <thead><tr><th>#</th><th>${dimLabelStr}</th><th>Total Spend</th><th>Share</th></tr></thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>`;
+      }
     },
 
     // ── Table ─────────────────────────────────────────────────────────────────

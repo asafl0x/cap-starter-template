@@ -367,4 +367,21 @@ describe('filterRows', () => {
   test('search returning no matches gives empty array', () => {
     expect(filterRows(extRows, 'all', 'nonexistent-xyz')).toHaveLength(0);
   });
+
+  test('search matches _requestors', () => {
+    const withReq = [
+      { ...extRows[0], _requestors: 'alice.jones' },
+      { ...extRows[1], _requestors: 'bob.smith' },
+    ];
+    const result = filterRows(withReq, 'all', 'alice');
+    expect(result).toHaveLength(1);
+    expect(result[0].PurchaseOrder).toBe('PO10');
+  });
+
+  test('search matches _requestors case-insensitively', () => {
+    const withReq = [
+      { ...extRows[0], _requestors: 'Alice.Jones' },
+    ];
+    expect(filterRows(withReq, 'all', 'ALICE.JONES')).toHaveLength(1);
+  });
 });

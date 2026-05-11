@@ -4,8 +4,9 @@ sap.ui.define([
   'spendlens/app/lib/Formatters',
   'spendlens/app/lib/DateHelper',
   'spendlens/app/lib/DataLineage',
-  'spendlens/app/lib/ExportUtils'
-], function (Controller, Api, Fmt, DateHelper, Lineage, ExportUtils) {
+  'spendlens/app/lib/ExportUtils',
+  'spendlens/app/lib/Labels'
+], function (Controller, Api, Fmt, DateHelper, Lineage, ExportUtils, Labels) {
   'use strict';
 
   // Maps alert metric key → tile key — derived from TILE_ALERT_META (defined below)
@@ -728,15 +729,21 @@ sap.ui.define([
       const maxAmt = Number(rows[0]?.netAmount || 1);
       const dimLabel = TOP_DIMS.find(d => d.key === this._dashTopDim)?.label || this._dashTopDim;
       const dim = this._dashTopDim;
+      const ORG_UNIT_DIMS = new Set(['CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'Plant']);
       const rowsHtml = rows.map((r, i) => {
         const share = total > 0 ? ((Number(r.netAmount) / total) * 100).toFixed(1) : '0.0';
         const bar   = Math.min(100, (Number(r.netAmount) / maxAmt) * 100).toFixed(1);
         const nav   = dim === 'Supplier'
           ? `class="sl-row-link" onclick="window.sl_navTo('suppliers?supplierId=${encodeURIComponent(r.dimensionValue || '')}')" title="View in Suppliers"`
           : `class="sl-row-link" onclick="window.sl_navTo('pomonitor?dim=${encodeURIComponent(dim)}&val=${encodeURIComponent(r.dimensionValue || '')}')" title="Filter PO Monitor by this ${dimLabel}"`;
+        const cellHtml = dim === 'Supplier'
+          ? (r.dimensionLabel || r.dimensionValue || '—')
+          : ORG_UNIT_DIMS.has(dim)
+            ? Labels.displayHtml(dim, r.dimensionValue)
+            : (r.dimensionValue || '—');
         return `<tr ${nav}>
           <td style="width:36px;color:var(--sl-text-muted);font-size:12px">${i + 1}</td>
-          <td><strong>${r.dimensionLabel || r.dimensionValue || '—'}</strong></td>
+          <td><strong>${cellHtml}</strong></td>
           <td class="sl-amount">${Fmt.compact(r.netAmount, cur)}</td>
           <td style="min-width:100px">
             <div style="display:flex;align-items:center;gap:8px">

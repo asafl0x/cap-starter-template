@@ -300,9 +300,10 @@ sap.ui.define([
       const rowsHtml = pageRows.map(r => `
         <tr class="sl-po-row" title="Click to view line items"
           onclick="document.querySelector('[data-sl-po]').__ctrl._onRowClick(event,'${r.PurchaseOrder}')">
-          <td title="Description: ${r._description || 'none'}">
+          <td title="Description: ${r._description || 'none'}${r._requestors ? ' | Requestor: ' + r._requestors : ''}">
             <strong>${r.PurchaseOrder}</strong>
             ${r._description ? `<div class="sl-po-desc">${r._description}</div>` : ''}
+            ${r._requestors && r._requestors !== r.CreatedByUser ? `<div class="sl-po-desc" style="font-size:10px">↩ ${r._requestors}</div>` : ''}
           </td>
           <td class="sl-po-link-cell" onclick="event.stopPropagation()">${DeepLinks.poLinkIconSync(r.PurchaseOrder)}</td>
           <td>${Fmt.date(r.PurchaseOrderDate || r.CreationDate)}</td>
@@ -574,7 +575,7 @@ sap.ui.define([
           meta.push(`${Fmt.number(item.OrderQuantity, 3).replace(/\.?0+$/, '')} ${item.BaseUnit || ''}`);
         if (item.NetPriceAmount != null)
           meta.push(`${Fmt.compact(item.NetPriceAmount, item.DocumentCurrency)}/${item.BaseUnit || 'unit'}`);
-        if (item.Plant)        meta.push(`Plant ${item.Plant}`);
+        if (item.Plant)        meta.push(`Plant ${Labels.display('Plant', item.Plant)}`);
         if (item.MaterialGroup) meta.push(`MatGr ${item.MaterialGroup}`);
         if (item.AccountAssignmentCategory) {
           const cls = Labels.classifySpend(item.AccountAssignmentCategory);

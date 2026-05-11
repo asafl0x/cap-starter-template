@@ -910,7 +910,7 @@ module.exports = class SpendService extends cds.ApplicationService {
           netAmount: 0, isFinallyInvoiced: true, isCompletelyDelivered: true,
           isOrderAcknRqd: false, invoiceIsExpected: false,
           grlcDate: '', plants: new Set(), materialGroups: new Set(),
-          firstItemText: '', currency: ''
+          requestors: new Set(), firstItemText: '', currency: ''
         });
       }
       const a = aggMap.get(po);
@@ -921,6 +921,7 @@ module.exports = class SpendService extends cds.ApplicationService {
       if (item.InvoiceIsExpected)      a.invoiceIsExpected     = true;
       if (item.Plant)                  a.plants.add(item.Plant);
       if (item.MaterialGroup)          a.materialGroups.add(item.MaterialGroup);
+      if (item.RequisitionerName)      a.requestors.add(item.RequisitionerName);
       if (!a.currency && item.DocumentCurrency) a.currency = item.DocumentCurrency;
       if (!a.firstItemText && item.PurchaseOrderItemText) a.firstItemText = item.PurchaseOrderItemText;
       const grDate = this._toIsoDate(item.GoodsReceiptLatestCreationDate);
@@ -931,7 +932,7 @@ module.exports = class SpendService extends cds.ApplicationService {
       const a   = aggMap.get(h.PurchaseOrder) || {
         netAmount: 0, isFinallyInvoiced: false, isCompletelyDelivered: false,
         isOrderAcknRqd: false, invoiceIsExpected: false,
-        grlcDate: '', plants: new Set(), materialGroups: new Set(), firstItemText: '', currency: ''
+        grlcDate: '', plants: new Set(), materialGroups: new Set(), requestors: new Set(), firstItemText: '', currency: ''
       };
       const cur = h.DocumentCurrency || a.currency;
       const grlcDate = a.grlcDate;
@@ -965,6 +966,7 @@ module.exports = class SpendService extends cds.ApplicationService {
         _isOverdue:                 !!(grlcDate && grlcDate < today && !a.isCompletelyDelivered),
         _plants:                    [...a.plants].join(', '),
         _materialGroups:            [...a.materialGroups].join(', '),
+        _requestors:                [...a.requestors].join(', '),
         _description:               a.firstItemText
       };
     });

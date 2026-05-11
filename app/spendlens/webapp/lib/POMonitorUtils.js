@@ -119,7 +119,8 @@
         (r.PurchasingOrganization || '').toLowerCase().includes(q) ||
         (r._plants                || '').toLowerCase().includes(q) ||
         (r._materialGroups        || '').toLowerCase().includes(q) ||
-        (r.CreatedByUser          || '').toLowerCase().includes(q)
+        (r.CreatedByUser          || '').toLowerCase().includes(q) ||
+        (r._requestors            || '').toLowerCase().includes(q)
       );
     }
     return filtered;
