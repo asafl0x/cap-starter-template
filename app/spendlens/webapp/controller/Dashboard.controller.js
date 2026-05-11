@@ -547,7 +547,14 @@ sap.ui.define([
             legend: { display: limitLines.length > 0, position: 'top', labels: { font: { size: 11 } } },
             tooltip: {
               callbacks: {
-                label: ctx => ` ${Fmt.compact(ctx.raw, cur)}`
+                label: ctx => {
+                  if (ctx.datasetIndex !== 0) return ` ${Fmt.compact(ctx.raw, cur)}`;
+                  const prev = ctx.dataIndex > 0 ? values[ctx.dataIndex - 1] : null;
+                  const delta = prev != null && prev > 0
+                    ? ` (${ctx.raw >= prev ? '+' : ''}${(((ctx.raw - prev) / prev) * 100).toFixed(1)}% MoM)`
+                    : '';
+                  return ` ${Fmt.compact(ctx.raw, cur)}${delta}`;
+                }
               }
             }
           },
