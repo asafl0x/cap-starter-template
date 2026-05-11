@@ -324,12 +324,13 @@
 /* ── KPI tile alert button ───────────────────────────────────────────────── */
 .sl-kpi-alert-btn {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 18px; height: 18px; border: none; background: none;
-  cursor: pointer; font-size: 11px; opacity: 0.25;
-  border-radius: 3px; vertical-align: middle; margin-left: 4px;
-  padding: 0; line-height: 1; transition: opacity var(--sl-transition), background var(--sl-transition);
+  width: 20px; height: 20px; border: none; background: none;
+  cursor: pointer; font-size: 13px; opacity: 0.45;
+  border-radius: 4px; vertical-align: middle; margin-left: 6px;
+  padding: 0; line-height: 1; transition: opacity var(--sl-transition), background var(--sl-transition), color var(--sl-transition);
 }
-.sl-kpi-alert-btn:hover { opacity: 1; background: var(--sl-neutral-bg); }
+.sl-kpi-tile:hover .sl-kpi-alert-btn { opacity: 0.75; }
+.sl-kpi-alert-btn:hover { opacity: 1 !important; background: var(--sl-neutral-bg); }
 .sl-kpi-alert-btn.active { opacity: 1; color: var(--sl-warning); }
 .sl-kpi-alert-btn:focus-visible { outline: 2.5px solid var(--sl-brand); outline-offset: 2px; }
 

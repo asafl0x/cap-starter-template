@@ -8,15 +8,8 @@ sap.ui.define([
 ], function (Controller, Api, Fmt, DateHelper, Lineage, ExportUtils) {
   'use strict';
 
-  // Maps alert metric key → tile key in the tiles array
-  const METRIC_TO_TILE = {
-    totalNetAmount:          'totalSpend',
-    openPOValue:             'openPO',
-    pendingReleaseValue:     'pendingRelease',
-    outstandingInvoiceValue: 'outstandingInvoice',
-    overduePOCount:          'overduePos',
-    pendingReleaseCount:     'pendingRelease',
-  };
+  // Maps alert metric key → tile key — derived from TILE_ALERT_META (defined below)
+  // Built lazily after TILE_ALERT_META is defined; see bottom of this closure.
 
   // Metadata for each KPI tile's alert configuration
   const TILE_ALERT_META = {
@@ -36,6 +29,10 @@ sap.ui.define([
     capex:              { metric: 'capexAmount',             unit: 'currency', label: 'CapEx Spend' },
     opex:               { metric: 'opexAmount',              unit: 'currency', label: 'OpEx Spend' },
   };
+
+  // Reverse map: metric key → tile key
+  const METRIC_TO_TILE = {};
+  Object.entries(TILE_ALERT_META).forEach(([tileKey, meta]) => { if (meta) METRIC_TO_TILE[meta.metric] = tileKey; });
 
   const CHART_PALETTE = [
     '#0064B0','#00A9E0','#7B2FA0','#E76500','#107E3E',
@@ -191,16 +188,24 @@ sap.ui.define([
       this._alertData  = alertItems;
       this._kpiData    = kpi;
 
-      // Build limit map: tileKey → { threshold, warnAt, currency }
-      // Use the tightest (lowest) global limit per metric
+      // Build limit map: tileKey → { threshold, thresholdLower, warnAt, currency, unit }
       const rawLimitMap = {};
       (alertItems || []).forEach(a => {
         if (!a.isActive || (a.dimension && a.dimensionValue)) return;
         const tileKey = METRIC_TO_TILE[a.metric];
         if (!tileKey) return;
-        const thr = Number(a.threshold);
-        if (!rawLimitMap[tileKey] || thr < rawLimitMap[tileKey].threshold) {
-          rawLimitMap[tileKey] = { threshold: thr, warnAt: a.warnAt ?? 80, currency: a.currency };
+        const unit = TILE_ALERT_META[tileKey]?.unit || 'currency';
+        const existing = rawLimitMap[tileKey];
+        const thr = a.threshold != null ? Number(a.threshold) : null;
+        // keep the lowest upper threshold (tightest), and any lower threshold
+        if (!existing || (thr != null && (existing.threshold == null || thr < existing.threshold))) {
+          rawLimitMap[tileKey] = {
+            threshold:      thr,
+            thresholdLower: a.thresholdLower != null ? Number(a.thresholdLower) : null,
+            warnAt:         a.warnAt ?? 80,
+            currency:       a.currency || '',
+            unit,
+          };
         }
       });
 
@@ -262,21 +267,36 @@ sap.ui.define([
         let limitHtml = '';
         let effectiveCls = t.cls;
         const lim = rawLimitMap[t.key];
-        if (lim && t.cur_raw != null && lim.threshold > 0) {
-          const pct     = Math.min(150, (t.cur_raw / lim.threshold) * 100);
-          const fillPct = Math.min(100, pct).toFixed(1);
-          const fillCls = pct >= 100 ? 'sl-limit-exceeded' : pct >= lim.warnAt ? 'sl-limit-warn' : 'sl-limit-ok';
-          // Override tile colour class when limit says worse
-          if (!effectiveCls || effectiveCls === '') {
-            effectiveCls = pct >= 100 ? 'kpi-error' : pct >= lim.warnAt ? 'kpi-warning' : '';
+        if (lim && t.cur_raw != null) {
+          const fmtLim = v => {
+            if (v == null) return '—';
+            if (lim.unit === 'percent') return `${Number(v).toFixed(1)} %`;
+            if (lim.unit === 'count')   return Fmt.number(v);
+            return Fmt.compact(v, lim.currency);
+          };
+          const parts = [];
+          if (lim.threshold != null && lim.threshold > 0) {
+            const pct     = Math.min(150, (t.cur_raw / lim.threshold) * 100);
+            const fillPct = Math.min(100, pct).toFixed(1);
+            const fillCls = pct >= 100 ? 'sl-limit-exceeded' : pct >= lim.warnAt ? 'sl-limit-warn' : 'sl-limit-ok';
+            if (!effectiveCls || effectiveCls === '') {
+              effectiveCls = pct >= 100 ? 'kpi-error' : pct >= lim.warnAt ? 'kpi-warning' : '';
+            }
+            parts.push(`
+              <div class="sl-kpi-limit" title="${pct.toFixed(0)}% of upper limit ${fmtLim(lim.threshold)}">
+                <div class="sl-kpi-limit-bar">
+                  <div class="sl-kpi-limit-fill ${fillCls}" style="width:${fillPct}%"></div>
+                </div>
+                <span class="sl-kpi-limit-pct">${pct.toFixed(0)}% of max ${fmtLim(lim.threshold)}</span>
+              </div>`);
           }
-          limitHtml = `
-            <div class="sl-kpi-limit" title="${pct.toFixed(0)}% of limit ${Fmt.compact(lim.threshold, lim.currency)}">
-              <div class="sl-kpi-limit-bar">
-                <div class="sl-kpi-limit-fill ${fillCls}" style="width:${fillPct}%"></div>
-              </div>
-              <span class="sl-kpi-limit-pct">${pct.toFixed(0)}% of limit</span>
-            </div>`;
+          if (lim.thresholdLower != null) {
+            const belowLower = t.cur_raw < lim.thresholdLower;
+            if (belowLower && (!effectiveCls || effectiveCls === '')) effectiveCls = 'kpi-error';
+            parts.push(`<span class="sl-kpi-limit-pct" style="${belowLower ? 'color:var(--sl-error)' : ''}">
+              ${belowLower ? '⚠ ' : ''}Min: ${fmtLim(lim.thresholdLower)}</span>`);
+          }
+          if (parts.length) limitHtml = parts.join('');
         }
 
         const alertMeta = TILE_ALERT_META[t.key];
@@ -375,12 +395,24 @@ sap.ui.define([
       return `${f} – ${t}`;
     },
 
+    _fmtAlertValue(val, metric, currency) {
+      if (val == null) return '—';
+      const unit = TILE_ALERT_META[METRIC_TO_TILE[metric]]?.unit || 'currency';
+      if (unit === 'percent') return `${Number(val).toFixed(1)} %`;
+      if (unit === 'count')   return Fmt.number(val);
+      return Fmt.compact(val, currency || '');
+    },
+
     _renderAlertsStrip(alertItems) {
       const triggered = (alertItems || []).filter(a => a.isTriggered);
       if (!triggered.length) return '';
-      const items = triggered.slice(0, 3).map(a =>
-        `<div class="sl-alert-item">⚡ <strong>${a.label || a.metric}</strong>: ${Fmt.compact(a.lastActualValue, a.currency)} vs limit ${Fmt.compact(a.threshold, a.currency)}</div>`
-      ).join('');
+      const items = triggered.slice(0, 3).map(a => {
+        const actual    = this._fmtAlertValue(a.lastActualValue, a.metric, a.currency);
+        const threshold = a.threshold != null ? this._fmtAlertValue(a.threshold, a.metric, a.currency) : null;
+        const lower     = a.thresholdLower != null ? this._fmtAlertValue(a.thresholdLower, a.metric, a.currency) : null;
+        const limitStr  = threshold ? `upper ${threshold}` : lower ? `lower ${lower}` : '—';
+        return `<div class="sl-alert-item">⚡ <strong>${a.label || a.metric}</strong>: ${actual} (limit: ${limitStr})</div>`;
+      }).join('');
       const more = triggered.length > 3 ? `<div class="sl-alert-item"><a style="color:var(--sl-text-muted);cursor:pointer" onclick="window.sl_navTo('alerts')">+${triggered.length - 3} more…</a></div>` : '';
       return `
         <div class="sl-alert-strip" role="alert">
@@ -743,7 +775,7 @@ sap.ui.define([
         warnAt:    80,
         dimension: null,
         dimensionValue: null,
-        currency:  this._kpiData?.currency || '',
+        currency:  meta?.unit === 'currency' ? (this._kpiData?.currency || '') : '',
       };
       try {
         if (existingId) {
