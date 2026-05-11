@@ -304,19 +304,20 @@ sap.ui.define([
           onclick="document.querySelector('[data-sl-po]').__ctrl._onSortClick('${field}')">${label}${arrow}</th>`;
       }
 
+      const esc = s => this._esc(s);
       const rowsHtml = pageRows.map(r => `
         <tr class="sl-po-row" title="Click to view line items"
           onclick="document.querySelector('[data-sl-po]').__ctrl._onRowClick(event,'${r.PurchaseOrder}')">
-          <td title="Description: ${r._description || 'none'}${r._requestors ? ' | Requestor: ' + r._requestors : ''}">
+          <td title="Description: ${esc(r._description || 'none')}${r._requestors ? ' | Requestor: ' + esc(r._requestors) : ''}">
             <strong>${r.PurchaseOrder}</strong>
-            ${r._description ? `<div class="sl-po-desc">${r._description}</div>` : ''}
-            ${r._requestors && r._requestors !== r.CreatedByUser ? `<div class="sl-po-desc" style="font-size:10px">↩ ${r._requestors}</div>` : ''}
+            ${r._description ? `<div class="sl-po-desc">${esc(r._description)}</div>` : ''}
+            ${r._requestors && r._requestors !== r.CreatedByUser ? `<div class="sl-po-desc" style="font-size:10px">↩ ${esc(r._requestors)}</div>` : ''}
           </td>
           <td class="sl-po-link-cell" onclick="event.stopPropagation()">${DeepLinks.poLinkIconSync(r.PurchaseOrder)}</td>
           <td>${Fmt.date(r.PurchaseOrderDate || r.CreationDate)}</td>
-          <td title="${r.Supplier}" onclick="event.stopPropagation()">
-            ${r.Supplier ? `<span class="sl-sup-link" onclick="window.sl_navTo('suppliers?supplierId=${encodeURIComponent(r.Supplier)}')" title="View ${r._supplierName || r.Supplier} in Suppliers" style="cursor:pointer;color:var(--sl-brand)">
-              ${r._supplierName ? `<span style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px">${r._supplierName}</span><span style="font-size:10px;color:var(--sl-text-muted)">${r.Supplier}</span>` : r.Supplier}
+          <td title="${esc(r.Supplier)}" onclick="event.stopPropagation()">
+            ${r.Supplier ? `<span class="sl-sup-link" onclick="window.sl_navTo('suppliers?supplierId=${encodeURIComponent(r.Supplier)}')" title="View ${esc(r._supplierName || r.Supplier)} in Suppliers" style="cursor:pointer;color:var(--sl-brand)">
+              ${r._supplierName ? `<span style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px">${esc(r._supplierName)}</span><span style="font-size:10px;color:var(--sl-text-muted)">${esc(r.Supplier)}</span>` : esc(r.Supplier)}
             </span>` : '—'}
           </td>
           <td>${Labels.display('CompanyCode', r.CompanyCode)}</td>
@@ -468,6 +469,7 @@ sap.ui.define([
 
     _renderDetailHeader(poNumber, row) {
       const badge = row?._badge || { cls: 'sl-badge-neutral', text: 'Unknown' };
+      const esc = s => this._esc(s);
       return `
         <div class="sl-po-detail-hdr">
           <div style="flex:1;min-width:0">
@@ -477,7 +479,7 @@ sap.ui.define([
               <span class="sl-badge ${badge.cls}">${badge.text}</span>
             </div>
             <div style="margin-top:4px;font-size:13px;color:var(--sl-text-muted)">
-              ${row?._supplierName || row?.Supplier || '—'} · ${Fmt.date(row?.PurchaseOrderDate)} · ${row?._currency || ''}
+              ${esc(row?._supplierName || row?.Supplier || '—')} · ${Fmt.date(row?.PurchaseOrderDate)} · ${esc(row?._currency || '')}
             </div>
           </div>
           <button class="sl-po-detail-close" aria-label="Close detail panel"
@@ -524,6 +526,8 @@ sap.ui.define([
     },
 
     _renderDetailBody(row, items, accts) {
+      const esc = s => this._esc(s);
+
       // Account assignments by item number
       const acctMap = {};
       for (const a of accts) {
@@ -538,7 +542,7 @@ sap.ui.define([
           addr.StreetName,
           [addr.PostalCode, addr.CityName].filter(Boolean).join(' '),
           addr.Country
-        ].filter(Boolean).join(', ');
+        ].filter(Boolean).map(esc).join(', ');
         return parts ? `<div class="sl-po-detail-addr">${parts}</div>` : '';
       })() : '';
 
@@ -562,7 +566,7 @@ sap.ui.define([
             <div class="sl-po-detail-kv"><span>PO Type</span><strong>${row?.PurchaseOrderType || '—'}</strong></div>
             <div class="sl-po-detail-kv"><span>GR Deadline</span><strong>${row?._grlcDate ? Fmt.date(row._grlcDate) : '—'}</strong></div>
             <div class="sl-po-detail-kv"><span>Cash Discount</span><strong>${discount}</strong></div>
-            <div class="sl-po-detail-kv"><span>Created By</span><strong>${row?.CreatedByUser || '—'}</strong></div>
+            <div class="sl-po-detail-kv"><span>Created By</span><strong>${esc(row?.CreatedByUser || '—')}</strong></div>
             <div class="sl-po-detail-kv"><span>Created</span><strong>${Fmt.date(row?.CreationDate)}</strong></div>
             ${downPayment ? `<div class="sl-po-detail-kv" style="grid-column:span 2"><span>Down Payment</span><strong>${downPayment}</strong></div>` : ''}
           </div>
@@ -608,10 +612,10 @@ sap.ui.define([
           <div class="sl-po-item-card">
             <div class="sl-po-item-row">
               <span class="sl-po-item-num">${item.PurchaseOrderItem}</span>
-              <span class="sl-po-item-text">${item.PurchaseOrderItemText || item.Material || '—'}</span>
+              <span class="sl-po-item-text">${esc(item.PurchaseOrderItemText || item.Material || '—')}</span>
               <span class="sl-po-item-amount">${Fmt.compact(item.NetAmount, item.DocumentCurrency)}</span>
             </div>
-            ${item.Material && item.PurchaseOrderItemText ? `<div class="sl-po-item-mat">${item.Material}</div>` : ''}
+            ${item.Material && item.PurchaseOrderItemText ? `<div class="sl-po-item-mat">${esc(item.Material)}</div>` : ''}
             ${meta.length ? `<div class="sl-po-item-meta">${meta.join(' · ')}</div>` : ''}
             ${flags.length ? `<div class="sl-po-item-flags">${flags.join('')}</div>` : ''}
             ${acctChips.length ? `<div class="sl-po-item-acct">${acctChips.map(c => `<span class="sl-acct-chip">${c}</span>`).join('')}</div>` : ''}
@@ -632,6 +636,10 @@ sap.ui.define([
     },
 
     // ── Export ────────────────────────────────────────────────────────────────
+
+    _esc(s) {
+      return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    },
 
     async _export() {
       const s = this._state();
