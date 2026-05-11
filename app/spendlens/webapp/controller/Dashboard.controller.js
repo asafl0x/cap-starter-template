@@ -312,12 +312,14 @@ sap.ui.define([
         const alertMeta = TILE_ALERT_META[t.key];
         const hasAlert  = alertMeta && (alertItems || []).some(a => a.metric === alertMeta.metric && !a.dimension);
         const alertBtn  = alertMeta ? `<button class="sl-kpi-alert-btn${hasAlert ? ' active' : ''}"
-            title="${hasAlert ? 'Edit alert' : 'Set alert'} for ${t.label}"
-            onclick="event.stopPropagation();document.querySelector('[data-sl-dashboard]').__ctrl._showTileAlert('${t.key}')">🔔</button>` : '';
+            title="${hasAlert ? 'Edit spend limit' : 'Set spend limit'} for ${t.label}"
+            onclick="event.stopPropagation();document.querySelector('[data-sl-dashboard]').__ctrl._showTileAlert('${t.key}')"
+            >${hasAlert ? '🔔 Limit set' : '🔔 Alert'}</button>` : '';
 
         return `
           <div class="sl-kpi-tile ${effectiveCls}" ${nav} aria-label="${t.label}: ${t.value}">
-            <div class="sl-kpi-label">${t.label}${alertBtn}</div>
+            ${alertBtn}
+            <div class="sl-kpi-label">${t.label}</div>
             <div class="sl-kpi-value">${t.value || '—'}</div>
             <div class="sl-kpi-meta">
               ${t.count ? `<span class="sl-kpi-count">${t.count}</span>` : ''}

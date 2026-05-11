@@ -98,7 +98,7 @@
 }
 .sl-kpi-tile {
   background: var(--sl-surface); border: 1px solid var(--sl-border);
-  border-radius: var(--sl-radius); padding: 20px;
+  border-radius: var(--sl-radius); padding: 20px; position: relative;
   box-shadow: var(--sl-shadow); transition: box-shadow var(--sl-transition);
   cursor: pointer; min-width: 0;
 }
@@ -107,6 +107,7 @@
 .sl-kpi-label {
   font-size: 12px; font-weight: 500; color: var(--sl-text-muted);
   text-transform: uppercase; letter-spacing: .06em; margin-bottom: 8px;
+  padding-right: 88px;
 }
 .sl-kpi-value {
   font-size: 28px; font-weight: 700; color: var(--sl-text);
@@ -323,15 +324,22 @@
 
 /* ── KPI tile alert button ───────────────────────────────────────────────── */
 .sl-kpi-alert-btn {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 20px; height: 20px; border: none; background: none;
-  cursor: pointer; font-size: 13px; opacity: 0.45;
-  border-radius: 4px; vertical-align: middle; margin-left: 6px;
-  padding: 0; line-height: 1; transition: opacity var(--sl-transition), background var(--sl-transition), color var(--sl-transition);
+  position: absolute; top: 10px; right: 10px;
+  display: inline-flex; align-items: center; gap: 3px;
+  height: 22px; padding: 0 8px;
+  border: 1px solid var(--sl-border); border-radius: 11px;
+  background: var(--sl-surface); color: var(--sl-text-muted);
+  cursor: pointer; font-size: 11px; font-weight: 500; line-height: 1;
+  transition: border-color var(--sl-transition), color var(--sl-transition), background var(--sl-transition);
 }
-.sl-kpi-tile:hover .sl-kpi-alert-btn { opacity: 0.75; }
-.sl-kpi-alert-btn:hover { opacity: 1 !important; background: var(--sl-neutral-bg); }
-.sl-kpi-alert-btn.active { opacity: 1; color: var(--sl-warning); }
+.sl-kpi-alert-btn:hover {
+  border-color: var(--sl-brand); color: var(--sl-brand);
+  background: color-mix(in srgb, var(--sl-brand) 8%, transparent);
+}
+.sl-kpi-alert-btn.active {
+  border-color: var(--sl-warning); color: var(--sl-warning);
+  background: color-mix(in srgb, var(--sl-warning) 10%, transparent);
+}
 .sl-kpi-alert-btn:focus-visible { outline: 2.5px solid var(--sl-brand); outline-offset: 2px; }
 
 /* ── Settings form (SAP Fiori-style sections) ────────────────────────────── */
