@@ -2,6 +2,7 @@ sap.ui.define([], function () {
   'use strict';
 
   let _map = {};
+  let _capexSet = new Set(['A', 'P', 'Q']); // SAP default; overridden by config
 
   /**
    * Initialise from the AppConfig record returned by Api.getConfig().
@@ -13,6 +14,18 @@ sap.ui.define([], function () {
     } catch {
       _map = {};
     }
+    if (cfg && cfg.capexCategories) {
+      _capexSet = new Set(cfg.capexCategories.split(',').map(s => s.trim()).filter(Boolean));
+    }
+  }
+
+  /**
+   * Classify an AccountAssignmentCategory as 'CapEx' or 'OpEx'.
+   * Returns null when no category is provided.
+   */
+  function classifySpend(category) {
+    if (category == null || category === '') return null;
+    return _capexSet.has(String(category).trim()) ? 'CapEx' : 'OpEx';
   }
 
   /** Return the configured label for a given dimension type + ID, or null if not configured. */
@@ -72,5 +85,5 @@ sap.ui.define([], function () {
     return JSON.stringify(_map);
   }
 
-  return { init, get, display, displayHtml, list, set, clearType, serialize };
+  return { init, get, display, displayHtml, list, set, clearType, serialize, classifySpend };
 });

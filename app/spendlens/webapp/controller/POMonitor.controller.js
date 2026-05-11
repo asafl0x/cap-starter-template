@@ -104,7 +104,7 @@ sap.ui.define([
           <div style="display:flex;gap:8px;align-items:center">
             <input type="search" id="sl-po-search" placeholder="Search PO# or Supplier…"
               style="height:34px;padding:0 10px;border:1px solid var(--sl-border);border-radius:4px;font-size:13px;width:220px"
-              aria-label="Search purchase orders"
+              aria-label="Search purchase orders" value="${this._search || ''}"
               oninput="document.querySelector('[data-sl-po]').__ctrl._onSearch(this.value)"/>
             <button class="sl-btn sl-btn-ghost" aria-label="Print / Export PDF"
               onclick="window.print()">⎙ Print</button>
@@ -308,6 +308,20 @@ sap.ui.define([
           <td title="${r.CreatedByUser}">${r.CreatedByUser || '—'}</td>
         </tr>`).join('');
 
+      const filteredTotal = filtered.reduce((s, r) => s + (r._netAmount || 0), 0);
+      const filteredCur   = filtered[0]?._currency || '';
+      const ftd = 'padding:8px 14px;border-top:2px solid var(--sl-border);background:var(--sl-bg)';
+      const footerHtml = filteredTotal > 0 ? `
+        <tfoot>
+          <tr>
+            <td colspan="7" style="${ftd};font-size:12px;color:var(--sl-text-muted)">
+              ${total} POs${total !== this._allRows.length ? ` (filtered from ${this._allRows.length})` : ''}
+            </td>
+            <td class="sl-amount" style="${ftd};font-weight:600">${Fmt.compact(filteredTotal, filteredCur)}</td>
+            <td colspan="5" style="${ftd}"></td>
+          </tr>
+        </tfoot>` : '';
+
       wrap.innerHTML = `
         <div class="sl-table-wrap">
           <table class="sl-table" aria-label="Purchase orders — ${total} rows">
@@ -329,6 +343,7 @@ sap.ui.define([
               </tr>
             </thead>
             <tbody>${rowsHtml}</tbody>
+            ${footerHtml}
           </table>
         </div>
         ${this._renderPagination(total, totalPages)}`;
@@ -547,7 +562,10 @@ sap.ui.define([
           meta.push(`${Fmt.compact(item.NetPriceAmount, item.DocumentCurrency)}/${item.BaseUnit || 'unit'}`);
         if (item.Plant)        meta.push(`Plant ${item.Plant}`);
         if (item.MaterialGroup) meta.push(`MatGr ${item.MaterialGroup}`);
-        if (item.AccountAssignmentCategory) meta.push(`Cat ${item.AccountAssignmentCategory}`);
+        if (item.AccountAssignmentCategory) {
+          const cls = Labels.classifySpend(item.AccountAssignmentCategory);
+          meta.push(`Cat ${item.AccountAssignmentCategory}${cls ? ` (${cls})` : ''}`);
+        }
         if (item.GoodsReceiptLatestCreationDate)
           meta.push(`GR by ${Fmt.date(item.GoodsReceiptLatestCreationDate)}`);
 

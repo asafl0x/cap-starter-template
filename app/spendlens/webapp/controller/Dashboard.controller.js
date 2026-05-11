@@ -18,6 +18,25 @@ sap.ui.define([
     pendingReleaseCount:     'pendingRelease',
   };
 
+  // Metadata for each KPI tile's alert configuration
+  const TILE_ALERT_META = {
+    totalSpend:         { metric: 'totalNetAmount',          unit: 'currency', label: 'Total Spend' },
+    avgPoValue:         null, // computed ratio — not directly alertable
+    openPO:             { metric: 'openPOValue',             unit: 'currency', label: 'Open PO Value' },
+    outstandingInvoice: { metric: 'outstandingInvoiceValue', unit: 'currency', label: 'GR/IR Exposure' },
+    pendingRelease:     { metric: 'pendingReleaseValue',     unit: 'currency', label: 'Pending Release' },
+    blockedPOs:         { metric: 'blockedPOValue',          unit: 'currency', label: 'Blocked POs' },
+    cashDiscount:       { metric: 'cashDiscountOpportunity', unit: 'currency', label: 'Cash Discount Opportunity' },
+    overduePos:         { metric: 'overduePOCount',          unit: 'count',    label: 'Overdue POs' },
+    unacknowledged:     { metric: 'unacknowledgedPOCount',   unit: 'count',    label: 'Unacknowledged POs' },
+    activeSuppliers:    { metric: 'activeSupplierCount',     unit: 'count',    label: 'Active Suppliers' },
+    supplierConcentration: { metric: 'supplierConcentrationPct', unit: 'percent', label: 'Supplier Concentration' },
+    fullyInvoiced:      { metric: 'fullyInvoicedPct',        unit: 'percent',  label: '% Spend Invoiced' },
+    deliveryCompletion: { metric: 'deliveryCompletionPct',   unit: 'percent',  label: 'Delivery Completion' },
+    capex:              { metric: 'capexAmount',             unit: 'currency', label: 'CapEx Spend' },
+    opex:               { metric: 'opexAmount',              unit: 'currency', label: 'OpEx Spend' },
+  };
+
   const CHART_PALETTE = [
     '#0064B0','#00A9E0','#7B2FA0','#E76500','#107E3E',
     '#BB0000','#2B6CB0','#D69E2E','#38A169','#805AD5'
@@ -170,6 +189,7 @@ sap.ui.define([
       el.__ctrl = this;
       this._lastParams = params;
       this._alertData  = alertItems;
+      this._kpiData    = kpi;
 
       // Build limit map: tileKey → { threshold, warnAt, currency }
       // Use the tightest (lowest) global limit per metric
@@ -259,9 +279,15 @@ sap.ui.define([
             </div>`;
         }
 
+        const alertMeta = TILE_ALERT_META[t.key];
+        const hasAlert  = alertMeta && (alertItems || []).some(a => a.metric === alertMeta.metric && !a.dimension);
+        const alertBtn  = alertMeta ? `<button class="sl-kpi-alert-btn${hasAlert ? ' active' : ''}"
+            title="${hasAlert ? 'Edit alert' : 'Set alert'} for ${t.label}"
+            onclick="event.stopPropagation();document.querySelector('[data-sl-dashboard]').__ctrl._showTileAlert('${t.key}')">🔔</button>` : '';
+
         return `
           <div class="sl-kpi-tile ${effectiveCls}" ${nav} aria-label="${t.label}: ${t.value}">
-            <div class="sl-kpi-label">${t.label}</div>
+            <div class="sl-kpi-label">${t.label}${alertBtn}</div>
             <div class="sl-kpi-value">${t.value || '—'}</div>
             <div class="sl-kpi-meta">
               ${t.count ? `<span class="sl-kpi-count">${t.count}</span>` : ''}
@@ -353,7 +379,7 @@ sap.ui.define([
       const triggered = (alertItems || []).filter(a => a.isTriggered);
       if (!triggered.length) return '';
       const items = triggered.slice(0, 3).map(a =>
-        `<div class="sl-alert-item">⚡ <strong>${a.label || a.metric}</strong>: ${Fmt.compact(a.lastEvaluated)} vs threshold ${Fmt.compact(a.threshold)}</div>`
+        `<div class="sl-alert-item">⚡ <strong>${a.label || a.metric}</strong>: ${Fmt.compact(a.lastActualValue, a.currency)} vs limit ${Fmt.compact(a.threshold, a.currency)}</div>`
       ).join('');
       const more = triggered.length > 3 ? `<div class="sl-alert-item"><a style="color:var(--sl-text-muted);cursor:pointer" onclick="window.sl_navTo('alerts')">+${triggered.length - 3} more…</a></div>` : '';
       return `
@@ -577,7 +603,7 @@ sap.ui.define([
         const bar   = Math.min(100, (Number(r.netAmount) / maxAmt) * 100).toFixed(1);
         const nav   = dim === 'Supplier'
           ? `class="sl-row-link" onclick="window.sl_navTo('suppliers?supplierId=${encodeURIComponent(r.dimensionValue || '')}')" title="View in Suppliers"`
-          : `class="sl-row-link" onclick="window.sl_navTo('pomonitor?${encodeURIComponent(dim)}=${encodeURIComponent(r.dimensionValue || '')}')" title="Filter PO Monitor by this ${dimLabel}"`;
+          : `class="sl-row-link" onclick="window.sl_navTo('pomonitor?dim=${encodeURIComponent(dim)}&val=${encodeURIComponent(r.dimensionValue || '')}')" title="Filter PO Monitor by this ${dimLabel}"`;
         return `<tr ${nav}>
           <td style="width:36px;color:var(--sl-text-muted);font-size:12px">${i + 1}</td>
           <td><strong>${r.dimensionLabel || r.dimensionValue || '—'}</strong></td>
@@ -598,6 +624,149 @@ sap.ui.define([
             <tbody>${rowsHtml}</tbody>
           </table>
         </div>`;
+    },
+
+    // ── Tile alert popup ──────────────────────────────────────────────────────
+
+    _showTileAlert(tileKey) {
+      const meta = TILE_ALERT_META[tileKey];
+      if (!meta) return;
+
+      const kpi         = this._kpiData || {};
+      const cur         = kpi.currency || '';
+      const rawValue    = kpi[meta.metric];
+      const existingAlert = (this._alertData || []).find(a => a.metric === meta.metric && !a.dimension);
+
+      const unitLabel   = meta.unit === 'percent' ? '%' : meta.unit === 'count' ? 'count' : (cur || '');
+      const fmtCurrent  = rawValue != null
+        ? (meta.unit === 'percent' ? `${Number(rawValue).toFixed(1)} %`
+          : meta.unit === 'count'   ? Fmt.number(rawValue)
+          : Fmt.compact(rawValue, cur))
+        : '—';
+
+      const upperVal = existingAlert?.threshold     != null ? Number(existingAlert.threshold)      : '';
+      const lowerVal = existingAlert?.thresholdLower != null ? Number(existingAlert.thresholdLower) : '';
+      const period   = existingAlert?.period || 'MTD';
+
+      const periods  = [
+        ['MTD','Month to Date'], ['QTD','Quarter to Date'],
+        ['YTD','Year to Date'],  ['ROLLING90D','Rolling 90 Days']
+      ];
+      const periodOpts = periods.map(([k, l]) =>
+        `<option value="${k}"${k === period ? ' selected' : ''}>${l}</option>`).join('');
+
+      const hasExisting = !!existingAlert;
+      const ctrlRef = `document.querySelector('[data-sl-dashboard]').__ctrl`;
+
+      document.body.insertAdjacentHTML('beforeend', `
+        <div id="sl-tile-alert-backdrop"
+          style="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1200;display:flex;align-items:center;justify-content:center"
+          onclick="if(event.target===this){${ctrlRef}._closeTileAlert();}">
+          <div style="background:#fff;border-radius:8px;padding:24px 24px 20px;width:380px;max-width:95vw;
+                      box-shadow:0 8px 32px rgba(0,0,0,.2);position:relative"
+               onclick="event.stopPropagation()">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px">
+              <div>
+                <div style="font-size:15px;font-weight:700;color:var(--sl-text)">${meta.label}</div>
+                <div style="font-size:12px;color:var(--sl-text-muted);margin-top:2px">Current: <strong>${fmtCurrent}</strong></div>
+              </div>
+              <button onclick="${ctrlRef}._closeTileAlert()"
+                style="background:none;border:none;cursor:pointer;font-size:18px;color:var(--sl-text-muted);padding:0 0 0 8px;line-height:1">✕</button>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px;margin-bottom:12px">
+              <div>
+                <div style="font-size:11px;font-weight:600;color:var(--sl-text-muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">Alert when above</div>
+                <div style="display:flex;align-items:center;gap:4px">
+                  <input id="sl-ta-upper" class="sl-input" type="number" min="0" style="flex:1;height:34px"
+                    placeholder="No limit" value="${upperVal}"/>
+                  <span style="font-size:12px;color:var(--sl-text-muted);white-space:nowrap">${unitLabel}</span>
+                </div>
+              </div>
+              <div>
+                <div style="font-size:11px;font-weight:600;color:var(--sl-text-muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">Alert when below</div>
+                <div style="display:flex;align-items:center;gap:4px">
+                  <input id="sl-ta-lower" class="sl-input" type="number" min="0" style="flex:1;height:34px"
+                    placeholder="No limit" value="${lowerVal}"/>
+                  <span style="font-size:12px;color:var(--sl-text-muted);white-space:nowrap">${unitLabel}</span>
+                </div>
+              </div>
+            </div>
+
+            <div style="margin-bottom:18px">
+              <div style="font-size:11px;font-weight:600;color:var(--sl-text-muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">Evaluation period</div>
+              <select id="sl-ta-period" class="sl-input" style="height:34px;width:100%">${periodOpts}</select>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <button class="sl-btn sl-btn-danger" style="font-size:12px"
+                ${hasExisting ? '' : 'disabled style="opacity:.4;cursor:default;font-size:12px"'}
+                onclick="${ctrlRef}._clearTileAlert('${existingAlert?.ID || ''}')">
+                Clear Alert
+              </button>
+              <div style="display:flex;gap:8px">
+                <button class="sl-btn sl-btn-ghost" onclick="${ctrlRef}._closeTileAlert()">Cancel</button>
+                <button class="sl-btn sl-btn-primary"
+                  onclick="${ctrlRef}._saveTileAlert('${tileKey}','${meta.metric}','${existingAlert?.ID || ''}')">
+                  Save Alert
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>`);
+
+      document.getElementById('sl-ta-upper')?.focus();
+    },
+
+    _closeTileAlert() {
+      document.getElementById('sl-tile-alert-backdrop')?.remove();
+    },
+
+    async _saveTileAlert(tileKey, metricKey, existingId) {
+      const upperRaw = document.getElementById('sl-ta-upper')?.value?.trim();
+      const lowerRaw = document.getElementById('sl-ta-lower')?.value?.trim();
+      const period   = document.getElementById('sl-ta-period')?.value || 'MTD';
+      const upper = upperRaw !== '' ? parseFloat(upperRaw) : null;
+      const lower = lowerRaw !== '' ? parseFloat(lowerRaw) : null;
+      if (upper === null && lower === null) {
+        sap.m.MessageToast.show('Enter at least one limit value.');
+        return;
+      }
+      const meta = TILE_ALERT_META[tileKey];
+      const body = {
+        metric:    metricKey,
+        threshold: upper,
+        thresholdLower: lower,
+        period,
+        label:     meta?.label || metricKey,
+        isActive:  true,
+        warnAt:    80,
+        dimension: null,
+        dimensionValue: null,
+        currency:  this._kpiData?.currency || '',
+      };
+      try {
+        if (existingId) {
+          await Api.updateAlert(existingId, body);
+        } else {
+          await Api.createAlert(body);
+        }
+        this._closeTileAlert();
+        this._load();
+      } catch (e) {
+        sap.m.MessageToast.show('Save failed: ' + e.message);
+      }
+    },
+
+    async _clearTileAlert(alertId) {
+      if (!alertId || !window.confirm('Remove this alert?')) return;
+      try {
+        await Api.deleteAlert(alertId);
+        this._closeTileAlert();
+        this._load();
+      } catch (e) {
+        sap.m.MessageToast.show('Delete failed: ' + e.message);
+      }
     },
 
     _destroyCharts() {

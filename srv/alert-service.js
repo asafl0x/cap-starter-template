@@ -98,7 +98,10 @@ module.exports = class AlertService extends cds.ApplicationService {
         const actual = await this._fetchMetricValue(alert, spendSvc);
         const now    = new Date().toISOString();
         const wasTriggered = alert.isTriggered;
-        const isNowTriggered = actual > Number(alert.threshold);
+        const aboveUpper = alert.threshold      != null && actual > Number(alert.threshold);
+        const belowLower = alert.thresholdLower != null && actual < Number(alert.thresholdLower);
+        const isNowTriggered = aboveUpper || belowLower;
+        const thresholdCrossed = aboveUpper ? Number(alert.threshold) : Number(alert.thresholdLower);
 
         await UPDATE('db.SpendAlert', alert.ID).with({
           lastEvaluated:    now,
@@ -114,8 +117,8 @@ module.exports = class AlertService extends cds.ApplicationService {
             alert_ID:       alert.ID,
             triggeredAt:    now,
             actualValue:    actual,
-            thresholdValue: alert.threshold,
-            currency:       alert.currency,
+            thresholdValue: thresholdCrossed,
+            currency:       alert.currency || '',
           });
           if (!wasTriggered && alert.notifyEmail) {
             await this._sendEmailNotification(alert, actual);
@@ -141,12 +144,23 @@ module.exports = class AlertService extends cds.ApplicationService {
 
     // Map metric key → KpiSummary result field
     const METRIC_FIELD = {
-      totalNetAmount:          'totalNetAmount',
-      openPOValue:             'openPOValue',
-      pendingReleaseValue:     'pendingReleaseValue',
-      outstandingInvoiceValue: 'outstandingInvoiceValue',
-      overduePOCount:          'overduePOCount',
-      pendingReleaseCount:     'pendingReleaseCount',
+      totalNetAmount:           'totalNetAmount',
+      openPOValue:              'openPOValue',
+      pendingReleaseValue:      'pendingReleaseValue',
+      pendingReleaseCount:      'pendingReleaseCount',
+      outstandingInvoiceValue:  'outstandingInvoiceValue',
+      overduePOCount:           'overduePOCount',
+      overduePOValue:           'overduePOValue',
+      unacknowledgedPOCount:    'unacknowledgedPOCount',
+      blockedPOCount:           'blockedPOCount',
+      blockedPOValue:           'blockedPOValue',
+      cashDiscountOpportunity:  'cashDiscountOpportunity',
+      activeSupplierCount:      'activeSupplierCount',
+      supplierConcentrationPct: 'supplierConcentrationPct',
+      fullyInvoicedPct:         'fullyInvoicedPct',
+      deliveryCompletionPct:    'deliveryCompletionPct',
+      capexAmount:              'capexAmount',
+      opexAmount:               'opexAmount',
     };
     const field = METRIC_FIELD[alert.metric];
     if (!field) return 0;

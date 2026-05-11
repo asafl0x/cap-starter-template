@@ -303,7 +303,7 @@
 .sl-share-bar { height: 4px; border-radius: 2px; background: var(--sl-border); overflow: hidden; }
 .sl-share-fill { height: 100%; background: var(--sl-brand); border-radius: 2px; }
 
-/* ── Alert cards ─────────────────────────────────────────────────────────── */
+/* ── Alert list / cards ──────────────────────────────────────────────────── */
 .sl-alert-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
   gap: 16px;
@@ -313,17 +313,25 @@
   border-radius: var(--sl-radius); padding: 16px; box-shadow: var(--sl-shadow);
   display: flex; flex-direction: column; gap: 10px;
 }
-.sl-alert-card.triggered {
-  border-left: 3px solid var(--sl-error);
-}
-.sl-alert-card-header {
-  display: flex; align-items: flex-start; justify-content: space-between;
-}
+.sl-alert-card.triggered { border-left: 3px solid var(--sl-error); }
+.sl-alert-card-header { display: flex; align-items: flex-start; justify-content: space-between; }
 .sl-alert-name { font-weight: 600; font-size: 14px; color: var(--sl-text); }
 .sl-alert-meta { font-size: 12px; color: var(--sl-text-muted); }
 .sl-alert-metric { font-size: 22px; font-weight: 700; }
 .sl-alert-metric.error { color: var(--sl-error); }
 .sl-alert-actions { display: flex; gap: 8px; margin-top: auto; }
+
+/* ── KPI tile alert button ───────────────────────────────────────────────── */
+.sl-kpi-alert-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; border: none; background: none;
+  cursor: pointer; font-size: 11px; opacity: 0.25;
+  border-radius: 3px; vertical-align: middle; margin-left: 4px;
+  padding: 0; line-height: 1; transition: opacity var(--sl-transition), background var(--sl-transition);
+}
+.sl-kpi-alert-btn:hover { opacity: 1; background: var(--sl-neutral-bg); }
+.sl-kpi-alert-btn.active { opacity: 1; color: var(--sl-warning); }
+.sl-kpi-alert-btn:focus-visible { outline: 2.5px solid var(--sl-brand); outline-offset: 2px; }
 
 /* ── Settings form (SAP Fiori-style sections) ────────────────────────────── */
 .sl-settings-form { max-width: 880px; }

@@ -50,10 +50,14 @@ sap.ui.define([
       this.getRouter().initialize();
       this._pollAlertCount();
       this._pollInterval = setInterval(() => this._pollAlertCount(), 60000);
+
+      // Immediately refresh badge count when alert polling fires
+      sap.ui.getCore().getEventBus().subscribe('spendlens', 'alertCountChanged', this._pollAlertCount, this);
     },
 
     destroy() {
       clearInterval(this._pollInterval);
+      sap.ui.getCore().getEventBus().unsubscribe('spendlens', 'alertCountChanged', this._pollAlertCount, this);
       UIComponent.prototype.destroy.apply(this, arguments);
     },
 

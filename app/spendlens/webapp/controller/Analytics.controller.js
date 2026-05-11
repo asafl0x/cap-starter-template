@@ -303,12 +303,14 @@ sap.ui.define([
             y: { grid: { display: false }, ticks: { font: { size: 12 } } }
           },
           onClick: (evt, elements) => {
-            if (elements.length) {
+            if (elements.length && this._activeDim !== 'CapExOpEx') {
               const r = sorted[elements[0].index];
               if (r) this._drillToPO(this._activeDim, r.dimensionValue);
             }
           },
-          onHover: (evt, elements) => { evt.native.target.style.cursor = elements.length ? 'pointer' : 'default'; }
+          onHover: (evt, elements) => {
+            evt.native.target.style.cursor = (elements.length && this._activeDim !== 'CapExOpEx') ? 'pointer' : 'default';
+          }
         }
       });
     },
@@ -344,13 +346,14 @@ sap.ui.define([
       const rowsHtml = sorted.map(r => {
         const prior = priorMap.get(r.dimensionValue);
         const share = total > 0 ? ((Number(r.netAmount) / total) * 100).toFixed(1) : '0.0';
-        const nav   = `onclick="document.querySelector('[data-sl-analytics]').__ctrl._drillToPO('${dimension}','${r.dimensionValue}')"`;
+        const drillable = dimension !== 'CapExOpEx';
+        const nav   = drillable ? `onclick="document.querySelector('[data-sl-analytics]').__ctrl._drillToPO('${dimension}','${r.dimensionValue}')"` : '';
         const compareHtml = showCompare
           ? `<td class="sl-amount">${prior ? Fmt.compact(prior.netAmount, cur) : '—'}</td><td>${Fmt.deltaBadge(r.netAmount, prior?.netAmount, false)}</td>`
           : '';
         const drillTarget = dimension === 'Supplier' ? 'Suppliers' : 'PO Monitor';
         return `
-          <tr class="sl-row-link" ${nav} title="Open ${drillTarget} for ${r.dimensionLabel || r.dimensionValue}">
+          <tr ${drillable ? `class="sl-row-link" title="Open ${drillTarget} for ${r.dimensionLabel || r.dimensionValue}"` : ''} ${nav}>
             <td><strong>${r.dimensionLabel || r.dimensionValue || '—'}</strong></td>
             <td class="sl-amount">${Fmt.compact(r.netAmount, cur)}</td>
             <td>
@@ -364,11 +367,23 @@ sap.ui.define([
           </tr>`;
       }).join('');
 
+      const totalPOs = sorted.reduce((s, r) => s + (Number(r.poCount) || 0), 0);
+      const ftd2 = 'padding:8px 14px;border-top:2px solid var(--sl-border);background:var(--sl-bg)';
+      const footerRow = `
+        <tfoot><tr>
+          <td style="${ftd2};font-weight:600">${sorted.length} ${DIMENSIONS.find(d=>d.key===dimension)?.label||dimension}s</td>
+          <td class="sl-amount" style="${ftd2};font-weight:600">${Fmt.compact(total, cur)}</td>
+          <td style="${ftd2}"></td>
+          <td style="${ftd2};font-weight:600;font-variant-numeric:tabular-nums">${Fmt.number(totalPOs)}</td>
+          ${showCompare ? `<td style="${ftd2}"></td><td style="${ftd2}"></td>` : ''}
+        </tr></tfoot>`;
+
       t.innerHTML = `
         <div class="sl-table-wrap" style="border:none;border-radius:0">
           <table class="sl-table" aria-label="Spend by ${dimension}">
             <thead><tr><th>${DIMENSIONS.find(d=>d.key===dimension)?.label||dimension}</th><th>Net Spend</th><th>Share</th><th>POs</th>${compareTh}</tr></thead>
             <tbody>${rowsHtml}</tbody>
+            ${footerRow}
           </table>
         </div>`;
     },

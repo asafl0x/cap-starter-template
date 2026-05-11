@@ -33,12 +33,13 @@ entity AppUserScope : cuid {
 /** Threshold alert definitions. Each alert watches one dimension/metric/period combo. */
 entity SpendAlert : cuid, managed {
   // What to watch
-  dimension      : String(30) not null; // 'Plant'|'CompanyCode'|'Supplier'|'MaterialGroup'|'PurchasingOrg'|'PurchasingGroup'
-  dimensionValue : String(20) not null; // e.g. '0603'
-  metric         : String(30) not null; // 'NetAmount'|'OpenPOValue'|'PendingReleaseValue'|'OutstandingInvoiceValue'
-  // Threshold
-  threshold      : Decimal(18,2) not null;
-  currency       : String(5)    not null default 'EUR';
+  dimension      : String(30); // 'Plant'|'CompanyCode'|'Supplier'|'MaterialGroup'|'PurchasingOrg'|'PurchasingGroup'; null = global
+  dimensionValue : String(20); // e.g. '0603'
+  metric         : String(30) not null; // 'totalNetAmount'|'openPOValue'|'pendingReleaseValue'|'fullyInvoicedPct'|...
+  // Thresholds — upper and/or lower; at least one must be non-null
+  threshold      : Decimal(18,2); // UPPER limit: alert if metric > threshold
+  thresholdLower : Decimal(18,2); // LOWER limit: alert if metric < thresholdLower
+  currency       : String(5) default '';
   // When
   period         : String(20)   not null default 'MTD'; // 'MTD'|'QTD'|'YTD'|'ROLLING90D'
   dateField      : String(25)   not null default 'CreationDate'; // 'CreationDate'|'LastChangeDateTime'

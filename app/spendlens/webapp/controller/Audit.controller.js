@@ -10,6 +10,10 @@ sap.ui.define([
     User:   '👤',
   };
 
+  const ENTITY_DISPLAY = {
+    Alert: 'Limit',
+  };
+
   const ACTION_BADGE = {
     CREATE:          { cls: 'sl-badge-success', text: 'Create'    },
     UPDATE:          { cls: 'sl-badge-info',    text: 'Update'    },
@@ -196,7 +200,7 @@ sap.ui.define([
               <div class="sl-audit-title">
                 <span class="sl-audit-entity-icon">${icon}</span>
                 <span class="sl-badge ${badge.cls}">${badge.text}</span>
-                <span class="sl-audit-entity-type">${this._esc(e.entityType)}</span>
+                <span class="sl-audit-entity-type">${this._esc(ENTITY_DISPLAY[e.entityType] || e.entityType)}</span>
                 <span class="sl-audit-entity-key" title="Entity key">${this._esc(e.entityKey)}</span>
               </div>
               ${e.description ? `<div class="sl-audit-desc">${this._esc(e.description)}</div>` : ''}
