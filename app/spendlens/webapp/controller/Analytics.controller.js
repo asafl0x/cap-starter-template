@@ -447,25 +447,32 @@ sap.ui.define([
       }
     },
 
-    async _export() {
-      const s = this._state();
-      try {
-        const csv = await Api.exportPOItems({
-          dateFrom:  s.getProperty('/dateFrom'),
-          dateTo:    s.getProperty('/dateTo'),
-          dateField: s.getProperty('/dateField'),
-          filters:   buildFilters(s.getProperty('/activeFilters')),
-          maxRows:   10000
-        });
-        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-        const url  = URL.createObjectURL(blob);
-        const a    = document.createElement('a');
-        a.href = url; a.download = `SpendLens_Export_${new Date().toISOString().split('T')[0]}.csv`;
-        document.body.appendChild(a); a.click(); document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-      } catch (e) {
-        sap.m.MessageToast.show('Export failed: ' + e.message);
+    _export() {
+      const rows = [...this._data].sort((a, b) => Number(b.netAmount) - Number(a.netAmount));
+      if (!rows.length) { sap.m.MessageToast.show('No data to export.'); return; }
+      const dim   = DIMENSIONS.find(d => d.key === this._activeDim)?.label || this._activeDim;
+      const cur   = rows[0]?.currency || '';
+      const total = rows.reduce((s, r) => s + Number(r.netAmount || 0), 0);
+      const escape = v => { const s = String(v ?? ''); return (s.includes(',') || s.includes('"') || s.includes('\n')) ? `"${s.replace(/"/g, '""')}"` : s; };
+      const lines = [[dim, 'ID', 'Net Spend', `Amount (${cur || 'raw'})`, 'Share %', 'PO Count'].join(',')];
+      for (const r of rows) {
+        const share = total > 0 ? ((Number(r.netAmount) / total) * 100).toFixed(2) : '0.00';
+        lines.push([
+          dimLabel(this._activeDim, r),
+          r.dimensionValue || '',
+          Fmt.compact(r.netAmount, cur),
+          Number(r.netAmount || 0).toFixed(2),
+          share,
+          r.poCount || 0
+        ].map(escape).join(','));
       }
+      const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement('a');
+      a.href = url;
+      a.download = `SpendLens_Analytics_${this._activeDim}_${new Date().toISOString().split('T')[0]}.csv`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
     }
   });
 });
