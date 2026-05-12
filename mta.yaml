@@ -1,6 +1,6 @@
 _schema-version: 3.3.0
 ID: cap-spend-app
-version: 3.9.2
+version: 5.1.2
 description: "SpendLens — SAP S/4HANA Procurement Intelligence"
 parameters:
   enable-parallel-deployments: true

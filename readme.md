@@ -147,7 +147,7 @@ SpendLens reads purchase order data from the standard S/4HANA OData v4 service:
 
 ### Required S/4HANA authorizations
 
-The connecting SAP user (technical service user or end user depending on auth mode) needs the following **authorization objects**:
+The SAP user (end user via Principal Propagation, or the technical user defined in the BTP Destination for Basic Authentication) needs the following **authorization objects**:
 
 | Authorization Object | Field | Value | Purpose |
 |---|---|---|---|
@@ -158,7 +158,7 @@ The connecting SAP user (technical service user or end user depending on auth mo
 | `S_SERVICE` | `SRV_NAME` | `API_PURCHASEORDER_2_0001` | API access |
 | `S_SCOPE` | `SCOPE_ID` | `PURCHASEORDER_0001` | OData scope (S/4HANA 2021+) |
 
-> Restrict `*` (all values) to specific org units (CompanyCode, Plant, etc.) if you want to limit data scope at the SAP authorization level. SpendLens also supports its own org-unit scoping at the application layer (see [User Roles & Authorization](#user-roles--authorization)).
+> Restrict `*` (all values) to specific org units (CompanyCode, Plant, etc.) to limit data scope at the SAP authorization layer.
 
 **Minimum S/4HANA release:** OP 1909 / CE 2011 (API_PURCHASEORDER_2 availability).
 
@@ -298,7 +298,7 @@ npm install -g mbt
 mbt build
 
 # Deploy (creates/updates all BTP services automatically)
-cf deploy mta_archives/cap-spend-app_5.1.1.mtar
+cf deploy mta_archives/cap-spend-app_5.1.2.mtar
 ```
 
 The `mta.yaml` binds three services automatically:
@@ -401,7 +401,7 @@ Intentionally empty — authorization is delegated entirely to BTP XSUAA. The se
 | PO Monitor | `#po-monitor` | Full PO list with tabs (All / Overdue / Pending Release / Unacknowledged / Blocked / Not Invoiced); sort; pagination; CSV export. Row click opens PO detail slide-in with line items. |
 | Suppliers | `#suppliers` | Top suppliers ranked by spend. Supplier detail: spend trend, KPIs (incl. CapEx/OpEx), recent POs, on-time delivery. PO rows link to PO Monitor detail. |
 | Spend Limits | `#alerts` | All configured KPI limits in one table; breach history log. Limits are set via the 🔔 button on Dashboard KPI tiles. Supports upper and lower thresholds per metric, with optional auto-refresh interval. |
-| Settings | `#settings` | Authentication mode, system connection, deep link config, CapEx/OpEx classification rules, org-unit display labels. |
+| Settings | `#settings` | Two tabs: **Connection Settings** (Admin) — destination, basic auth test credentials, local destinations editor, alert auto-refresh summary; **User Settings** — deep link config, CapEx/OpEx classification rules, org-unit display labels. |
 | Roles | `#admin` | BTP role hierarchy reference and assignment instructions. |
 
 **Shared filter bar** (visible on all views except Settings, Alerts, Roles):
@@ -446,21 +446,17 @@ SpendLens **never persists spend data**. The local database (SQLite in dev, SAP 
 
 | Entity | Purpose | Sensitive? |
 |---|---|---|
-| `AppConfig` | Connection settings, auth mode, destination name, encrypted service password, CapEx category rules, org-unit display labels | `servicePassword` — AES-256-GCM encrypted |
-| `AppUser` | App users (service auth mode only) | `passwordHash` — scrypt hash, not reversible |
-| `AppUserRole` | Role assignments | No |
-| `AppUserScope` | Org-unit scope restrictions | Dimension values only (e.g. `CompanyCode=1000`) |
+| `AppConfig` | Connection settings, destination name, CapEx/OpEx classification rules, org-unit display labels, deep link config | No sensitive data — credentials are in BTP destination |
 | `SpendAlert` | Alert threshold definitions | `threshold` value — no actual spend amounts |
 | `SpendAlertHistory` | Breach log: actual KPI value at evaluation time | `actualValue` at breach (single decimal number) |
-| `AppSession` | Short-lived session tokens (service auth mode) | `ipAddress` |
 
 ### In-memory caches
 
 | Cache | TTL | Scope | Contents |
 |---|---|---|---|
-| `rawDataCache` (headers) | 24 h | Per user + date range | Raw PO header rows from S/4HANA (bypassed by Refresh button) |
+| `rawDataCache` (headers) | 24 h | Shared + date range | Raw PO header rows from S/4HANA (bypassed by Refresh button) |
 | `rawDataCache` (items) | 24 h | Global | Raw PO item rows (all time, bypassed by Refresh button) |
-| `kpiCache` | 5 min | Per user + filter hash | Aggregated KPI/analytics results |
+| `kpiCache` | 5 min | Shared + filter hash | Aggregated KPI/analytics results |
 | `cfgCache` | 30 s | Global | AppConfig row |
 
 All caches are in-process memory — lost on restart or redeployment. Bypass with the **⟳ Refresh** button in the header (sends `x-spend-refresh: true` header).
@@ -470,7 +466,7 @@ All caches are in-process memory — lost on restart or redeployment. Bypass wit
 ## Running Tests
 
 ```bash
-npm test                                           # All unit tests (342+)
+npm test                                           # All unit tests (348+)
 npx jest test/spend-service-filters.test.js        # Filter/aggregation logic
 npx jest test/date-helper.test.js                  # Date preset resolution
 npx jest test/filter-utils.test.js                 # Frontend filter utilities

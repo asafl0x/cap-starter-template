@@ -209,7 +209,10 @@ module.exports = class SpendService extends cds.ApplicationService {
   _applySearchInMemory(rows, search, fields) {
     const s = (search || '').trim().toLowerCase();
     if (!s) return rows;
-    return rows.filter(r => fields.some(f => String(r[f] || '').toLowerCase().includes(s)));
+    return rows.filter(r =>
+      fields.some(f => String(r[f] || '').toLowerCase().includes(s)) ||
+      String(r._SupplierAddress?.OrganizationName1 || '').toLowerCase().includes(s)
+    );
   }
 
   /** Convert date range + optional extra filters to OData $filter string. */
@@ -278,7 +281,8 @@ module.exports = class SpendService extends cds.ApplicationService {
       this._getRawHeaders(dateFrom, dateTo, dateField, scope, req),
       this._getRawItems(req),
     ]);
-    const searchedHeaders = this._applySearchInMemory(allHeaders, search, ['PurchaseOrder', 'Supplier', 'CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'PurchaseOrderType']);
+    const searchedHeaders = this._applySearchInMemory(allHeaders, search,
+      ['PurchaseOrder', 'Supplier', 'CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'PurchaseOrderType', 'CreatedByUser']);
     const headerRows = this._applyRowFilters(searchedHeaders, headerFilters);
     const poSet = new Set(headerRows.map(h => h.PurchaseOrder).filter(Boolean));
     const itemRows = allItems.filter(i => poSet.has(i.PurchaseOrder));
@@ -413,7 +417,7 @@ module.exports = class SpendService extends cds.ApplicationService {
       this._getRawHeaders(dateFrom, dateTo, dateField, scope, req),
       this._getRawItems(req),
     ]);
-    const searchedHeaders = this._applySearchInMemory(allHeaders, search, ['PurchaseOrder', 'Supplier', 'CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'PurchaseOrderType']);
+    const searchedHeaders = this._applySearchInMemory(allHeaders, search, ['PurchaseOrder','Supplier','CompanyCode','PurchasingOrganization','PurchasingGroup','PurchaseOrderType','CreatedByUser']);
     const headerRows = this._applyRowFilters(searchedHeaders, headerFilters);
     const poSet = new Set(headerRows.map(h => h.PurchaseOrder).filter(Boolean));
     const itemsRaw = allItems.filter(i => poSet.has(i.PurchaseOrder));
@@ -498,7 +502,7 @@ module.exports = class SpendService extends cds.ApplicationService {
       this._getRawHeaders(dateFrom, dateTo, dateField, scope, req),
       this._getRawItems(req),
     ]);
-    const searchedHeaders = this._applySearchInMemory(allHeaders, search, ['PurchaseOrder', 'Supplier', 'CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'PurchaseOrderType']);
+    const searchedHeaders = this._applySearchInMemory(allHeaders, search, ['PurchaseOrder','Supplier','CompanyCode','PurchasingOrganization','PurchasingGroup','PurchaseOrderType','CreatedByUser']);
     const headers = this._applyRowFilters(searchedHeaders, headerFilters);
     const poSet = new Set(headers.map(h => h.PurchaseOrder).filter(Boolean));
     const itemsRaw = allItems.filter(i => poSet.has(i.PurchaseOrder));
@@ -553,7 +557,7 @@ module.exports = class SpendService extends cds.ApplicationService {
         this._getRawHeaders(dateFrom, dateTo, dateField, scope, req),
         this._getRawItems(req),
       ]);
-      const searchedHeaders = this._applySearchInMemory(allHeaders, search, ['PurchaseOrder', 'Supplier', 'CompanyCode', 'PurchasingOrganization', 'PurchasingGroup', 'PurchaseOrderType']);
+      const searchedHeaders = this._applySearchInMemory(allHeaders, search, ['PurchaseOrder','Supplier','CompanyCode','PurchasingOrganization','PurchasingGroup','PurchaseOrderType','CreatedByUser']);
       const headers = this._applyRowFilters(searchedHeaders, headerFilters);
       const poSet = new Set(headers.map(h => h.PurchaseOrder).filter(Boolean));
       const itemsRaw = allItems.filter(i => poSet.has(i.PurchaseOrder));
@@ -829,7 +833,14 @@ module.exports = class SpendService extends cds.ApplicationService {
     ]);
 
     let headerRows = this._applyRowFilters(allHeaders, headerFilters);
-    if (search) headerRows = this._applySearchInMemory(headerRows, search, ['PurchaseOrder', 'Supplier', 'CompanyCode', 'PurchasingOrganization', 'PurchasingGroup']);
+    if (search) {
+      const q = search.trim().toLowerCase();
+      headerRows = headerRows.filter(r =>
+        ['PurchaseOrder','Supplier','CompanyCode','PurchasingOrganization','PurchasingGroup','CreatedByUser','PurchaseOrderType']
+          .some(f => String(r[f] || '').toLowerCase().includes(q)) ||
+        String(r._SupplierAddress?.OrganizationName1 || '').toLowerCase().includes(q)
+      );
+    }
 
     const poSet = new Set(headerRows.map(h => h.PurchaseOrder).filter(Boolean));
     let itemRows = allItems.filter(i => poSet.has(i.PurchaseOrder));

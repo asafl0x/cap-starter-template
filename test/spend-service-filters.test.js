@@ -406,3 +406,68 @@ describe('POMonitorRows item-filter exclusion', () => {
     expect(result).toHaveLength(0);
   });
 });
+
+// ── _applySearchInMemory ──────────────────────────────────────────────────────
+
+function applySearchInMemory(rows, search, fields) {
+  const s = (search || '').trim().toLowerCase();
+  if (!s) return rows;
+  return rows.filter(r =>
+    fields.some(f => String(r[f] || '').toLowerCase().includes(s)) ||
+    String(r._SupplierAddress?.OrganizationName1 || '').toLowerCase().includes(s)
+  );
+}
+
+describe('_applySearchInMemory', () => {
+  const rows = [
+    { PurchaseOrder: '4500001', Supplier: 'VEND01', CompanyCode: '1000', _SupplierAddress: { OrganizationName1: 'Acme Corp GmbH' } },
+    { PurchaseOrder: '4500002', Supplier: 'VEND02', CompanyCode: '2000', _SupplierAddress: { OrganizationName1: 'Beta Supplies Ltd' } },
+    { PurchaseOrder: '4500003', Supplier: 'VEND03', CompanyCode: '1000', _SupplierAddress: null },
+  ];
+  const fields = ['PurchaseOrder', 'Supplier', 'CompanyCode'];
+
+  test('empty search returns all rows', () => {
+    expect(applySearchInMemory(rows, '', fields)).toHaveLength(3);
+    expect(applySearchInMemory(rows, null, fields)).toHaveLength(3);
+  });
+
+  test('matches by flat field value (PurchaseOrder)', () => {
+    const result = applySearchInMemory(rows, '4500001', fields);
+    expect(result).toHaveLength(1);
+    expect(result[0].PurchaseOrder).toBe('4500001');
+  });
+
+  test('matches by flat field value (CompanyCode)', () => {
+    const result = applySearchInMemory(rows, '2000', fields);
+    expect(result).toHaveLength(1);
+    expect(result[0].Supplier).toBe('VEND02');
+  });
+
+  test('matches by nested OrganizationName1 (supplier name)', () => {
+    const result = applySearchInMemory(rows, 'acme', fields);
+    expect(result).toHaveLength(1);
+    expect(result[0].PurchaseOrder).toBe('4500001');
+  });
+
+  test('supplier name match is case-insensitive', () => {
+    const result = applySearchInMemory(rows, 'BETA SUPPLIES', fields);
+    expect(result).toHaveLength(1);
+    expect(result[0].Supplier).toBe('VEND02');
+  });
+
+  test('row with null _SupplierAddress does not throw', () => {
+    const result = applySearchInMemory(rows, 'VEND03', fields);
+    expect(result).toHaveLength(1);
+    expect(result[0].PurchaseOrder).toBe('4500003');
+  });
+
+  test('no match returns empty array', () => {
+    const result = applySearchInMemory(rows, 'zzz-no-match', fields);
+    expect(result).toHaveLength(0);
+  });
+
+  test('partial match works across multiple rows', () => {
+    const result = applySearchInMemory(rows, '1000', fields);
+    expect(result).toHaveLength(2); // PO1 and PO3 share CompanyCode 1000
+  });
+});

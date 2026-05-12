@@ -239,7 +239,7 @@ sap.ui.define([
         }
       } catch (e) {
         console.error('PO Monitor load failed', e);
-        if (tableWrap) tableWrap.innerHTML = `<div class="sl-empty"><div class="sl-empty-icon">⚠</div><div class="sl-empty-title">Load failed</div><div>${e.message}</div></div>`;
+        if (tableWrap) tableWrap.innerHTML = `<div class="sl-empty"><div class="sl-empty-icon">⚠</div><div class="sl-empty-title">Load failed</div><div>${this._esc(e.message)}</div></div>`;
       } finally {
         this._loading = false;
         if (this._pendingRefresh) {

@@ -185,7 +185,7 @@ sap.ui.define([
           this._renderDimList(rows);
         }
       } catch (e) {
-        listEl.innerHTML = `<div class="sl-empty"><div class="sl-empty-icon">⚠</div><div>${e.message}</div></div>`;
+        listEl.innerHTML = `<div class="sl-empty"><div class="sl-empty-icon">⚠</div><div>${this._esc(e.message)}</div></div>`;
       }
     },
 

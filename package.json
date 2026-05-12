@@ -1,6 +1,6 @@
 {
   "name": "cap-spend-app",
-  "version": "5.1.1",
+  "version": "5.1.2",
   "dependencies": {
     "@cap-js/hana": "^2",
     "@sap-cloud-sdk/connectivity": "^4",
