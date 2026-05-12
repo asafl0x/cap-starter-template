@@ -11,11 +11,6 @@ module.exports = class AlertService extends cds.ApplicationService {
     this.on('EvaluateAlerts', req => this._evaluate(req));
     this.on('DismissAlert',   req => this._dismiss(req));
 
-    // Stamp ownerKey on every new alert so evaluation can filter by user
-    this.before('CREATE', 'Alerts', req => {
-      req.data.ownerKey = this._ownerKey(req);
-    });
-
     // Audit Alert CRUD
     this.after('CREATE', 'Alerts', async (alert, req) => {
       await audit.log({
@@ -78,20 +73,16 @@ module.exports = class AlertService extends cds.ApplicationService {
 
   // ─── Evaluation ─────────────────────────────────────────────────────────────
 
-  /** Evaluate alerts owned by the requesting user. */
+  /** Evaluate all active alerts. Called both by user action and the polling loop. */
   async _evaluate(req) {
-    const ownerKey = this._ownerKey(req);
-    const { SpendAlert } = cds.db.entities;
-    const alerts = await SELECT.from(SpendAlert).where({ isActive: true, ownerKey });
-    const result = await this._runEvaluation(alerts, req);
-    return result;
-  }
-
-  /** Evaluate ALL active alerts — called by the polling loop (no user context). */
-  async _evaluateAll() {
     const { SpendAlert } = cds.db.entities;
     const alerts = await SELECT.from(SpendAlert).where({ isActive: true });
-    await this._runEvaluation(alerts, null);
+    return this._runEvaluation(alerts, req);
+  }
+
+  /** Polling loop entry point — delegates to _evaluate with no user context. */
+  async _evaluateAll() {
+    return this._evaluate(null);
   }
 
   async _runEvaluation(alerts, req) {
@@ -183,10 +174,8 @@ module.exports = class AlertService extends cds.ApplicationService {
 
   async _dismiss(req) {
     const { alertId } = req.data;
-    const ownerKey = this._ownerKey(req);
     await UPDATE('db.SpendAlert', alertId)
-      .with({ isTriggered: false })
-      .where({ ownerKey }); // user can only dismiss own alerts
+      .with({ isTriggered: false });
     await audit.log({
       actor:      req.user?.id || 'unknown',
       entityType: 'Alert',

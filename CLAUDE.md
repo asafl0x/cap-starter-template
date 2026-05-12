@@ -5,7 +5,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-# Local dev (hot-reload, mocked auth, in-memory SQLite)
+# Local dev (hot-reload, mocked auth, persistent SQLite: spendlens-dev.sqlite)
+# After schema changes: restart cds watch — it auto-migrates the SQLite file on startup
 cds watch
 
 # Hybrid dev (connects to real S/4HANA via default-env.json)

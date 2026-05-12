@@ -29,7 +29,8 @@ entity SpendAlert : cuid, managed {
   lastActualValue : Decimal(18,2);         // last evaluated metric value (populated by EvaluateAlerts)
   // Notification
   notifyEmail    : String(200);
-  // Who created (for basic/principal modes: SAP user ID; for service mode: AppUser.ID)
+  // Who created — auto-stamped at DB level via session_context (same mechanism as createdBy)
+  @cds.on.insert: $user
   ownerKey       : String(100);
   label          : String(200); // user-defined human label
   history        : Composition of many SpendAlertHistory on history.alert = $self;
