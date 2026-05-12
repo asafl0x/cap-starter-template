@@ -4,29 +4,32 @@
       "kind": "sqlite",
       "credentials": { "database": ":memory:" }
     },
-    "[development]": {
+    "auth": {
+      "kind": "mocked",
+      "users": {
+        "FFA": { "roles": ["asapio.spendlens.user"] },
+        "*":   { "roles": ["asapio.spendlens.user"] }
+      }
+    }
+  },
+  "[hybrid]": {
+    "requires": {
       "auth": {
         "kind": "mocked",
         "users": {
-          "alice": { "roles": ["Admin"] },
-          "*":     { "roles": ["Admin"] }
+          "FFA": { "roles": ["asapio.spendlens.user"] },
+          "*":   { "roles": ["asapio.spendlens.user"] }
         }
       }
-    },
-    "[production]": {
-      "db": { "kind": "hana" },
-      "auth": "xsuaa"
     }
-  },
-  "server": {
-    "port": 4004
-  },
-  "features": {
-    "fetch_csrf": false
   },
   "[production]": {
-    "features": {
-      "fetch_csrf": true
-    }
-  }
+    "requires": {
+      "db":   { "kind": "hana" },
+      "auth": "xsuaa"
+    },
+    "features": { "fetch_csrf": true }
+  },
+  "server":   { "port": 4004 },
+  "features": { "fetch_csrf": false }
 }

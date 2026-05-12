@@ -11,8 +11,9 @@ sap.ui.define([
 
     onInit() {
       this._model = new JSONModel({
-        destinationName: 'S4D_PP',
-        directUrl: '', odataPath: '/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001',
+        destinationName: '',
+        destinationMode: 'auto',
+        odataPath: '/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001',
         testStatus: 'untested', testMessage: '', testDuration: 0, destinations: [],
         enableDeepLinks: false, deepLinkType: 'sapgui', deepLinkBaseUrl: '', sapClient: '',
         capexCategories: 'A,P,Q', orgUnitLabels: '{}'
@@ -28,10 +29,10 @@ sap.ui.define([
         const dests = await Api.listDestinations();
         this._model.setProperty('/destinations', Array.isArray(dests?.value) ? dests.value : (Array.isArray(dests) ? dests : []));
       } catch { this._model.setProperty('/destinations', []); }
+      this._loadDevCreds();  // load before renderPage so credentials are ready
       this._renderPage();
       this._loadConfig();
       this._loadAlertPollingStatus();
-      this._loadLocalDestinations();
     },
 
     // ── Page render ────────────────────────────────────────────────────────────
@@ -49,7 +50,7 @@ sap.ui.define([
           <div class="sl-settings-tabs" id="sl-settings-tabs">
             <button class="sl-settings-tab sl-settings-tab-active" data-tab="conn"
               onclick="document.getElementById('sl-card-grid').__ctrl._switchTab('conn')">
-              Connection Settings <span class="sl-settings-tab-badge">Admin</span>
+              Connection Settings
             </button>
             <button class="sl-settings-tab" data-tab="user"
               onclick="document.getElementById('sl-card-grid').__ctrl._switchTab('user')">
@@ -71,26 +72,6 @@ sap.ui.define([
               <div class="sl-settings-section-body">
                 ${this._connectionFields()}
                 ${this._statusFields()}
-              </div>
-            </section>
-
-            <section class="sl-settings-section">
-              <div class="sl-settings-section-header">
-                <div class="sl-settings-section-title">Test Credentials</div>
-                <div class="sl-settings-section-desc">Optional basic authentication credentials used only for the connection test — never stored.</div>
-              </div>
-              <div class="sl-settings-section-body">
-                ${this._testCredentialFields()}
-              </div>
-            </section>
-
-            <section class="sl-settings-section" id="sl-local-dest-section">
-              <div class="sl-settings-section-header">
-                <div class="sl-settings-section-title">Local Destinations <span style="font-size:11px;font-weight:400;opacity:0.7">(default-env.json)</span></div>
-                <div class="sl-settings-section-desc">Edit local destination definitions for development. Requires a dev server restart to take effect.</div>
-              </div>
-              <div class="sl-settings-section-body" id="sl-local-dest-body">
-                <div style="color:var(--sl-text-muted);font-size:13px">Loading…</div>
               </div>
             </section>
 
@@ -160,24 +141,88 @@ sap.ui.define([
     _connectionFields() {
       const dests    = this._model.getProperty('/destinations') || [];
       const selected = this._model.getProperty('/destinationName') || '';
-      const datalist = dests.map(d => `<option value="${this._esc(d.name)}">${this._esc(d.name)}${d.url ? ` — ${this._esc(d.url)}` : ''}</option>`).join('');
+      const mode     = this._model.getProperty('/destinationMode') || 'auto';
+      const options  = dests.map(d => {
+        const label = d.source === 'local'
+          ? `${this._esc(d.name)} (local)${d.url ? ' — ' + this._esc(d.url) : ''}`
+          : `${this._esc(d.name)}${d.url ? ' — ' + this._esc(d.url) : ''}`;
+        const sel = d.name === selected ? ' selected' : '';
+        return `<option value="${this._esc(d.name)}"${sel}>${label}</option>`;
+      }).join('');
+      const placeholder = `<option value="" disabled${selected ? '' : ' selected'}>— select a destination —</option>`;
+      const modeAuto  = mode === 'auto'  ? ' checked' : '';
+      const modeLocal = mode === 'local' ? ' checked' : '';
+      const modeBtp   = mode === 'btp'   ? ' checked' : '';
       return `
         <div class="sl-form-row">
-          <div class="sl-form-label">Destination Name <span class="sl-required">*</span></div>
+          <div class="sl-form-label">Destination Source</div>
           <div class="sl-form-control">
-            <input id="sl-destinationName" class="sl-input" type="text" list="sl-dest-list"
-              aria-label="Destination Name" placeholder="e.g. S4D_PP"
-              value="${this._esc(selected)}"/>
-            <datalist id="sl-dest-list">${datalist}</datalist>
-            <div class="sl-hint">BTP Destination name from BTP Cockpit or default-env.json. Type any name or pick from the list.</div>
+            <div style="display:flex;gap:16px;flex-wrap:wrap;padding-top:4px">
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px">
+                <input type="radio" name="destinationMode" value="auto" id="sl-dm-auto"${modeAuto}
+                  style="accent-color:var(--sl-brand)"
+                  onchange="document.getElementById('sl-card-grid').__ctrl._onModeChange('auto')"/>
+                Auto-detect
+              </label>
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px">
+                <input type="radio" name="destinationMode" value="local" id="sl-dm-local"${modeLocal}
+                  style="accent-color:var(--sl-brand)"
+                  onchange="document.getElementById('sl-card-grid').__ctrl._onModeChange('local')"/>
+                Local only
+              </label>
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px">
+                <input type="radio" name="destinationMode" value="btp" id="sl-dm-btp"${modeBtp}
+                  style="accent-color:var(--sl-brand)"
+                  onchange="document.getElementById('sl-card-grid').__ctrl._onModeChange('btp')"/>
+                BTP Destination Service
+              </label>
+              <button type="button" class="sl-btn sl-btn-ghost" style="padding:4px 10px;font-size:12px"
+                onclick="document.getElementById('sl-card-grid').__ctrl.onTestBtp()">
+                Test BTP
+              </button>
+            </div>
+            <div id="sl-btp-status" style="margin-top:6px;font-size:12px;display:none"></div>
+            <div class="sl-hint">Auto-detect uses the BTP Destination Service when <code>VCAP_SERVICES</code> has bindings, otherwise falls back to <code>default-env.json</code>.</div>
           </div>
         </div>
         <div class="sl-form-row">
-          <div class="sl-form-label">Direct URL <span style="font-weight:400;font-size:0.85em">(optional)</span></div>
+          <div class="sl-form-label">Destination <span class="sl-required">*</span></div>
           <div class="sl-form-control">
-            <input id="sl-directUrl" class="sl-input" type="text" aria-label="Direct URL"
-              placeholder="http://s4hana01.example.local:50000"/>
-            <div class="sl-hint">Bypasses BTP connectivity. For local testing against on-premise systems.</div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <select id="sl-destinationName" class="sl-input" aria-label="Destination"
+                style="height:36px;cursor:pointer;flex:1">
+                ${placeholder}${options}
+              </select>
+              <button type="button" class="sl-btn sl-btn-ghost" style="padding:4px 10px;font-size:12px;white-space:nowrap"
+                onclick="document.getElementById('sl-card-grid').__ctrl._reloadDestinations()">
+                ↻ Reload
+              </button>
+            </div>
+            <div class="sl-hint">Destinations from the selected source above.</div>
+          </div>
+        </div>
+        <div id="sl-dest-creds" style="display:none">
+          <div class="sl-form-row">
+            <div class="sl-form-label">Username</div>
+            <div class="sl-form-control">
+              <input id="sl-cred-username" class="sl-input" type="text" style="max-width:220px"
+                placeholder="SAP username" autocomplete="off"/>
+            </div>
+          </div>
+          <div class="sl-form-row">
+            <div class="sl-form-label">Password</div>
+            <div class="sl-form-control" style="display:flex;flex-direction:column;gap:6px">
+              <input id="sl-cred-password" class="sl-input" type="password" style="max-width:220px"
+                placeholder="SAP password" autocomplete="new-password"/>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                <button type="button" class="sl-btn sl-btn-ghost" style="padding:4px 12px;font-size:12px"
+                  onclick="document.getElementById('sl-card-grid').__ctrl.onSaveCredentials()">
+                  Save Credentials
+                </button>
+                <span id="sl-cred-result" style="font-size:12px"></span>
+              </div>
+              <div class="sl-hint">Stored in <code>default-env.json</code> (gitignored). Restart dev server after saving.</div>
+            </div>
           </div>
         </div>
         <div class="sl-form-row">
@@ -191,57 +236,55 @@ sap.ui.define([
         </div>`;
     },
 
-    _testCredentialFields() {
-      return `
-        <div class="sl-form-row">
-          <div class="sl-form-label">Auth Method</div>
-          <div class="sl-form-control">
-            <div style="display:flex;gap:6px;flex-wrap:wrap">
-              <label class="sl-radio-btn sl-radio-active" id="sl-authMethod-basic-lbl">
-                <input type="radio" name="sl-authMethod" value="basic" id="sl-authMethod-basic" checked
-                  onchange="document.getElementById('sl-card-grid').__ctrl._onAuthMethodChange('basic')"/>
-                Basic Auth
-              </label>
-              <label class="sl-radio-btn" id="sl-authMethod-pp-lbl">
-                <input type="radio" name="sl-authMethod" value="pp" id="sl-authMethod-pp"
-                  onchange="document.getElementById('sl-card-grid').__ctrl._onAuthMethodChange('pp')"/>
-                Principal Propagation
-              </label>
-            </div>
-            <div class="sl-hint">Basic Auth uses a username and password. Principal Propagation forwards the logged-in user's identity via SAML/OAuth (configured in the BTP Destination).</div>
-          </div>
-        </div>
-        <div id="sl-basic-auth-fields">
-          <div class="sl-form-row">
-            <div class="sl-form-label">Username</div>
-            <div class="sl-form-control">
-              <input id="sl-testUsername" class="sl-input" type="text" autocomplete="off"
-                placeholder="SAP username"/>
-            </div>
-          </div>
-          <div class="sl-form-row">
-            <div class="sl-form-label">Password</div>
-            <div class="sl-form-control">
-              <input id="sl-testPassword" class="sl-input" type="password" autocomplete="new-password"
-                placeholder="SAP password"/>
-              <div class="sl-hint">Credentials are used only for the connection test. They are never stored in SpendLens.</div>
-            </div>
-          </div>
-        </div>
-        <div id="sl-pp-note" style="display:none;padding:8px 0;font-size:13px;color:var(--sl-text-muted)">
-          Principal Propagation is configured in the BTP Destination definition. No credentials are entered here.
-        </div>`;
+    async _onModeChange(mode) {
+      this._model.setProperty('/destinationMode', mode);
+      try { await Api.saveConfig({ destinationMode: mode }); } catch { /* best-effort */ }
+      await this._reloadDestinations();
     },
 
-    _onAuthMethodChange(method) {
-      const basic = document.getElementById('sl-basic-auth-fields');
-      const pp    = document.getElementById('sl-pp-note');
-      const basicLbl = document.getElementById('sl-authMethod-basic-lbl');
-      const ppLbl    = document.getElementById('sl-authMethod-pp-lbl');
-      if (basic) basic.style.display = method === 'basic' ? 'block' : 'none';
-      if (pp)    pp.style.display    = method === 'pp'    ? 'block' : 'none';
-      if (basicLbl) basicLbl.classList.toggle('sl-radio-active', method === 'basic');
-      if (ppLbl)    ppLbl.classList.toggle('sl-radio-active',    method === 'pp');
+    async _reloadDestinations() {
+      const select = document.getElementById('sl-destinationName');
+      if (select) select.disabled = true;
+      try {
+        const dests = await Api.listDestinations();
+        this._model.setProperty('/destinations', Array.isArray(dests?.value) ? dests.value : (Array.isArray(dests) ? dests : []));
+        this._rebuildDestSelect();
+      } catch (e) {
+        this._model.setProperty('/destinations', []);
+        this._rebuildDestSelect();
+      }
+      if (select) select.disabled = false;
+    },
+
+    _rebuildDestSelect() {
+      const select = document.getElementById('sl-destinationName');
+      if (!select) return;
+      const dests    = this._model.getProperty('/destinations') || [];
+      const selected = this._model.getProperty('/destinationName') || '';
+      const options  = dests.map(d => {
+        const label = d.source === 'local'
+          ? `${this._esc(d.name)} (local)${d.url ? ' — ' + this._esc(d.url) : ''}`
+          : `${this._esc(d.name)}${d.url ? ' — ' + this._esc(d.url) : ''}`;
+        const sel = d.name === selected ? ' selected' : '';
+        return `<option value="${this._esc(d.name)}"${sel}>${label}</option>`;
+      }).join('');
+      const placeholder = `<option value="" disabled${selected ? '' : ' selected'}>— select a destination —</option>`;
+      select.innerHTML = placeholder + options;
+    },
+
+    async onTestBtp() {
+      const statusEl = document.getElementById('sl-btp-status');
+      if (statusEl) { statusEl.style.display = 'block'; statusEl.textContent = '⏳ Testing BTP Destination Service…'; }
+      try {
+        const res = await Api.testBtpAvailability();
+        const r   = res?.value ?? res;
+        if (statusEl) {
+          statusEl.textContent = r?.available ? `✅ ${r.message}` : `❌ ${r?.message || 'Not available'}`;
+          statusEl.style.color = r?.available ? 'var(--sl-success)' : 'var(--sl-error)';
+        }
+      } catch (e) {
+        if (statusEl) { statusEl.textContent = `❌ ${e.message}`; statusEl.style.color = 'var(--sl-error)'; }
+      }
     },
 
     _deepLinksFields() {
@@ -451,7 +494,6 @@ sap.ui.define([
         const onDestChange = () => {
           const val = destEl.value.trim();
           this._model.setProperty('/destinationName', val);
-          // Auto-fill deep link base URL if a known destination is selected
           const dests = this._model.getProperty('/destinations') || [];
           const dest  = dests.find(d => d.name === val);
           if (dest?.url) {
@@ -459,11 +501,13 @@ sap.ui.define([
             if (deepLinkEl) deepLinkEl.value = dest.url;
             this._model.setProperty('/deepLinkBaseUrl', dest.url);
           }
+          this._refreshCredentialsBlock(val);
+          // Auto-save destination selection immediately
+          if (val) Api.saveConfig({ destinationName: val }).catch(() => {});
         };
         destEl.addEventListener('input',  onDestChange);
         destEl.addEventListener('change', onDestChange);
       }
-      bind('sl-directUrl',       '/directUrl');
       bind('sl-odataPath',       '/odataPath');
       bind('sl-deepLinkBaseUrl', '/deepLinkBaseUrl');
       bind('sl-sapClient',       '/sapClient');
@@ -491,9 +535,9 @@ sap.ui.define([
     async _loadConfig() {
       try {
         const data = await Api.getConfig();
-        if (!data || !data.destinationName) return;
-        this._model.setProperty('/destinationName',  data.destinationName  || 'S4D_PP');
-        this._model.setProperty('/directUrl',        data.directUrl        || '');
+        if (!data) return;
+        this._model.setProperty('/destinationName',  data.destinationName  || '');
+        this._model.setProperty('/destinationMode',  data.destinationMode  || 'auto');
         this._model.setProperty('/odataPath',        data.odataPath        || '');
         this._model.setProperty('/enableDeepLinks',  !!data.enableDeepLinks);
         this._model.setProperty('/deepLinkType',     data.deepLinkType     || 'sapgui');
@@ -512,8 +556,11 @@ sap.ui.define([
     _syncDomFromModel() {
       const set = (id, prop) => { const el = document.getElementById(id); const v = this._model.getProperty(prop); if (el && v != null) el.value = v; };
       set('sl-destinationName',  '/destinationName');
-      set('sl-directUrl',        '/directUrl');
       set('sl-odataPath',        '/odataPath');
+      const dmMode = this._model.getProperty('/destinationMode') || 'auto';
+      const dmRadio = document.getElementById(`sl-dm-${dmMode}`);
+      if (dmRadio) dmRadio.checked = true;
+      this._refreshCredentialsBlock(this._model.getProperty('/destinationName'));
       set('sl-deepLinkBaseUrl',  '/deepLinkBaseUrl');
       set('sl-sapClient',        '/sapClient');
       const toggle = document.getElementById('sl-enableDeepLinks');
@@ -532,8 +579,8 @@ sap.ui.define([
     onSave: async function () {
       const strip = this.byId('msgStrip');
       const body = {
-        destinationName: document.getElementById('sl-destinationName')?.value || 'S4D_PP',
-        directUrl:       document.getElementById('sl-directUrl')?.value || '',
+        destinationName: document.getElementById('sl-destinationName')?.value || '',
+        destinationMode: this._model.getProperty('/destinationMode') || 'auto',
         odataPath:       document.getElementById('sl-odataPath')?.value || '',
         enableDeepLinks: !!document.getElementById('sl-enableDeepLinks')?.checked,
         deepLinkType:    this._model.getProperty('/deepLinkType') || 'sapgui',
@@ -555,13 +602,9 @@ sap.ui.define([
       const btnTest = this.byId('btnTest');
       btnTest.setBusy(true);
       this._renderTestResult('testing', 'Connecting to S/4HANA…', 0, '');
-      const authMethod = document.querySelector('input[name=sl-authMethod]:checked')?.value || 'basic';
-      const username   = authMethod === 'basic' ? document.getElementById('sl-testUsername')?.value?.trim() : '';
-      const password   = authMethod === 'basic' ? document.getElementById('sl-testPassword')?.value : '';
       const body = {
         destinationName: document.getElementById('sl-destinationName')?.value,
-        directUrl:       document.getElementById('sl-directUrl')?.value,
-        ...(username ? { username, password } : {})
+        odataPath:       document.getElementById('sl-odataPath')?.value,
       };
       try {
         const data   = await Api.testConnection(body);
@@ -625,52 +668,80 @@ sap.ui.define([
       }
     },
 
-    async _loadLocalDestinations() {
-      const el = document.getElementById('sl-local-dest-body');
-      if (!el) return;
+    async _loadDevCreds() {
       try {
-        const result = await Api.readLocalDestinations();
-        const content = result?.value?.content ?? result?.content ?? '{\n  "destinations": []\n}';
-        el.innerHTML = `
-          <div class="sl-form-row">
-            <div class="sl-form-label" style="align-self:flex-start;padding-top:4px">default-env.json</div>
-            <div class="sl-form-control">
-              <textarea id="sl-local-dest-editor" class="sl-input" rows="10"
-                style="font-family:monospace;font-size:0.78rem;resize:vertical;white-space:pre"
-                spellcheck="false">${this._esc(content)}</textarea>
-              <div class="sl-hint">JSON format with a "destinations" array. Changes take effect after restarting the dev server.</div>
-            </div>
-          </div>
-          <div id="sl-local-dest-result" style="margin-top:8px"></div>
-          <div style="display:flex;gap:8px;margin-top:12px">
-            <button class="sl-btn sl-btn-primary" onclick="document.getElementById('sl-card-grid').__ctrl.onSaveLocalDestinations()">
-              Save default-env.json
-            </button>
-          </div>`;
+        const res = await Api.readLocalDestinations();
+        const content = res?.value?.content ?? res?.content ?? '[]';
+        this._devCreds = JSON.parse(content);
+      } catch { this._devCreds = []; }
+    },
+
+    _refreshCredentialsBlock(destName) {
+      const block = document.getElementById('sl-dest-creds');
+      if (!block) return;
+      const dests = this._model.getProperty('/destinations') || [];
+      const dest  = dests.find(d => d.name === destName);
+      const isBasic = dest && (dest.authentication || '').toLowerCase().includes('basic');
+      if (!isBasic) { block.style.display = 'none'; return; }
+      block.style.display = 'block';
+      const existing = (Array.isArray(this._devCreds) ? this._devCreds : []).find(c => c.name === destName) || {};
+      const userEl = document.getElementById('sl-cred-username');
+      const passEl = document.getElementById('sl-cred-password');
+      const resEl  = document.getElementById('sl-cred-result');
+      if (userEl) userEl.value = existing.username || '';
+      if (passEl) passEl.value = existing.password || '';
+      if (resEl)  resEl.textContent = '';
+    },
+
+    onSaveCredentials: async function () {
+      const destName = this._model.getProperty('/destinationName');
+      const username = document.getElementById('sl-cred-username')?.value || '';
+      const password = document.getElementById('sl-cred-password')?.value || '';
+      const resEl    = document.getElementById('sl-cred-result');
+      if (!destName) { if (resEl) { resEl.style.color = 'var(--sl-error)'; resEl.textContent = 'No destination selected.'; } return; }
+
+      const base    = Array.isArray(this._devCreds) ? this._devCreds : [];
+      const existing = base.find(d => d.name === destName) || { name: destName };
+      const others   = base.filter(d => d.name !== destName);
+      const updated  = [...others, { ...existing, username, password }];
+      const content  = JSON.stringify(updated, null, 2);
+      try {
+        const res = await Api.writeLocalDestinations(content);
+        const r   = res?.value ?? res;
+        if (r?.success) {
+          this._devCreds = updated;
+          if (resEl) { resEl.style.color = 'var(--sl-success)'; resEl.textContent = 'Saved.'; }
+        } else {
+          if (resEl) { resEl.style.color = 'var(--sl-error)'; resEl.textContent = r?.message || 'Save failed.'; }
+        }
       } catch (e) {
-        if (el) el.innerHTML = `<div style="color:var(--sl-text-muted);font-size:13px">Not available: ${this._esc(e.message)}</div>`;
+        if (resEl) { resEl.style.color = 'var(--sl-error)'; resEl.textContent = e.message; }
       }
     },
 
-    onSaveLocalDestinations: async function () {
-      const textarea = document.getElementById('sl-local-dest-editor');
-      const resultEl = document.getElementById('sl-local-dest-result');
+    _jsonEditorHtml(editorId, content, hint, resultId, saveFn) {
+      return `
+        <textarea id="${editorId}" class="sl-input" rows="12"
+          style="font-family:monospace;font-size:0.78rem;resize:vertical;white-space:pre;width:100%"
+          spellcheck="false">${this._esc(content)}</textarea>
+        <div class="sl-hint" style="margin-top:6px">${hint}</div>
+        <div id="${resultId}" style="margin-top:8px"></div>
+        <button class="sl-btn sl-btn-primary" style="margin-top:10px"
+          onclick="document.getElementById('sl-card-grid').__ctrl.${saveFn}()">Save</button>`;
+    },
+
+    async _saveJsonEditor(editorId, resultId, saveFn) {
+      const textarea = document.getElementById(editorId);
+      const resultEl = document.getElementById(resultId);
       if (!textarea || !resultEl) return;
-      const content = textarea.value;
+      try { JSON.parse(textarea.value); }
+      catch (e) { resultEl.innerHTML = `<div style="color:var(--sl-error)">Invalid JSON: ${this._esc(e.message)}</div>`; return; }
       try {
-        JSON.parse(content);
-      } catch (e) {
-        resultEl.innerHTML = `<div style="color:var(--sl-error)">Invalid JSON: ${this._esc(e.message)}</div>`;
-        return;
-      }
-      try {
-        const res = await Api.writeLocalDestinations(content);
-        const r = res?.value ?? res;
-        if (r?.success) {
-          resultEl.innerHTML = `<div style="color:var(--sl-success)">${this._esc(r.message || 'Saved')}</div>`;
-        } else {
-          resultEl.innerHTML = `<div style="color:var(--sl-error)">${this._esc(r?.message || 'Save failed')}</div>`;
-        }
+        const res = await saveFn(textarea.value);
+        const r   = res?.value ?? res;
+        resultEl.innerHTML = r?.success
+          ? `<div style="color:var(--sl-success)">${this._esc(r.message || 'Saved')}</div>`
+          : `<div style="color:var(--sl-error)">${this._esc(r?.message || 'Save failed')}</div>`;
       } catch (e) {
         resultEl.innerHTML = `<div style="color:var(--sl-error)">Error: ${this._esc(e.message)}</div>`;
       }

@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(curl -s -u alice:pass -X PATCH \"http://localhost:4004/config/Config\\('main'\\)\" -H \"Content-Type: application/json\" -d '{\"destinationName\":\"S4D_PP\"}')",
+      "Bash(curl -s -u alice:pass -X POST \"http://localhost:4004/config/ReadLocalDestinations\" -H \"Content-Type: application/json\" -d '{}')",
+      "Bash(Remove-Item \"c:\\\\Users\\\\FFA\\\\OneDrive - Asapio GmbH\\\\Dev\\\\cap-spend-app\\\\srv\\\\local-destinations.json\" -Force)",
+      "Read(//c/Users/FFA/**)",
+      "Bash(Get-ChildItem -Path \"C:/Users/FFA\" -Filter \".cds*\" -Force -ErrorAction SilentlyContinue)",
+      "Bash(Select-Object FullName)",
+      "Bash(xargs ls -la)"
+    ]
+  }
+}

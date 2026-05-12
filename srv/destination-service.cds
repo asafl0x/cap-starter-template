@@ -1,5 +1,4 @@
-using { cuid } from '@sap/cds/common';
-
+@requires: 'asapio.spendlens.user'
 service DestinationBrowserService @(path:'/destination-browser') {
 
   @readonly
@@ -11,6 +10,7 @@ service DestinationBrowserService @(path:'/destination-browser') {
         authentication : String(100);
         alias          : String(100);
         description    : String(500);
+        source         : String(10);   // 'local' | 'btp'
   }
 
   function getAvailableDestinations() returns array of AvailableDestinations;

@@ -6,7 +6,7 @@ using { SpendAlert, SpendAlertHistory } from '../db/schema';
  * @requires 'authenticated-user' — XSUAA-enforced in production.
  */
 @path: '/alerts'
-@requires: 'authenticated-user'
+@requires: 'asapio.spendlens.user'
 service AlertService {
 
   // Full CRUD for alert definitions

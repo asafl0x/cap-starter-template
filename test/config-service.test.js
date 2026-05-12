@@ -177,14 +177,23 @@ describe('CDS service authorization sanity checks', () => {
     expect(cds).toMatch(/WriteLocalDestinations/);
   });
 
-  test('TestConnection accepts username + password parameters (not stored)', () => {
+  test('TestConnection uses destination-based auth — no credentials in action params', () => {
     const fs  = require('fs');
     const cds = fs.readFileSync(path.resolve(__dirname, '../srv/config-service.cds'), 'utf8');
-    expect(cds).toMatch(/username.*String/s);
-    expect(cds).toMatch(/password.*String/s);
-    // Ensure AppConfig schema does NOT have a testPassword field (credentials never persisted)
+    // Credentials are resolved from the destination — not passed as action params
+    expect(cds).not.toMatch(/username.*String/s);
+    expect(cds).not.toMatch(/password.*String/s);
+    expect(cds).toMatch(/destinationName/);
+    // Ensure AppConfig schema never persists credentials
     const schema = fs.readFileSync(path.resolve(__dirname, '../db/schema.cds'), 'utf8');
-    expect(schema).not.toMatch(/testPassword|servicePassword/);
+    expect(schema).not.toMatch(/testPassword|servicePassword|directUrl/);
+  });
+
+  test('ReadDevCredentials and WriteDevCredentials actions exist', () => {
+    const fs  = require('fs');
+    const cds = fs.readFileSync(path.resolve(__dirname, '../srv/config-service.cds'), 'utf8');
+    expect(cds).toMatch(/ReadDevCredentials/);
+    expect(cds).toMatch(/WriteDevCredentials/);
   });
 
   test('alert-service.cds requires authenticated-user for Alerts CRUD', () => {

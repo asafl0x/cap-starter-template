@@ -94,6 +94,12 @@ sap.ui.define([], function () {
     const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
     if (csrf) headers['x-csrf-token'] = csrf;
     const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
+    if (res.status === 401) {
+      if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+        window.location.href = '/';
+      }
+      throw new Error('Not authenticated (401). Please log in.');
+    }
     if (res.status === 403 && !_retried) {
       _csrf = null; // invalidate and retry once (handles stale/missing CSRF token)
       return _post(url, body, true);
@@ -201,6 +207,10 @@ sap.ui.define([], function () {
     return _post(`${BASE_CONFIG}/TestConnection`, body || {});
   }
 
+  function testBtpAvailability() {
+    return _post(`${BASE_CONFIG}/TestBtpAvailability`, {});
+  }
+
   function listDestinations() {
     return _post(`${BASE_CONFIG}/ListDestinations`, {});
   }
@@ -248,7 +258,7 @@ sap.ui.define([], function () {
   return {
     kpiSummary, spendByDimension, spendTrend, topSuppliers, filterValues, systemInfo,
     exportPOItems, poMonitorRows, purchaseOrders, purchaseOrderItems, accountAssignments,
-    getConfig, saveConfig, testConnection, listDestinations,
+    getConfig, saveConfig, testConnection, testBtpAvailability, listDestinations,
     readLocalDestinations, writeLocalDestinations,
     getAlerts, getAlertHistory, createAlert, updateAlert, deleteAlert,
     evaluateAlerts, dismissAlert,

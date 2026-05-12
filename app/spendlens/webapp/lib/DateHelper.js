@@ -48,6 +48,8 @@ sap.ui.define([], function () {
         const ly = new Date(today); ly.setFullYear(ly.getFullYear()-1);
         return { dateFrom: fmt(startOf('year', ly)), dateTo: fmt(endOf('year', ly)) };
       }
+      case 'ALL':
+        return { dateFrom: '', dateTo: '' };
       case 'CUSTOM':
         return { dateFrom: from || fmt(today), dateTo: to || fmt(today) };
       default:
@@ -59,7 +61,7 @@ sap.ui.define([], function () {
   function presetLabel(preset) {
     const map = { MTD:'This Month', QTD:'This Quarter', YTD:'This Year',
                   ROLLING90D:'Last 90 Days', LM:'Last Month', LQ:'Last Quarter',
-                  LY:'Last Year', CUSTOM:'Custom' };
+                  LY:'Last Year', ALL:'All Time', CUSTOM:'Custom' };
     return map[preset] || preset;
   }
 
@@ -105,8 +107,9 @@ if (typeof module !== 'undefined' && module.exports) {
       case 'LQ':   { const lq = new Date(today); lq.setMonth(Math.floor(lq.getMonth()/3)*3-1,1); return { dateFrom: fmt(startOf('quarter', lq)), dateTo: fmt(endOf('quarter', lq)) }; }
       case 'YTD':  return { dateFrom: fmt(startOf('year', today)), dateTo: fmt(today) };
       case 'LY':   { const ly = new Date(today); ly.setFullYear(ly.getFullYear()-1); return { dateFrom: fmt(startOf('year', ly)), dateTo: fmt(endOf('year', ly)) }; }
+      case 'ALL':    return { dateFrom: '', dateTo: '' };
       case 'CUSTOM': return { dateFrom: from || fmt(today), dateTo: to || fmt(today) };
-      default:     return { dateFrom: fmt(startOf('year', today)), dateTo: fmt(today) };
+      default:       return { dateFrom: fmt(startOf('year', today)), dateTo: fmt(today) };
     }
   }
   function priorPeriod(dateFrom, dateTo) {

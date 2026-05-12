@@ -6,7 +6,7 @@ using { AuditLog } from '../db/schema';
  * All authenticated users can read their own entries; Admins can read all entries.
  */
 @path: '/audit'
-@requires: 'authenticated-user'
+@requires: 'asapio.spendlens.user'
 service AuditService {
 
   @readonly

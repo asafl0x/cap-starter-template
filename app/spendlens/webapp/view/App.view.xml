@@ -64,6 +64,7 @@
           <content>
             <Toolbar style="Clear" class="sl-filter-row">
               <Select id="datePresetSel" width="140px" change=".onDatePresetChange" tooltip="Date range preset">
+                <core:Item key="ALL"        text="All Time"/>
                 <core:Item key="ROLLING90D" text="Last 90 Days"/>
                 <core:Item key="MTD"        text="This Month"/>
                 <core:Item key="QTD"        text="This Quarter"/>

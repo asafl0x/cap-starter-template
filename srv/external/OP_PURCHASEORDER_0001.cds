@@ -9777,7 +9777,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrde
   @title : 'Test stat./City file'
   @description : 'City file test status'
   RegionalStructureCheckStatus : String(1);
-  _PurchaseOrderTP : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrder_Type;
 };
 
 @title : 'Supplier Address (for create)'
@@ -9902,7 +9901,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrde
   @title : 'Test stat./City file'
   @description : 'City file test status'
   RegionalStructureCheckStatus : String(1);
-  _PurchaseOrderTP : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrder_Type_create;
 };
 
 @title : 'Supplier Address (for update)'
@@ -10049,9 +10047,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrde
   @description : 'Replacement Material from Supplier Requested'
   ReplacementMaterialIsRequested : Boolean;
   SAP__Messages : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_SAP__Message;
-  _PurchaseOrder : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrder_Type;
-  _PurchaseOrderItem : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderItem_Type;
-  _PurOrdItmRetProcNxtPlant : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_ProcNxtPlantsForPurOrdItmRets_Type;
 };
 
 @title : 'Return Purchase Order Item (for create)'
@@ -10083,9 +10078,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrde
   @description : 'Replacement Material from Supplier Requested'
   ReplacementMaterialIsRequested : Boolean;
   SAP__Messages : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_SAP__Message_create;
-  _PurchaseOrder : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrder_Type_create;
-  _PurchaseOrderItem : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderItem_Type_create;
-  _PurOrdItmRetProcNxtPlant : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_ProcNxtPlantsForPurOrdItmRets_Type_create;
 };
 
 @title : 'Return Purchase Order Item (for update)'
@@ -10128,8 +10120,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrde
   @title : 'Document Item'
   @description : 'Concatenation of EBELN and EBELP'
   PurchaseOrderItemUniqueID : String(15);
-  _PurchaseOrder : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrder_Type;
-  _PurchaseOrderItem : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderItem_Type;
 };
 
 @title : 'Item Notes (for create)'
@@ -10153,8 +10143,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrde
   @title : 'Document Item'
   @description : 'Concatenation of EBELN and EBELP'
   PurchaseOrderItemUniqueID : String(15);
-  _PurchaseOrder : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrder_Type_create;
-  _PurchaseOrderItem : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderItem_Type_create;
 };
 
 @title : 'Item Notes (for update)'
@@ -10208,7 +10196,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrde
   EmploymentInternalID : String(8);
   @title : 'Default Partner'
   DefaultPartner : Boolean;
-  _PurchaseOrderTP : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrder_Type;
 };
 
 @title : 'Partner (for create)'
@@ -10255,7 +10242,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrde
   EmploymentInternalID : String(8);
   @title : 'Default Partner'
   DefaultPartner : Boolean;
-  _PurchaseOrderTP : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrder_Type_create;
 };
 
 @title : 'Partner (for update)'
@@ -10335,9 +10321,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrde
   @title : 'Plant'
   Plant : String(4);
   SAP__Messages : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_SAP__Message;
-  _POInvoicingPlanItem : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_POInvoicingPlanItem_Type;
-  _PurchaseOrder : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrder_Type;
-  _PurchaseOrderItem : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderItem_Type;
 };
 
 @title : 'Invoicing Plan (for create)'
@@ -10381,9 +10364,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrde
   @title : 'Plant'
   Plant : String(4);
   SAP__Messages : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_SAP__Message_create;
-  _POInvoicingPlanItem : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_POInvoicingPlanItem_Type_create;
-  _PurchaseOrder : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrder_Type_create;
-  _PurchaseOrderItem : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderItem_Type_create;
 };
 
 @title : 'Invoicing Plan (for update)'
@@ -10523,9 +10503,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrde
   @Core.Example.Value : '15:51:04'
   ProductAvailabilityTime : Time;
   SAP__Messages : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_SAP__Message;
-  _PurchaseOrder : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrder_Type;
-  _PurchaseOrderItem : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderItem_Type;
-  _SubcontractingComponent : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_POSubcontractingComponent_Type;
 };
 
 @title : 'Schedule Lines (for create)'
@@ -10634,9 +10611,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrde
   @Core.Example.Value : '15:51:04'
   ProductAvailabilityTime : Time;
   SAP__Messages : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_SAP__Message_create;
-  _PurchaseOrder : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrder_Type_create;
-  _PurchaseOrderItem : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderItem_Type_create;
-  _SubcontractingComponent : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_POSubcontractingComponent_Type_create;
 };
 
 @title : 'Schedule Lines (for update)'
@@ -10886,9 +10860,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_POSubcontrac
   @title : 'Requirement Segment'
   RequirementSegment : String(40);
   SAP__Messages : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_SAP__Message;
-  _PurchaseOrder : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrder_Type;
-  _PurchaseOrderItem : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderItem_Type;
-  _ScheduleLine : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderScheduleLine_Type;
 };
 
 @title : 'Subcontracting Components (for create)'
@@ -11037,9 +11008,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_POSubcontrac
   @title : 'Requirement Segment'
   RequirementSegment : String(40);
   SAP__Messages : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_SAP__Message_create;
-  _PurchaseOrder : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrder_Type_create;
-  _PurchaseOrderItem : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderItem_Type_create;
-  _ScheduleLine : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderScheduleLine_Type_create;
 };
 
 @title : 'Subcontracting Components (for update)'
@@ -11398,8 +11366,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurOrderItem
   SuperordinateDocument : String(32);
   SuperordinateDocumentItem : String(70);
   SAP__Messages : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_SAP__Message;
-  _PurchaseOrder : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrder_Type;
-  _PurchaseOrderItem : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderItem_Type;
 };
 
 @title : 'Pricing Element (for create)'
@@ -11555,8 +11521,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurOrderItem
   SuperordinateDocument : String(32);
   SuperordinateDocumentItem : String(70);
   SAP__Messages : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_SAP__Message_create;
-  _PurchaseOrder : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrder_Type_create;
-  _PurchaseOrderItem : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderItem_Type_create;
 };
 
 @title : 'Pricing Element (for update)'
@@ -11702,7 +11666,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrde
   Language : String(2);
   @title : 'Long Text'
   PlainLongText : String;
-  _PurchaseOrder : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrder_Type;
 };
 
 @title : 'Header Notes (for create)'
@@ -11719,7 +11682,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrde
   Language : String(2);
   @title : 'Long Text'
   PlainLongText : String;
-  _PurchaseOrder : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrder_Type_create;
 };
 
 @title : 'Header Notes (for update)'
@@ -11885,8 +11847,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrde
   @title : 'Company Code'
   CompanyCode : String(4);
   SAP__Messages : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_SAP__Message;
-  _PurchaseOrder : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrder_Type;
-  _PurchaseOrderItem : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderItem_Type;
 };
 
 @title : 'Account Assignment (for create)'
@@ -12046,8 +12006,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrde
   @title : 'Company Code'
   CompanyCode : String(4);
   SAP__Messages : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_SAP__Message_create;
-  _PurchaseOrder : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrder_Type_create;
-  _PurchaseOrderItem : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderItem_Type_create;
 };
 
 @title : 'Account Assignment (for update)'
@@ -12246,8 +12204,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_POItemValueA
   @title : 'Item Number'
   ValAddedSrvcItemNumber : String(5);
   SAP__Messages : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_SAP__Message;
-  _PurchaseOrder : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrder_Type;
-  _PurchaseOrderItem : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderItem_Type;
 };
 
 @title : 'Value Added Service Item (for create)'
@@ -12289,8 +12245,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_POItemValueA
   ValueAddedServiceText3 : String(20);
   ValueAddedServiceLongText : String(132);
   SAP__Messages : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_SAP__Message_create;
-  _PurchaseOrder : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrder_Type_create;
-  _PurchaseOrderItem : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderItem_Type_create;
 };
 
 @title : 'Value Added Service Item (for update)'
@@ -12333,8 +12287,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_ProcNxtPlant
   @title : 'Next Plant'
   NextPlantForFollowUpActivity : String(4);
   SAP__Messages : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_SAP__Message;
-  _PurchaseOrder : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrder_Type;
-  _PurchaseOrderItemReturn : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderItemReturn_Type;
 };
 
 @title : 'Process Next Plants for Purchase Order Item Returns API View (for create)'
@@ -12353,8 +12305,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_ProcNxtPlant
   @title : 'Next Plant'
   NextPlantForFollowUpActivity : String(4);
   SAP__Messages : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_SAP__Message_create;
-  _PurchaseOrder : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrder_Type_create;
-  _PurchaseOrderItemReturn : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderItemReturn_Type_create;
 };
 
 @title : 'Process Next Plants for Purchase Order Item Returns API View (for update)'
@@ -12488,8 +12438,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurOrderItem
   @title : 'Test stat./City file'
   @description : 'City file test status'
   RegionalStructureCheckStatus : String(1);
-  _PurchaseOrder : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrder_Type;
-  _PurchaseOrderItem : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderItem_Type;
 };
 
 @title : 'Item Delivery Address (for create)'
@@ -12619,8 +12567,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurOrderItem
   @title : 'Test stat./City file'
   @description : 'City file test status'
   RegionalStructureCheckStatus : String(1);
-  _PurchaseOrder : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrder_Type_create;
-  _PurchaseOrderItem : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderItem_Type_create;
 };
 
 @title : 'Item Delivery Address (for update)'
@@ -12940,10 +12886,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrde
   @title : 'Collective Number'
   PurchasingCollectiveNumber : String(10);
   SAP__Messages : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_SAP__Message;
-  _PurchaseOrderItem : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderItem_Type;
-  _PurchaseOrderNote : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderNote_Type;
-  _PurchaseOrderPartner : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderPartner_Type;
-  _SupplierAddress : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderSupplierAddress_Type;
 };
 
 @title : 'Purchase Order (for create)'
@@ -13107,10 +13049,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrde
   @title : 'Collective Number'
   PurchasingCollectiveNumber : String(10);
   SAP__Messages : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_SAP__Message_create;
-  _PurchaseOrderItem : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderItem_Type_create;
-  _PurchaseOrderNote : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderNote_Type_create;
-  _PurchaseOrderPartner : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderPartner_Type_create;
-  _SupplierAddress : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderSupplierAddress_Type_create;
 };
 
 @title : 'Purchase Order (for update)'
@@ -13315,9 +13253,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_POInvoicingP
   @title : 'Plant'
   Plant : String(4);
   SAP__Messages : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_SAP__Message;
-  _PurchaseOrder : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrder_Type;
-  _PurchaseOrderInvoicingPlan : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderInvoicingPlan_Type;
-  _PurchaseOrderItem : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderItem_Type;
 };
 
 @title : 'Invoicing Plan Item (for create)'
@@ -13369,9 +13304,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_POInvoicingP
   @title : 'Plant'
   Plant : String(4);
   SAP__Messages : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_SAP__Message_create;
-  _PurchaseOrder : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrder_Type_create;
-  _PurchaseOrderInvoicingPlan : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderInvoicingPlan_Type_create;
-  _PurchaseOrderItem : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderItem_Type_create;
 };
 
 @title : 'Invoicing Plan Item (for update)'
@@ -13866,15 +13798,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrde
   @title : 'Stock Segment'
   StockSegment : String(40);
   SAP__Messages : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_SAP__Message;
-  _DeliveryAddress : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurOrderItemDeliveryAddress_Type;
-  _POItemValueAddedService : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_POItemValueAddedService_Type;
-  _PurchaseOrder : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrder_Type;
-  _PurchaseOrderInvoicingPlan : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderInvoicingPlan_Type;
-  _PurchaseOrderItemNote : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderItemNote_Type;
-  _PurchaseOrderItemReturn : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderItemReturn_Type;
-  _PurchaseOrderScheduleLineTP : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderScheduleLine_Type;
-  _PurOrdAccountAssignment : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderAccountAssignment_Type;
-  _PurOrdPricingElement : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurOrderItemPricingElement_Type;
 };
 
 @title : 'Purchase Order Item (for create)'
@@ -14319,15 +14242,6 @@ type Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrde
   @title : 'Stock Segment'
   StockSegment : String(40);
   SAP__Messages : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_SAP__Message_create;
-  _DeliveryAddress : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurOrderItemDeliveryAddress_Type_create;
-  _POItemValueAddedService : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_POItemValueAddedService_Type_create;
-  _PurchaseOrder : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrder_Type_create;
-  _PurchaseOrderInvoicingPlan : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderInvoicingPlan_Type_create;
-  _PurchaseOrderItemNote : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderItemNote_Type_create;
-  _PurchaseOrderItemReturn : Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderItemReturn_Type_create;
-  _PurchaseOrderScheduleLineTP : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderScheduleLine_Type_create;
-  _PurOrdAccountAssignment : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurchaseOrderAccountAssignment_Type_create;
-  _PurOrdPricingElement : many Order_types.com_sap_gateway_srvd_a2x_api_purchaseorder_2_v0001_PurOrderItemPricingElement_Type_create;
 };
 
 @title : 'Purchase Order Item (for update)'

@@ -28,21 +28,5 @@
     "testTimeout": 10000,
     "testPathIgnorePatterns": ["/node_modules/", "/test/e2e/"]
   },
-  "private": true,
-  "cds": {
-    "requires": {
-      "[production]": {
-        "auth": "xsuaa"
-      },
-      "[development]": {
-        "auth": {
-          "kind": "mocked",
-          "users": {
-            "alice": { "roles": ["Admin"] },
-            "*":     { "roles": ["Admin"] }
-          }
-        }
-      }
-    }
-  }
+  "private": true
 }

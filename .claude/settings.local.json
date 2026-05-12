@@ -7,7 +7,16 @@
       "mcp__354e2faf-d1b5-494c-b265-7f6028cf4d98__getVisibleJiraProjects",
       "mcp__354e2faf-d1b5-494c-b265-7f6028cf4d98__createJiraIssue",
       "mcp__354e2faf-d1b5-494c-b265-7f6028cf4d98__editJiraIssue",
-      "mcp__Claude_in_Chrome__tabs_context_mcp"
+      "mcp__Claude_in_Chrome__tabs_context_mcp",
+      "Bash(cds watch:*)",
+      "Bash(node:*)",
+      "Bash(powershell -Command \"Get-ChildItem 'C:\\\\Users\\\\FFA\\\\.claude\\\\plans' | Sort-Object LastWriteTime -Descending | Select-Object Name, LastWriteTime\")",
+      "Bash(Get-ChildItem \"C:\\\\Users\\\\FFA\\\\OneDrive - Asapio GmbH\\\\Dev\\\\cap-spend-app\" -Name \"*.json\")",
+      "Bash(Select-String \"Partner\" -List)",
+      "Bash(npm test *)",
+      "Bash(git add *)",
+      "Bash(git commit -m ' *)",
+      "Bash(grep -n '_getRawItems\\\\|rawItems\\\\|$select' srv/spend-service.js)"
     ]
   }
 }

@@ -3,54 +3,24 @@
   "tenant-mode": "dedicated",
   "scopes": [
     {
-      "name": "$XSAPPNAME.View",
-      "description": "Read-only access to SpendLens dashboards, analytics, PO Monitor, and Suppliers"
-    },
-    {
-      "name": "$XSAPPNAME.Manage",
-      "description": "Create, edit, and delete spend limit alerts; all Viewer permissions"
-    },
-    {
-      "name": "$XSAPPNAME.Admin",
-      "description": "Full access: configure connection settings, view audit log; all Manager permissions"
+      "name": "$XSAPPNAME.user",
+      "description": "Access to SpendLens — dashboards, analytics, PO Monitor, settings, and alerts"
     }
   ],
   "attributes": [],
   "role-templates": [
     {
-      "name": "SpendLensViewer",
-      "description": "Read-only SpendLens user — can view all dashboards and export data",
-      "scope-references": ["$XSAPPNAME.View"],
-      "attribute-references": []
-    },
-    {
-      "name": "SpendLensManager",
-      "description": "SpendLens manager — all Viewer permissions plus alert/limit management",
-      "scope-references": ["$XSAPPNAME.View", "$XSAPPNAME.Manage"],
-      "attribute-references": []
-    },
-    {
-      "name": "SpendLensAdmin",
-      "description": "SpendLens administrator — full access including system settings and audit log",
-      "scope-references": ["$XSAPPNAME.View", "$XSAPPNAME.Manage", "$XSAPPNAME.Admin"],
+      "name": "SpendLensUser",
+      "description": "SpendLens user — full access to all features",
+      "scope-references": ["$XSAPPNAME.user"],
       "attribute-references": []
     }
   ],
   "role-collections": [
     {
-      "name": "SpendLens Viewer",
-      "description": "Grants read-only access to SpendLens",
-      "role-template-references": ["$XSAPPNAME.SpendLensViewer"]
-    },
-    {
-      "name": "SpendLens Manager",
-      "description": "Grants Viewer access plus spend limit management",
-      "role-template-references": ["$XSAPPNAME.SpendLensManager"]
-    },
-    {
-      "name": "SpendLens Administrator",
-      "description": "Grants full administrative access to SpendLens",
-      "role-template-references": ["$XSAPPNAME.SpendLensAdmin"]
+      "name": "SpendLens User",
+      "description": "Grants full access to SpendLens",
+      "role-template-references": ["$XSAPPNAME.SpendLensUser"]
     }
   ],
   "authorities-inheritance": false,

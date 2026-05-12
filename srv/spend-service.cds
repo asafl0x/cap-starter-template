@@ -6,7 +6,7 @@ using { API_PURCHASEORDER_2 as PO } from './external/API_PURCHASEORDER_2';
  * @requires 'authenticated-user' — enforced by XSUAA in production; open in dev mode.
  */
 @path: '/spend'
-@requires: 'authenticated-user'
+@requires: 'asapio.spendlens.user'
 service SpendService {
 
   // ─── Pass-through views from S/4HANA ─────────────────────────────────────

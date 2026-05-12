@@ -54,7 +54,7 @@ sap.ui.define([
       this._filterExpanded = localStorage.getItem('sl_filter_expanded') === 'true';
 
       // Sync UI to initial state
-      const preset = this._state.getProperty('/datePreset') || 'ROLLING90D';
+      const preset = this._state.getProperty('/datePreset') || 'ALL';
       this.byId('datePresetSel').setSelectedKey(preset);
       this.byId('dateFieldSel').setSelectedKey(this._state.getProperty('/dateField') || 'CreationDate');
       this._updateCustomDateVisibility(preset);
@@ -236,8 +236,8 @@ sap.ui.define([
     },
 
     onClearFilters() {
-      const { dateFrom, dateTo } = DateHelper.resolve('ROLLING90D');
-      this._state.setProperty('/datePreset', 'ROLLING90D');
+      const { dateFrom, dateTo } = DateHelper.resolve('ALL');
+      this._state.setProperty('/datePreset', 'ALL');
       this._state.setProperty('/dateFrom',   dateFrom);
       this._state.setProperty('/dateTo',     dateTo);
       this._state.setProperty('/dateField',  'CreationDate');
@@ -245,13 +245,13 @@ sap.ui.define([
         CompanyCode: [], Plant: [], PurchasingOrganization: [], PurchasingGroup: [],
         MaterialGroup: [], PurchaseOrderType: [], Supplier: [], RequisitionerName: [],
       });
-      this.byId('datePresetSel').setSelectedKey('ROLLING90D');
+      this.byId('datePresetSel').setSelectedKey('ALL');
       this.byId('dateFieldSel').setSelectedKey('CreationDate');
       Object.values(MCB_MAP).forEach(id => {
         const m = this.byId(id);
         if (m) m.setSelectedKeys([]);
       });
-      this._updateCustomDateVisibility('ROLLING90D');
+      this._updateCustomDateVisibility('ALL');
       this._renderFilterChips();
       this._updateFilterToggleBtn();
       this._fireFiltersChanged();

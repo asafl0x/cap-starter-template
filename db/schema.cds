@@ -69,8 +69,7 @@ entity AuditLog {
 entity AppConfig {
   key configKey       : String(20) default 'main';
   // Connection
-  destinationName     : String(100) not null default 'S4D_PP';
-  directUrl           : String(500);       // optional: bypass BTP connectivity (dev/on-prem)
+  destinationName     : String(100) not null default '';
   odataPath           : String(500) default '/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001';
   // Connection test result (written by TestConnection action)
   lastTestStatus      : String(20)  default 'untested'; // 'ok'|'error'|'untested'
@@ -84,6 +83,8 @@ entity AppConfig {
   deepLinkType        : String(10) default 'sapgui';  // 'sapgui' | 'fiori'
   deepLinkBaseUrl     : String(500);   // SAP GUI for HTML or Fiori Launchpad base URL
   sapClient           : String(5);     // SAP client number — appended as ?sap-client=
+  // Destination source mode: 'auto' (detect VCAP_SERVICES) | 'local' | 'btp'
+  destinationMode     : String(10) default 'auto';
   // CapEx/OpEx classification: comma-separated AccountAssignmentCategory values treated as CapEx
   capexCategories     : String(200) default 'A,P,Q';
   // Org-unit label map: JSON { "CompanyCode": {"1000":"IDES AG"}, "Plant": {}, ... }

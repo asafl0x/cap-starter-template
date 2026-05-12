@@ -110,7 +110,7 @@ async function proxyViaSdk(dest, subPath, req, res) {
 cds.on('bootstrap', app => {
   if (isLocalEnv()) {
     destinationsCache.loadFromLocal();
-    console.log('[proxy] Local/direct mode – destinations loaded from local-destinations.json');
+    console.log('[proxy] Local/direct mode – destinations loaded from default-env.json');
   } else {
     const connCreds = cds.env.requires?.connectivity?.credentials ||
       cds.env.requires?.['eventstudio_cap-connectivity']?.credentials;

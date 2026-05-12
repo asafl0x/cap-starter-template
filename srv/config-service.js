@@ -1,17 +1,17 @@
 'use strict';
-const cds    = require('@sap/cds');
-const http   = require('node:http');
-const https  = require('node:https');
+const cds  = require('@sap/cds');
 const { executeHttpRequest } = require('@sap-cloud-sdk/http-client');
-const audit  = require('./audit');
+const audit = require('./audit');
+
 
 const DEFAULT_CONFIG = {
   configKey:       'main',
-  destinationName: 'S4D_PP',
+  destinationName: '',
   odataPath:       '/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001',
   lastTestStatus:  'untested',
   enableDeepLinks: false,
   deepLinkType:    'sapgui',
+  destinationMode: 'auto',
 };
 
 module.exports = class ConfigService extends cds.ApplicationService {
@@ -21,6 +21,7 @@ module.exports = class ConfigService extends cds.ApplicationService {
     cds.once('served', () => this._ensureDefaultConfig());
 
     this.on('TestConnection',         req => this._testConnection(req));
+    this.on('TestBtpAvailability',    req => this._testBtpAvailability(req));
     this.on('ReadLocalDestinations',  req => this._readLocalDestinations(req));
     this.on('WriteLocalDestinations', req => this._writeLocalDestinations(req));
 
@@ -42,53 +43,22 @@ module.exports = class ConfigService extends cds.ApplicationService {
       });
     });
 
-    // List available destinations.
-    // Local mode  → reads srv/local-destinations.json (no credentials stored here).
-    // BTP mode    → queries Destination Service; only destinations with custom
-    //               property spendLensDest=true are returned.
+    // List available destinations — delegates to shared resolver.
     // Also populates destinationsCache so the /backend-proxy route can resolve aliases.
     this.on('ListDestinations', async req => {
-      const fs   = require('fs');
-      const path = require('path');
-      const destinationsCache = require('./destinations-cache');
-      const byName = new Map();
-
-      if (!process.env.VCAP_SERVICES) {
-        // ── Local mode ──────────────────────────────────────────────────────
-        try {
-          const raw  = fs.readFileSync(path.join(__dirname, 'local-destinations.json'), 'utf8');
-          const list = JSON.parse(raw);
-          list.forEach(d => d.name && byName.set(d.name, {
-            name: d.name, url: d.url || '', authentication: d.authentication || '', proxyType: d.proxyType || '',
-          }));
-          destinationsCache.populate(list); // keep proxy cache in sync
-        } catch { /* file missing — no-op */ }
-        return [...byName.values()];
-      }
-
-      // ── BTP mode ───────────────────────────────────────────────────────────
+      const { resolveDestinations } = require('./destinations-resolver');
+      const destinationsCache       = require('./destinations-cache');
       try {
-        const { getAllDestinationsFromDestinationService } = require('@sap-cloud-sdk/connectivity');
-        const jwt   = this._extractJwt(req);
-        const dests = jwt
-          ? await getAllDestinationsFromDestinationService({ jwt })
-          : await getAllDestinationsFromDestinationService();
-
-        const filtered = dests.filter(d =>
-          String(d.originalProperties?.spendLensDest || '').toLowerCase() === 'true'
-        );
-        filtered.forEach(d => byName.set(d.name, {
-          name:           d.name,
-          url:            d.url || '',
-          authentication: d.authentication || d.originalProperties?.Authentication || '',
-          proxyType:      d.proxyType      || d.originalProperties?.ProxyType      || '',
-        }));
-        destinationsCache.populate([...byName.values()]); // keep proxy cache in sync
+        const savedConfig = await SELECT.one.from(cds.db.entities.AppConfig).where({ configKey: 'main' });
+        const mode = savedConfig?.destinationMode || 'auto';
+        const dests = await resolveDestinations(this._extractJwt(req), mode);
+        destinationsCache.populate(dests);
+        return dests.map(({ name, url, authentication, proxyType, source }) =>
+          ({ name, url, authentication, proxyType, source }));
       } catch (e) {
-        cds.log('config-service').warn('Destination Service unavailable:', e.message);
+        cds.log('config-service').warn('ListDestinations failed:', e.message);
+        return [];
       }
-
-      return [...byName.values()];
     });
 
 
@@ -107,58 +77,59 @@ module.exports = class ConfigService extends cds.ApplicationService {
   async _testConnection(req) {
     const savedConfig = await SELECT.one.from(cds.db.entities.AppConfig).where({ configKey: 'main' });
     const {
-      destinationName = savedConfig?.destinationName || 'S4D_PP',
-      directUrl = savedConfig?.directUrl || '',
-      odataPath = savedConfig?.odataPath || DEFAULT_CONFIG.odataPath,
-      username,
-      password,
+      destinationName = savedConfig?.destinationName || '',
+      odataPath       = savedConfig?.odataPath       || DEFAULT_CONFIG.odataPath,
     } = req.data || {};
     const start = Date.now();
 
     const normalizedPath = this._normalizeServicePath(odataPath);
 
+    if (!destinationName?.trim()) {
+      return { status: 'error', message: 'No destination configured.', durationMs: 0, systemInfo: '' };
+    }
+
+    const actor = req.user?.id || 'unknown';
     try {
-      let result;
-      if (directUrl?.trim()) {
-        const fullUrl = `${directUrl.trim().replace(/\/$/, '')}${normalizedPath}/$metadata`;
-        result = await this._httpGet(fullUrl, username, password);
-      } else if (destinationName?.trim()) {
-        result = await this._destinationGet(destinationName.trim(), `${normalizedPath}/$metadata`);
-      } else {
-        return {
-          status:     'error',
-          message:    'No destination or direct URL configured.',
-          durationMs: Date.now() - start,
-          systemInfo: '',
-        };
+      // Step 1: metadata reachability
+      const meta = await this._destinationGet(destinationName.trim(), `${normalizedPath}/$metadata`);
+      if (meta.status !== 200) {
+        const msg = `HTTP ${meta.status} — check destination and OData service path`;
+        await this._persistTestResult('error', msg, Date.now() - start);
+        await audit.log({ actor, entityType: 'Config', entityKey: 'main', action: 'TEST_CONNECTION', description: `Failed: ${msg}` });
+        return { status: 'error', message: msg, durationMs: Date.now() - start, systemInfo: '' };
       }
 
-      const { status, body, durationMs } = result;
+      // Step 2: confirm PurchaseOrder entity set is active
+      const entity = await this._destinationGet(destinationName.trim(), `${normalizedPath}/PurchaseOrder?$top=1&$select=PurchaseOrder`);
+      const durationMs = Date.now() - start;
 
-      if (status === 200) {
-        // Extract S/4HANA version hint from XML if present
-        const versionMatch = body.match(/Schema Namespace="([^"]+)"/);
-        const systemInfo   = versionMatch ? `OData namespace: ${versionMatch[1]}` : 'Metadata OK';
-
-        await this._persistTestResult('ok', `HTTP 200 — connection successful`, Date.now() - start);
-        await audit.log({ actor: req.user?.id || 'unknown', entityType: 'Config', entityKey: 'main',
-          action: 'TEST_CONNECTION', description: `Connection test succeeded (${durationMs} ms) — ${systemInfo}` });
-
-        return { status: 'ok', message: 'Connection successful', durationMs, systemInfo };
+      if (entity.status === 200) {
+        const msg = 'Connection successful — PurchaseOrder API accessible';
+        await this._persistTestResult('ok', msg, durationMs);
+        await audit.log({ actor, entityType: 'Config', entityKey: 'main', action: 'TEST_CONNECTION', description: `Succeeded (${durationMs} ms)` });
+        return { status: 'ok', message: msg, durationMs, systemInfo: 'Metadata OK' };
       }
 
-      const msg = `HTTP ${status} — check destination config and user authorizations`;
-      await this._persistTestResult('error', msg, Date.now() - start);
-      await audit.log({ actor: req.user?.id || 'unknown', entityType: 'Config', entityKey: 'main',
-        action: 'TEST_CONNECTION', description: `Connection test failed: ${msg}` });
-      return { status: 'error', message: msg, durationMs: Date.now() - start, systemInfo: '' };
+      const msg = `Metadata OK but PurchaseOrder entity returned HTTP ${entity.status} — check the OData service path or API activation`;
+      await this._persistTestResult('error', msg, durationMs);
+      await audit.log({ actor, entityType: 'Config', entityKey: 'main', action: 'TEST_CONNECTION', description: `Partial failure: ${msg}` });
+      return { status: 'error', message: msg, durationMs, systemInfo: 'Metadata OK' };
 
     } catch (err) {
       const msg = err.message || 'Connection failed';
       await this._persistTestResult('error', msg, Date.now() - start);
-      await audit.log({ actor: req.user?.id || 'unknown', entityType: 'Config', entityKey: 'main',
-        action: 'TEST_CONNECTION', description: `Connection test error: ${msg}` });
+      await audit.log({ actor, entityType: 'Config', entityKey: 'main', action: 'TEST_CONNECTION', description: `Error: ${msg}` });
       return { status: 'error', message: msg, durationMs: Date.now() - start, systemInfo: '' };
+    }
+  }
+
+  async _testBtpAvailability() {
+    try {
+      const { getAllDestinationsFromDestinationService } = require('@sap-cloud-sdk/connectivity');
+      await getAllDestinationsFromDestinationService();
+      return { available: true, message: 'BTP Destination Service is reachable.' };
+    } catch (e) {
+      return { available: false, message: e.message || 'BTP Destination Service not available.' };
     }
   }
 
@@ -172,47 +143,15 @@ module.exports = class ConfigService extends cds.ApplicationService {
     });
   }
 
-  /** Simple HTTP/HTTPS GET for direct-URL connection tests (local dev only). */
-  _httpGet(url, username, password) {
-    return new Promise((resolve, reject) => {
-      const parsed  = new URL(url);
-      const lib     = parsed.protocol === 'https:' ? https : http;
-      const headers = { Accept: 'application/xml,application/json' };
-      if (username && password) {
-        headers['Authorization'] = 'Basic ' + Buffer.from(`${username}:${password}`).toString('base64');
-      }
-
-      const t0 = Date.now();
-      const reqOpts = {
-        hostname: parsed.hostname,
-        port:     parsed.port || (parsed.protocol === 'https:' ? 443 : 80),
-        path:     parsed.pathname + parsed.search,
-        method:   'GET',
-        headers,
-        timeout:  10000,
-      };
-
-      const req = lib.request(reqOpts, res => {
-        let body = '';
-        res.on('data', chunk => { body += chunk; });
-        res.on('end',  () => resolve({ status: res.statusCode, body, durationMs: Date.now() - t0 }));
-      });
-
-      req.on('timeout', () => { req.destroy(); reject(new Error('Connection timed out (10 s)')); });
-      req.on('error',   err => reject(err));
-      req.end();
-    });
-  }
-
   _normalizeServicePath(path) {
     const raw = (path || '').trim() || DEFAULT_CONFIG.odataPath;
     const withLeadingSlash = raw.startsWith('/') ? raw : `/${raw}`;
     return withLeadingSlash.replace(/\/$/, '');
   }
 
-  /** Path to the local destinations file used in dev mode. */
-  _localDestPath() {
-    return require('path').join(__dirname, 'local-destinations.json');
+  /** Path to default-env.json (project root) — single source of truth for local dev destinations + credentials. */
+  _defaultEnvPath() {
+    return require('path').join(__dirname, '..', 'default-env.json');
   }
 
   /** Extract Bearer JWT from the incoming CAP request (for PP-aware destination lookup). */
@@ -225,27 +164,28 @@ module.exports = class ConfigService extends cds.ApplicationService {
   async _readLocalDestinations() {
     const fs = require('fs');
     try {
-      const content = fs.existsSync(this._localDestPath())
-        ? fs.readFileSync(this._localDestPath(), 'utf8')
-        : '[]';
-      return { content };
-    } catch (e) {
-      return { content: '[]' };
-    }
+      const p = this._defaultEnvPath();
+      const raw = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '{"destinations":[],"VCAP_SERVICES":{}}';
+      const parsed = JSON.parse(raw);
+      // Return only the destinations array — callers edit this, VCAP_SERVICES is preserved on write
+      return { content: JSON.stringify(parsed.destinations || [], null, 2) };
+    } catch { return { content: '[]' }; }
   }
 
   async _writeLocalDestinations(req) {
     const fs = require('fs');
     const { content } = req.data;
     try {
-      const parsed = JSON.parse(content);
-      if (!Array.isArray(parsed)) throw new Error('Expected a JSON array of destination objects.');
-      fs.writeFileSync(this._localDestPath(), content, 'utf8');
+      const newDests = JSON.parse(content);
+      if (!Array.isArray(newDests)) throw new Error('Expected a JSON array of destination objects.');
+      const p = this._defaultEnvPath();
+      const existing = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : { VCAP_SERVICES: {} };
+      fs.writeFileSync(p, JSON.stringify({ ...existing, destinations: newDests }, null, 2), 'utf8');
       await audit.log({
-        actor: req.user?.id || 'unknown', entityType: 'Config', entityKey: 'local-destinations',
-        action: 'UPDATE', description: 'Updated srv/local-destinations.json via Settings UI',
+        actor: req.user?.id || 'unknown', entityType: 'Config', entityKey: 'default-env',
+        action: 'UPDATE', description: 'Updated default-env.json destinations via Settings UI',
       });
-      return { success: true, message: 'srv/local-destinations.json saved. Restart the dev server for changes to take effect.' };
+      return { success: true, message: 'default-env.json saved. Restart the dev server for changes to take effect.' };
     } catch (e) {
       return { success: false, message: e.message };
     }

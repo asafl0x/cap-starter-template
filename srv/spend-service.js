@@ -33,11 +33,11 @@ async function getConfig() {
   try {
     const { AppConfig } = cds.db.entities;
     const row = await SELECT.one.from(AppConfig).where({ configKey: 'main' });
-    const cfg = row || { destinationName: 'S4D_PP' };
+    const cfg = row || {};
     cfgCache.set('appConfig', cfg);
     return cfg;
   } catch {
-    return { destinationName: 'S4D_PP' };
+    return {};
   }
 }
 
@@ -107,7 +107,7 @@ module.exports = class SpendService extends cds.ApplicationService {
   async _odataBase() {
     const cfg = await getConfig();
     return {
-      destinationName: cfg.destinationName || 'S4D_PP',
+      destinationName: cfg.destinationName || '',
       odataBase: (cfg.odataPath || DEFAULT_ODATA_PATH).replace(/\/$/, ''),
     };
   }
@@ -293,7 +293,9 @@ module.exports = class SpendService extends cds.ApplicationService {
     try {
       return await this._odata4Get(entitySet, params);
     } catch (e) {
-      cds.log('spend-service').warn(`Remote query failed for ${entitySet}: ${e.message || e}`);
+      const { odataBase, destinationName } = await this._odataBase();
+      const qs = Object.entries(params).filter(([,v]) => v != null && v !== '').map(([k,v]) => `${k}=${v}`).join('&');
+      cds.log('spend-service').warn(`S/4 query failed — dest: ${destinationName}, url: ${odataBase}/${entitySet}${qs ? '?' + qs : ''}, error: ${e.message || e}`);
       return { value: [] };
     }
   }
@@ -733,7 +735,7 @@ module.exports = class SpendService extends cds.ApplicationService {
 
   async _systemInfo(req) {
     const cfg = await getConfig();
-    const { destinationName = 'S4D_PP', sapClient = '', odataPath } = cfg;
+    const { destinationName = '', sapClient = '', odataPath } = cfg;
     const odataBase = (odataPath || DEFAULT_ODATA_PATH).replace(/\/$/, '');
     let status = 'unknown';
     try {
