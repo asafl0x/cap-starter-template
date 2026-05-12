@@ -11,10 +11,10 @@ sap.ui.define([
     init() {
       UIComponent.prototype.init.apply(this, arguments);
 
-      const { dateFrom, dateTo } = DateHelper.resolve('ALL');
+      const { dateFrom, dateTo } = DateHelper.resolve('ROLLING90D');
 
       this.setModel(new JSONModel({
-        datePreset:    'ALL',
+        datePreset:    'ROLLING90D',
         dateFrom,
         dateTo,
         dateField:     'CreationDate',

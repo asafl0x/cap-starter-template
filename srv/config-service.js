@@ -6,7 +6,7 @@ const audit = require('./audit');
 
 const DEFAULT_CONFIG = {
   configKey:       'main',
-  destinationName: '',
+  destinationName: 'S4D_LOCAL',
   odataPath:       '/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001',
   lastTestStatus:  'untested',
   enableDeepLinks: false,

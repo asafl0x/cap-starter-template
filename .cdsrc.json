@@ -20,6 +20,12 @@
           "FFA": { "roles": ["asapio.spendlens.user"] },
           "*":   { "roles": ["asapio.spendlens.user"] }
         }
+      },
+      "API_PURCHASEORDER_2": {
+        "kind": "odata",
+        "credentials": {
+          "url": "http://s4hana01.asapio.lokal:50000/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001"
+        }
       }
     }
   },
