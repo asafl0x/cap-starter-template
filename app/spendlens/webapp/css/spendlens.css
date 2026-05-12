@@ -6,30 +6,51 @@
 
 /* ── Design tokens ───────────────────────────────────────────────────────── */
 :root {
-  --sl-brand:       #0064B0;
-  --sl-brand-dark:  #004A87;
-  --sl-brand-light: #E8F3FC;
-  --sl-success:     #107E3E;
-  --sl-success-bg:  #F1FAF4;
-  --sl-warning:     #E76500;
-  --sl-warning-bg:  #FEF3E8;
-  --sl-error:       #BB0000;
-  --sl-error-bg:    #FDEAEA;
-  --sl-info:        #0064B0;
-  --sl-info-bg:     #E8F3FC;
-  --sl-neutral:     #6A7585;
-  --sl-neutral-bg:  #F3F4F6;
-  --sl-text:        #1D2939;
-  --sl-text-muted:  #6A7585;
-  --sl-border:      #D0D5DD;
-  --sl-bg:          #F7F8FA;
-  --sl-surface:     #FFFFFF;
-  --sl-radius:      8px;
-  --sl-radius-sm:   4px;
-  --sl-shadow:      0 1px 3px rgba(16,24,40,.08), 0 1px 2px rgba(16,24,40,.06);
-  --sl-shadow-md:   0 4px 8px rgba(16,24,40,.10), 0 2px 4px rgba(16,24,40,.06);
-  --sl-font:        'SAP-icons', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --sl-transition:  150ms ease;
+  /* Shell — committed dark, slight blue undertone */
+  --sl-shell:          oklch(18% 0.025 255);
+  --sl-shell-mid:      oklch(23% 0.028 255);
+  --sl-shell-text:     oklch(92% 0.008 255);
+  --sl-shell-muted:    oklch(65% 0.012 255);
+
+  /* Primary accent — slate-blue, not SAP corporate blue */
+  --sl-brand:          oklch(52% 0.14 248);
+  --sl-brand-dark:     oklch(42% 0.14 248);
+  --sl-brand-light:    oklch(96% 0.028 248);
+
+  /* Semantic */
+  --sl-success:        oklch(46% 0.13 155);
+  --sl-success-bg:     oklch(97% 0.025 155);
+  --sl-warning:        oklch(58% 0.14 52);
+  --sl-warning-bg:     oklch(97% 0.025 52);
+  --sl-error:          oklch(48% 0.18 22);
+  --sl-error-bg:       oklch(97% 0.025 22);
+  --sl-info:           oklch(52% 0.14 248);
+  --sl-info-bg:        oklch(96% 0.028 248);
+  --sl-neutral:        oklch(52% 0.008 255);
+  --sl-neutral-bg:     oklch(95% 0.006 255);
+
+  /* Text */
+  --sl-text:           oklch(18% 0.012 255);
+  --sl-text-muted:     oklch(52% 0.008 255);
+
+  /* Surfaces — all tinted toward shell hue */
+  --sl-border:         oklch(88% 0.006 255);
+  --sl-bg:             oklch(97% 0.005 255);
+  --sl-surface:        oklch(100% 0.003 255);
+
+  /* Radius */
+  --sl-radius:         8px;
+  --sl-radius-sm:      4px;
+
+  /* Elevation */
+  --sl-shadow:         0 1px 3px oklch(0% 0 0 / 0.07), 0 1px 2px oklch(0% 0 0 / 0.05);
+  --sl-shadow-md:      0 4px 12px oklch(0% 0 0 / 0.09), 0 2px 4px oklch(0% 0 0 / 0.06);
+  --sl-shadow-lg:      0 8px 24px oklch(0% 0 0 / 0.11);
+
+  /* Type */
+  --sl-font:           '72', 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --sl-font-mono:      'SFMono-Regular', 'Consolas', 'Courier New', monospace;
+  --sl-transition:     150ms ease;
 }
 
 /* ── Global resets ───────────────────────────────────────────────────────── */
@@ -65,8 +86,8 @@
 }
 .sl-filter-chip {
   display: inline-flex; align-items: center; gap: 4px;
-  background: var(--sl-brand-light); color: var(--sl-brand-dark);
-  border: 1px solid var(--sl-brand); border-radius: 12px;
+  background: var(--sl-neutral-bg); color: var(--sl-text);
+  border: 1px solid var(--sl-border); border-radius: 6px;
   font-size: 12px; padding: 2px 8px; font-weight: 500;
 }
 .sl-filter-chip button {
@@ -76,7 +97,7 @@
 
 /* ── Page layout ─────────────────────────────────────────────────────────── */
 .sl-page {
-  padding: 20px 24px 80px; min-height: 100%;
+  padding: 20px 24px 40px; min-height: 100%;
   background: var(--sl-bg);
 }
 .sl-page-header {
@@ -93,9 +114,11 @@
 /* ── KPI tiles grid ──────────────────────────────────────────────────────── */
 .sl-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-template-columns: repeat(12, 1fr);
   gap: 16px; margin-bottom: 24px;
 }
+.sl-kpi-tile.primary   { grid-column: span 4; }
+.sl-kpi-tile.secondary { grid-column: span 3; }
 .sl-kpi-tile {
   background: var(--sl-surface); border: 1px solid var(--sl-border);
   border-radius: var(--sl-radius); padding: 20px; position: relative;
@@ -106,13 +129,16 @@
 .sl-kpi-tile:focus-visible { outline: 2.5px solid var(--sl-brand); outline-offset: 2px; }
 .sl-kpi-label {
   font-size: 12px; font-weight: 500; color: var(--sl-text-muted);
-  text-transform: uppercase; letter-spacing: .06em; margin-bottom: 8px;
-  padding-right: 88px;
+  margin-bottom: 8px; padding-right: 88px;
 }
 .sl-kpi-value {
-  font-size: 28px; font-weight: 700; color: var(--sl-text);
-  line-height: 1.1; margin-bottom: 6px; overflow: hidden;
+  font-size: 24px; font-weight: 700; color: var(--sl-text);
+  line-height: 1.1; overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap;
+}
+.sl-kpi-tile.secondary .sl-kpi-value { font-size: 20px; }
+.sl-kpi-value-row {
+  display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;
 }
 .sl-kpi-meta {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
@@ -151,7 +177,7 @@
 /* ── Chart cards ─────────────────────────────────────────────────────────── */
 .sl-chart-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 5fr 4fr;
   gap: 16px; margin-bottom: 24px;
 }
 @media (max-width: 1000px) { .sl-chart-grid { grid-template-columns: 1fr; } }
@@ -205,7 +231,7 @@
 .sl-table .sl-amount { text-align: right; font-variant-numeric: tabular-nums; }
 .sl-table tbody tr[data-href] { cursor: pointer; }
 .sl-row-link { cursor: pointer; }
-.sl-row-link:hover td { background: var(--sl-brand-light); color: var(--sl-brand-dark); }
+.sl-row-link:hover td { background: var(--sl-bg); }
 
 /* ── Skeleton / loading ──────────────────────────────────────────────────── */
 .sl-skeleton {
@@ -242,7 +268,7 @@
   display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px;
 }
 .sl-dim-btn {
-  padding: 6px 14px; border-radius: 20px; border: 1.5px solid var(--sl-border);
+  padding: 6px 14px; border-radius: 6px; border: 1.5px solid var(--sl-border);
   background: var(--sl-surface); color: var(--sl-text-muted);
   font-size: 12px; font-weight: 500; cursor: pointer;
   transition: all var(--sl-transition);
@@ -314,7 +340,7 @@
   border-radius: var(--sl-radius); padding: 16px; box-shadow: var(--sl-shadow);
   display: flex; flex-direction: column; gap: 10px;
 }
-.sl-alert-card.triggered { border-left: 3px solid var(--sl-error); }
+.sl-alert-card.triggered { border-top: 2px solid var(--sl-error); background: var(--sl-error-bg); }
 .sl-alert-card-header { display: flex; align-items: flex-start; justify-content: space-between; }
 .sl-alert-name { font-weight: 600; font-size: 14px; color: var(--sl-text); }
 .sl-alert-meta { font-size: 12px; color: var(--sl-text-muted); }
@@ -370,7 +396,7 @@
 .sl-settings-tab-panel { display: block; }
 textarea.sl-input { height: auto; padding: 8px 10px; line-height: 1.5; }
 
-.sl-settings-form { max-width: 880px; }
+.sl-settings-form { max-width: 760px; }
 .sl-settings-section {
   background: var(--sl-surface); border: 1px solid var(--sl-border);
   border-radius: var(--sl-radius); margin-bottom: 20px; overflow: hidden;
@@ -450,10 +476,10 @@ textarea.sl-input { height: auto; padding: 8px 10px; line-height: 1.5; }
 .sl-admin-mode-banner { margin-bottom: 16px; }
 .sl-admin-mode-info {
   padding: 10px 14px; border-radius: var(--sl-radius); font-size: 13px;
-  border-left: 4px solid;
+  border: 1px solid; display: flex; align-items: flex-start; gap: 8px;
 }
-.sl-admin-mode-info.success { border-color: var(--sl-success); background: var(--sl-success-bg); }
-.sl-admin-mode-info.info    { border-color: var(--sl-info);    background: var(--sl-info-bg); }
+.sl-admin-mode-info.success { border-color: var(--sl-success); background: var(--sl-success-bg); color: var(--sl-success); }
+.sl-admin-mode-info.info    { border-color: var(--sl-info);    background: var(--sl-info-bg);    color: var(--sl-info); }
 
 /* ── Modal dialogs ───────────────────────────────────────────────────────── */
 .sl-dialog-overlay {
@@ -473,7 +499,7 @@ textarea.sl-input { height: auto; padding: 8px 10px; line-height: 1.5; }
 .sl-dialog-footer { padding: 14px 20px; display: flex; gap: 8px; border-top: 1px solid var(--sl-border); }
 
 /* ── Toolbar overrides ───────────────────────────────────────────────────── */
-.sapTntToolHeader { background: #0d1b2e !important; }
+.sapTntToolHeader { background: var(--sl-shell) !important; }
 .sl-brand-title { color: #fff !important; font-weight: 700 !important; }
 .sapTntToolHeader .sapMLabel,
 .sapTntToolHeader .sapMText,
@@ -491,13 +517,19 @@ textarea.sl-input { height: auto; padding: 8px 10px; line-height: 1.5; }
 
 /* ── Responsive: compact text scaling ───────────────────────────────────── */
 @media (max-width: 1200px) {
-  .sl-kpi-value { font-size: 22px; }
+  .sl-kpi-grid { grid-template-columns: repeat(6, 1fr); }
+  .sl-kpi-tile.primary   { grid-column: span 3; }
+  .sl-kpi-tile.secondary { grid-column: span 3; }
+  .sl-kpi-value { font-size: 20px; }
+  .sl-kpi-tile.secondary .sl-kpi-value { font-size: 18px; }
   .sl-chart-wrap { height: 220px; }
   .sl-chart-wrap canvas { max-height: 220px !important; }
+  .sl-chart-grid { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 768px) {
   .sl-page { padding: 12px 16px; }
   .sl-kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .sl-kpi-tile.primary, .sl-kpi-tile.secondary { grid-column: span 1; }
   .sl-chart-grid { grid-template-columns: 1fr; }
 }
 
@@ -714,8 +746,8 @@ textarea.sl-input { height: auto; padding: 8px 10px; line-height: 1.5; }
 }
 .sl-audit-source { color: var(--sl-text-muted); margin: 4px 0; line-height: 1.5; }
 .sl-audit-caveat {
-  background: var(--sl-warning-bg); border-left: 3px solid var(--sl-warning);
-  padding: 6px 10px; margin-top: 8px; border-radius: 0 4px 4px 0; font-size: 11px;
+  background: var(--sl-warning-bg); border: 1px solid var(--sl-warning);
+  padding: 6px 10px; margin-top: 8px; border-radius: var(--sl-radius-sm); font-size: 11px;
 }
 .sl-audit-section-label { font-weight: 600; color: var(--sl-text); margin: 10px 0 4px; font-size: 12px; }
 
@@ -789,9 +821,9 @@ textarea.sl-input { height: auto; padding: 8px 10px; line-height: 1.5; }
   color: var(--sl-text);
 }
 .sl-help-quote {
-  border-left: 3px solid var(--sl-brand); background: var(--sl-brand-light);
+  border: 1px solid var(--sl-border); background: var(--sl-brand-light);
   padding: 10px 16px; margin: 10px 0; font-size: 14px; line-height: 1.6;
-  color: var(--sl-brand-dark); border-radius: 0 var(--sl-radius-sm) var(--sl-radius-sm) 0;
+  color: var(--sl-brand-dark); border-radius: var(--sl-radius-sm);
 }
 .sl-help-list { padding-left: 22px; margin: 8px 0 12px; }
 .sl-help-list li { font-size: 14px; line-height: 1.7; color: var(--sl-text); margin-bottom: 3px; }
@@ -944,6 +976,20 @@ textarea.sl-input { height: auto; padding: 8px 10px; line-height: 1.5; }
 .sl-audit-old { color: var(--sl-error); text-decoration: line-through; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sl-audit-arrow { color: var(--sl-text-muted); flex-shrink: 0; }
 .sl-audit-new { color: var(--sl-success); max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── Warning strip (inline warning without side-stripe) ─────────────────── */
+.sl-warn-strip {
+  background: var(--sl-warning-bg); border: 1px solid var(--sl-warning);
+  border-radius: var(--sl-radius-sm); padding: 8px 12px; font-size: 13px;
+  display: flex; align-items: flex-start; gap: 8px;
+}
+
+/* ── Sidebar nav overrides ───────────────────────────────────────────────── */
+.sapTntSideNavigation { background: var(--sl-shell-mid) !important; border-right: 1px solid oklch(30% 0.025 255) !important; }
+.sapTntNavLI .sapTntNavLIItem { color: var(--sl-shell-muted) !important; }
+.sapTntNavLI .sapTntNavLIItem:hover { background: oklch(28% 0.025 255) !important; color: var(--sl-shell-text) !important; }
+.sapTntNavLI .sapTntNavLIItem.sapTntNavLIItemSelected { background: var(--sl-brand) !important; color: #fff !important; }
+.sapTntNavLI .sapTntNavLIItem .sapUiIcon { color: inherit !important; }
 
 /* ── Print / PDF export ──────────────────────────────────────────────────── */
 @media print {

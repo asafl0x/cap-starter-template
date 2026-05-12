@@ -268,10 +268,17 @@ sap.ui.define([
         );
       }
 
-      const tileHtml = tiles.map(t => {
+      const primaryTiles = new Set(['totalSpend', 'openPO', 'pendingRelease']);
+      const sortedTiles = [
+        ...tiles.filter(t => primaryTiles.has(t.key)),
+        ...tiles.filter(t => !primaryTiles.has(t.key)),
+      ];
+
+      const tileHtml = sortedTiles.map(t => {
         const invertDelta = t.key === 'overduePos' || t.key === 'pendingRelease' || t.key === 'supplierConcentration';
         const delta = Fmt.deltaBadge(t.cur_raw, t.prior, invertDelta, t.deltaMode);
         const nav   = t.nav ? `onclick="window.sl_navTo('${t.nav}')" tabindex="0" role="button"` : '';
+        const sizeCls = primaryTiles.has(t.key) ? 'primary' : 'secondary';
 
         // Limit / threshold indicator
         let limitHtml = '';
@@ -317,14 +324,14 @@ sap.ui.define([
             >${hasAlert ? '🔔 Limit set' : '🔔 Alert'}</button>` : '';
 
         return `
-          <div class="sl-kpi-tile ${effectiveCls}" ${nav} aria-label="${t.label}: ${t.value}">
+          <div class="sl-kpi-tile ${sizeCls} ${effectiveCls}" ${nav} aria-label="${t.label}: ${t.value}">
             ${alertBtn}
             <div class="sl-kpi-label">${t.label}</div>
-            <div class="sl-kpi-value">${t.value || '—'}</div>
-            <div class="sl-kpi-meta">
-              ${t.count ? `<span class="sl-kpi-count">${t.count}</span>` : ''}
+            <div class="sl-kpi-value-row">
+              <div class="sl-kpi-value">${t.value || '—'}</div>
               ${delta}
             </div>
+            ${t.count ? `<div class="sl-kpi-meta"><span class="sl-kpi-count">${t.count}</span></div>` : ''}
             ${limitHtml}
           </div>`;
       }).join('');
@@ -480,7 +487,7 @@ sap.ui.define([
         }).join('');
         const warnMore = warned.length > 2 ? ` <span style="color:var(--sl-text-muted);font-size:12px">+${warned.length - 2} more</span>` : '';
         html += `
-        <div style="padding:6px 12px;background:var(--sl-warning-bg);border-left:3px solid var(--sl-warning);border-radius:4px;margin-bottom:8px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12px">
+        <div class="sl-warn-strip" style="margin-bottom:8px;flex-wrap:wrap;font-size:12px">
           ${warnItems}${warnMore}
           <a style="color:var(--sl-text-muted);cursor:pointer;margin-left:auto" onclick="window.sl_navTo('alerts')">View limits →</a>
         </div>`;

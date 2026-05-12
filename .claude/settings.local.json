@@ -16,7 +16,9 @@
       "Bash(npm test *)",
       "Bash(git add *)",
       "Bash(git commit -m ' *)",
-      "Bash(grep -n '_getRawItems\\\\|rawItems\\\\|$select' srv/spend-service.js)"
+      "Bash(grep -n '_getRawItems\\\\|rawItems\\\\|$select' srv/spend-service.js)",
+      "Skill(impeccable)",
+      "Skill(impeccable:*)"
     ]
   }
 }
