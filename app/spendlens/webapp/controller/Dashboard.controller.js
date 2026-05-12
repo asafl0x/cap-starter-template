@@ -53,6 +53,15 @@ sap.ui.define([
   ];
   const TOP_N_OPTIONS = [5, 10, 50, 100];
 
+  const SPEND_MAP_DIMS = [
+    { key: 'Supplier',              label: 'Supplier' },
+    { key: 'MaterialGroup',         label: 'Material Group' },
+    { key: 'CompanyCode',           label: 'Company Code' },
+    { key: 'Plant',                 label: 'Plant' },
+    { key: 'PurchasingOrganization',label: 'Purch. Org' },
+    { key: 'PurchasingGroup',       label: 'Purch. Group' },
+  ];
+
   // Build filters JSON string for API from activeFilters object
   function buildFilters(af) {
     const out = {};
@@ -71,6 +80,7 @@ sap.ui.define([
       this._trendGrouping = 'monthly';
       this._lastTrendRows = [];
       this._lastTrendCur  = '';
+      this._spendMapDim   = 'Supplier';
 
       const router = this.getOwnerComponent().getRouter();
       router.getRoute('dashboard').attachPatternMatched(this._onMatched, this);
@@ -398,6 +408,7 @@ sap.ui.define([
         </div>
 
         ${this._renderTopDimShell()}
+        ${this._renderSpendMapShell()}
         ${Lineage.auditCard('kpiSummary')}`;
 
 
@@ -412,6 +423,7 @@ sap.ui.define([
         this._renderTrendChart(trendRows, cur);
         this._renderSupplierChart(suppliers, cur);
         this._loadTopDim();
+        this._loadSpendMap();
       }, 50);
     },
 
@@ -806,6 +818,136 @@ sap.ui.define([
             <tbody>${rowsHtml}</tbody>
           </table>
         </div>`;
+    },
+
+    // ── Spend Map (treemap) ───────────────────────────────────────────────────
+
+    _renderSpendMapShell() {
+      const ctrl = `document.getElementById('sl-dashboard').__ctrl`;
+      const dimBtns = SPEND_MAP_DIMS.map(d =>
+        `<button class="sl-btn sl-btn-ghost sl-btn-sm sl-export-hide${d.key === this._spendMapDim ? ' active' : ''}"
+          data-spdim="${d.key}"
+          onclick="${ctrl}._onSpendMapDimClick('${d.key}')">${d.label}</button>`
+      ).join('');
+      return `
+        <div class="sl-card sl-spend-map-card">
+          <div class="sl-card-header">
+            <div>
+              <div class="sl-card-title">Spend Map</div>
+              <div class="sl-card-subtitle" id="sl-spend-map-subtitle">Where does spend go?</div>
+            </div>
+            <div class="sl-btn-group sl-export-hide" role="group" aria-label="Spend map dimension">${dimBtns}</div>
+          </div>
+          <div class="sl-card-body">
+            <div class="sl-spend-map-wrap">
+              <div id="sl-spend-map-loading" class="sl-empty" style="height:100%;display:flex;align-items:center;justify-content:center">
+                <div><div class="sl-empty-icon">⏳</div><div>Loading…</div></div>
+              </div>
+              <canvas id="sl-spend-map-chart" style="display:none"></canvas>
+            </div>
+          </div>
+        </div>`;
+    },
+
+    async _loadSpendMap() {
+      if (this._charts.spendMap) { try { this._charts.spendMap.destroy(); } catch {} delete this._charts.spendMap; }
+      const canvas  = document.getElementById('sl-spend-map-chart');
+      const loading = document.getElementById('sl-spend-map-loading');
+      if (!canvas) return;
+
+      canvas.style.display = 'none';
+      if (loading) loading.style.display = 'flex';
+
+      const p = this._params();
+      try {
+        const raw  = await Api.spendByDimension({ ...p, dimension: this._spendMapDim });
+        const rows = (raw?.value ?? raw ?? []).filter(r => Number(r.netAmount) > 0);
+        const cur  = rows[0]?.currency || this._kpiData?.currency || '';
+        const dimLabel = SPEND_MAP_DIMS.find(d => d.key === this._spendMapDim)?.label || this._spendMapDim;
+        const sub = document.getElementById('sl-spend-map-subtitle');
+        if (sub) sub.textContent = `By ${dimLabel} — ${rows.length} entr${rows.length === 1 ? 'y' : 'ies'}`;
+        if (loading) loading.style.display = 'none';
+        canvas.style.display = '';
+        this._renderSpendMapChart(rows, cur);
+      } catch {
+        if (loading) { loading.innerHTML = '<div class="sl-empty-icon">⚠</div><div class="sl-empty-title">Could not load spend data</div>'; }
+      }
+    },
+
+    _renderSpendMapChart(rows, cur) {
+      const canvas = document.getElementById('sl-spend-map-chart');
+      if (!canvas || typeof Chart === 'undefined') return;
+      if (!rows.length) {
+        canvas.style.display = 'none';
+        const loading = document.getElementById('sl-spend-map-loading');
+        if (loading) { loading.style.display = 'flex'; loading.innerHTML = '<div><div class="sl-empty-icon">📊</div><div class="sl-empty-title">No spend data</div></div>'; }
+        return;
+      }
+      const total = rows.reduce((s, r) => s + Number(r.netAmount), 0);
+      try {
+        this._charts.spendMap = new Chart(canvas, {
+          type: 'treemap',
+          data: {
+            datasets: [{
+              tree: rows,
+              key: 'netAmount',
+              backgroundColor(ctx) {
+                if (ctx.type !== 'data') return 'transparent';
+                return CHART_PALETTE[ctx.dataIndex % CHART_PALETTE.length] + 'bb';
+              },
+              borderColor(ctx) {
+                if (ctx.type !== 'data') return 'transparent';
+                return CHART_PALETTE[ctx.dataIndex % CHART_PALETTE.length];
+              },
+              borderWidth: 2,
+              spacing: 2,
+              labels: {
+                display: true,
+                align: 'left',
+                position: 'top',
+                padding: 5,
+                color: 'rgba(255,255,255,0.93)',
+                font: [{ size: 11, weight: '600' }, { size: 10 }],
+                formatter(ctx) {
+                  const d = ctx.raw?._data;
+                  if (!d) return '';
+                  const name = String(d.dimensionLabel || d.dimensionValue || '—');
+                  return [name.length > 22 ? name.slice(0, 20) + '…' : name, Fmt.compact(Number(d.netAmount), cur)];
+                }
+              }
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  title(items) {
+                    const d = items[0]?.raw?._data;
+                    return d ? String(d.dimensionLabel || d.dimensionValue || '—') : '';
+                  },
+                  label(ctx) {
+                    const d = ctx.raw?._data;
+                    if (!d) return '';
+                    const pct = total > 0 ? ((Number(d.netAmount) / total) * 100).toFixed(1) : '—';
+                    return [`Spend: ${Fmt.compact(Number(d.netAmount), cur)}`, `POs: ${Fmt.number(d.poCount || 0)}`, `Share: ${pct}%`];
+                  }
+                }
+              }
+            }
+          }
+        });
+      } catch (e) {
+        console.warn('Spend map chart failed:', e.message);
+      }
+    },
+
+    _onSpendMapDimClick(dim) {
+      this._spendMapDim = dim;
+      document.querySelectorAll('[data-spdim]').forEach(b => b.classList.toggle('active', b.dataset.spdim === dim));
+      this._loadSpendMap();
     },
 
     // ── Tile alert popup ──────────────────────────────────────────────────────

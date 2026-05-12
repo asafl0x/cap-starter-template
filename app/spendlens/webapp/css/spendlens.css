@@ -337,6 +337,13 @@
 .sl-share-bar { height: 4px; border-radius: 2px; background: var(--sl-border); overflow: hidden; }
 .sl-share-fill { height: 100%; background: var(--sl-brand); border-radius: 2px; }
 
+/* ── Spend Map ───────────────────────────────────────────────────────────── */
+.sl-spend-map-card { margin-top: 0; }
+.sl-spend-map-wrap {
+  position: relative;
+  height: 400px;
+}
+
 /* ── Alert list / cards ──────────────────────────────────────────────────── */
 .sl-alert-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
