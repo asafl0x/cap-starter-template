@@ -89,8 +89,8 @@ sap.ui.define([
           toc.innerHTML = `
             <div class="sl-help-toc-label">Contents</div>
             ${h2s.map(h => `
-              <a class="sl-help-toc-link" href="#${h.id}"
-                onclick="document.querySelector('[data-sl-help]').__ctrl._scrollTo('${h.id}');return false">
+              <a class="sl-help-toc-link" href="javascript:void(0)" data-target="${h.id}"
+                onclick="document.querySelector('[data-sl-help]').__ctrl._scrollTo('${h.id}')">
                 ${h.textContent}
               </a>`).join('')}`;
         } else {
@@ -111,7 +111,7 @@ sap.ui.define([
 
     _setActiveTocLink(id) {
       document.querySelectorAll('.sl-help-toc-link').forEach(a => {
-        a.classList.toggle('active', a.getAttribute('href') === '#' + id);
+        a.classList.toggle('active', a.dataset.target === id);
       });
     },
 
@@ -123,7 +123,7 @@ sap.ui.define([
       const scrollEl = document.querySelector('.sapMScrollContainerScroll');
       if (!scrollEl) return;
 
-      const headings = links.map(a => document.getElementById(a.getAttribute('href')?.slice(1)));
+      const headings = links.map(a => document.getElementById(a.dataset.target));
 
       const onScroll = () => {
         const scroll = scrollEl.scrollTop;

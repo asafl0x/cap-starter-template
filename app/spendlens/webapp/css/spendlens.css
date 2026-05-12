@@ -369,6 +369,16 @@
 }
 .sl-settings-tab-panel { display: block; }
 textarea.sl-input { height: auto; padding: 8px 10px; line-height: 1.5; }
+.sl-radio-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 12px; font-size: 13px; cursor: pointer;
+  border: 1px solid var(--sl-border); border-radius: var(--sl-radius-sm);
+  color: var(--sl-text-muted); background: var(--sl-bg);
+  transition: all var(--sl-transition); user-select: none;
+}
+.sl-radio-btn input[type=radio] { display: none; }
+.sl-radio-btn:hover { border-color: var(--sl-brand); color: var(--sl-brand); }
+.sl-radio-active { border-color: var(--sl-brand); color: var(--sl-brand); background: var(--sl-brand-bg, #eef); font-weight: 500; }
 .sl-settings-form { max-width: 880px; }
 .sl-settings-section {
   background: var(--sl-surface); border: 1px solid var(--sl-border);

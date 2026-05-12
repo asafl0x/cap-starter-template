@@ -194,20 +194,54 @@ sap.ui.define([
     _testCredentialFields() {
       return `
         <div class="sl-form-row">
-          <div class="sl-form-label">Username</div>
+          <div class="sl-form-label">Auth Method</div>
           <div class="sl-form-control">
-            <input id="sl-testUsername" class="sl-input" type="text" autocomplete="off"
-              placeholder="SAP username (for direct URL tests only)"/>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <label class="sl-radio-btn sl-radio-active" id="sl-authMethod-basic-lbl">
+                <input type="radio" name="sl-authMethod" value="basic" id="sl-authMethod-basic" checked
+                  onchange="document.getElementById('sl-card-grid').__ctrl._onAuthMethodChange('basic')"/>
+                Basic Auth
+              </label>
+              <label class="sl-radio-btn" id="sl-authMethod-pp-lbl">
+                <input type="radio" name="sl-authMethod" value="pp" id="sl-authMethod-pp"
+                  onchange="document.getElementById('sl-card-grid').__ctrl._onAuthMethodChange('pp')"/>
+                Principal Propagation
+              </label>
+            </div>
+            <div class="sl-hint">Basic Auth uses a username and password. Principal Propagation forwards the logged-in user's identity via SAML/OAuth (configured in the BTP Destination).</div>
           </div>
         </div>
-        <div class="sl-form-row">
-          <div class="sl-form-label">Password</div>
-          <div class="sl-form-control">
-            <input id="sl-testPassword" class="sl-input" type="password" autocomplete="new-password"
-              placeholder="SAP password (for direct URL tests only)"/>
-            <div class="sl-hint">Credentials are sent only to the target system during the test. They are never stored in SpendLens.</div>
+        <div id="sl-basic-auth-fields">
+          <div class="sl-form-row">
+            <div class="sl-form-label">Username</div>
+            <div class="sl-form-control">
+              <input id="sl-testUsername" class="sl-input" type="text" autocomplete="off"
+                placeholder="SAP username"/>
+            </div>
           </div>
+          <div class="sl-form-row">
+            <div class="sl-form-label">Password</div>
+            <div class="sl-form-control">
+              <input id="sl-testPassword" class="sl-input" type="password" autocomplete="new-password"
+                placeholder="SAP password"/>
+              <div class="sl-hint">Credentials are used only for the connection test. They are never stored in SpendLens.</div>
+            </div>
+          </div>
+        </div>
+        <div id="sl-pp-note" style="display:none;padding:8px 0;font-size:13px;color:var(--sl-text-muted)">
+          Principal Propagation is configured in the BTP Destination definition. No credentials are entered here.
         </div>`;
+    },
+
+    _onAuthMethodChange(method) {
+      const basic = document.getElementById('sl-basic-auth-fields');
+      const pp    = document.getElementById('sl-pp-note');
+      const basicLbl = document.getElementById('sl-authMethod-basic-lbl');
+      const ppLbl    = document.getElementById('sl-authMethod-pp-lbl');
+      if (basic) basic.style.display = method === 'basic' ? 'block' : 'none';
+      if (pp)    pp.style.display    = method === 'pp'    ? 'block' : 'none';
+      if (basicLbl) basicLbl.classList.toggle('sl-radio-active', method === 'basic');
+      if (ppLbl)    ppLbl.classList.toggle('sl-radio-active',    method === 'pp');
     },
 
     _deepLinksFields() {
@@ -521,8 +555,9 @@ sap.ui.define([
       const btnTest = this.byId('btnTest');
       btnTest.setBusy(true);
       this._renderTestResult('testing', 'Connecting to S/4HANA…', 0, '');
-      const username = document.getElementById('sl-testUsername')?.value?.trim();
-      const password = document.getElementById('sl-testPassword')?.value;
+      const authMethod = document.querySelector('input[name=sl-authMethod]:checked')?.value || 'basic';
+      const username   = authMethod === 'basic' ? document.getElementById('sl-testUsername')?.value?.trim() : '';
+      const password   = authMethod === 'basic' ? document.getElementById('sl-testPassword')?.value : '';
       const body = {
         destinationName: document.getElementById('sl-destinationName')?.value,
         directUrl:       document.getElementById('sl-directUrl')?.value,
