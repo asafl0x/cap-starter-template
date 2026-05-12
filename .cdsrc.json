@@ -21,6 +21,11 @@
     "port": 4004
   },
   "features": {
-    "fetch_csrf": true
+    "fetch_csrf": false
+  },
+  "[production]": {
+    "features": {
+      "fetch_csrf": true
+    }
   }
 }

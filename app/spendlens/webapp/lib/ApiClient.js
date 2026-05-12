@@ -89,12 +89,15 @@ sap.ui.define([], function () {
     return res.json();
   }
 
-  async function _post(url, body) {
+  async function _post(url, body, _retried = false) {
     const csrf = await _csrfToken();
     const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
     if (csrf) headers['x-csrf-token'] = csrf;
     const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
-    if (res.status === 403) { _csrf = null; } // invalidate on 403 so next call re-fetches
+    if (res.status === 403 && !_retried) {
+      _csrf = null; // invalidate and retry once (handles stale/missing CSRF token)
+      return _post(url, body, true);
+    }
     if (!res.ok) {
       const txt = await res.text().catch(() => '');
       throw new Error(`POST ${url} → ${res.status}: ${txt}`);
@@ -202,6 +205,14 @@ sap.ui.define([], function () {
     return _post(`${BASE_CONFIG}/ListDestinations`, {});
   }
 
+  function readLocalDestinations() {
+    return _post(`${BASE_CONFIG}/ReadLocalDestinations`, {});
+  }
+
+  function writeLocalDestinations(content) {
+    return _post(`${BASE_CONFIG}/WriteLocalDestinations`, { content });
+  }
+
   // ── Alert Service ──────────────────────────────────────────────────────────
 
   function getAlerts({ $filter, $orderby } = {}) {
@@ -238,6 +249,7 @@ sap.ui.define([], function () {
     kpiSummary, spendByDimension, spendTrend, topSuppliers, filterValues, systemInfo,
     exportPOItems, poMonitorRows, purchaseOrders, purchaseOrderItems, accountAssignments,
     getConfig, saveConfig, testConnection, listDestinations,
+    readLocalDestinations, writeLocalDestinations,
     getAlerts, getAlertHistory, createAlert, updateAlert, deleteAlert,
     evaluateAlerts, dismissAlert,
     setForceRefresh

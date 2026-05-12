@@ -343,6 +343,32 @@
 .sl-kpi-alert-btn:focus-visible { outline: 2.5px solid var(--sl-brand); outline-offset: 2px; }
 
 /* ── Settings form (SAP Fiori-style sections) ────────────────────────────── */
+/* ── Settings tabs ── */
+.sl-settings-tabs {
+  display: flex; gap: 2px; margin-bottom: 20px;
+  border-bottom: 2px solid var(--sl-border);
+}
+.sl-settings-tab {
+  padding: 8px 18px; font-size: 13px; font-weight: 500;
+  color: var(--sl-text-muted); background: transparent; border: none;
+  border-bottom: 2px solid transparent; margin-bottom: -2px;
+  cursor: pointer; border-radius: var(--sl-radius-sm) var(--sl-radius-sm) 0 0;
+  transition: color var(--sl-transition);
+  display: flex; align-items: center; gap: 6px;
+}
+.sl-settings-tab:hover { color: var(--sl-text); background: var(--sl-bg); }
+.sl-settings-tab-active {
+  color: var(--sl-brand); border-bottom-color: var(--sl-brand);
+  background: transparent;
+}
+.sl-settings-tab-badge {
+  font-size: 10px; font-weight: 600; padding: 1px 5px;
+  border-radius: 3px; background: var(--sl-warning-bg);
+  color: var(--sl-warning); border: 1px solid var(--sl-warning);
+  text-transform: uppercase; letter-spacing: 0.03em;
+}
+.sl-settings-tab-panel { display: block; }
+textarea.sl-input { height: auto; padding: 8px 10px; line-height: 1.5; }
 .sl-settings-form { max-width: 880px; }
 .sl-settings-section {
   background: var(--sl-surface); border: 1px solid var(--sl-border);

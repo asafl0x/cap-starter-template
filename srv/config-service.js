@@ -20,7 +20,9 @@ module.exports = class ConfigService extends cds.ApplicationService {
     // Ensure the singleton row exists on startup
     cds.once('served', () => this._ensureDefaultConfig());
 
-    this.on('TestConnection', req => this._testConnection(req));
+    this.on('TestConnection',         req => this._testConnection(req));
+    this.on('ReadLocalDestinations',  req => this._readLocalDestinations(req));
+    this.on('WriteLocalDestinations', req => this._writeLocalDestinations(req));
 
     // Audit Config writes (PUT/PATCH from Settings UI)
     this.before('UPDATE', 'Config', async req => {
@@ -92,6 +94,8 @@ module.exports = class ConfigService extends cds.ApplicationService {
       destinationName = savedConfig?.destinationName || 'S4D_PP',
       directUrl = savedConfig?.directUrl || '',
       odataPath = savedConfig?.odataPath || DEFAULT_CONFIG.odataPath,
+      username,
+      password,
     } = req.data || {};
     const start = Date.now();
 
@@ -101,7 +105,7 @@ module.exports = class ConfigService extends cds.ApplicationService {
       let result;
       if (directUrl?.trim()) {
         const fullUrl = `${directUrl.trim().replace(/\/$/, '')}${normalizedPath}/$metadata`;
-        result = await this._httpGet(fullUrl);
+        result = await this._httpGet(fullUrl, username, password);
       } else if (destinationName?.trim()) {
         result = await this._destinationGet(destinationName.trim(), `${normalizedPath}/$metadata`);
       } else {
@@ -153,11 +157,14 @@ module.exports = class ConfigService extends cds.ApplicationService {
   }
 
   /** Simple HTTP/HTTPS GET for direct-URL connection tests (local dev only). */
-  _httpGet(url) {
+  _httpGet(url, username, password) {
     return new Promise((resolve, reject) => {
-      const parsed   = new URL(url);
-      const lib      = parsed.protocol === 'https:' ? https : http;
-      const headers  = { Accept: 'application/xml,application/json' };
+      const parsed  = new URL(url);
+      const lib     = parsed.protocol === 'https:' ? https : http;
+      const headers = { Accept: 'application/xml,application/json' };
+      if (username && password) {
+        headers['Authorization'] = 'Basic ' + Buffer.from(`${username}:${password}`).toString('base64');
+      }
 
       const t0 = Date.now();
       const reqOpts = {
@@ -185,6 +192,39 @@ module.exports = class ConfigService extends cds.ApplicationService {
     const raw = (path || '').trim() || DEFAULT_CONFIG.odataPath;
     const withLeadingSlash = raw.startsWith('/') ? raw : `/${raw}`;
     return withLeadingSlash.replace(/\/$/, '');
+  }
+
+  _localEnvPath() {
+    const path = require('path');
+    return path.resolve(process.cwd(), 'default-env.json');
+  }
+
+  async _readLocalDestinations() {
+    const fs = require('fs');
+    const filePath = this._localEnvPath();
+    try {
+      const content = fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8') : '{\n  "destinations": []\n}';
+      return { content };
+    } catch (e) {
+      return { content: `{"error": "${e.message}"}` };
+    }
+  }
+
+  async _writeLocalDestinations(req) {
+    const fs = require('fs');
+    const { content } = req.data;
+    const filePath = this._localEnvPath();
+    try {
+      JSON.parse(content); // validate JSON
+      fs.writeFileSync(filePath, content, 'utf8');
+      await audit.log({
+        actor: req.user?.id || 'unknown', entityType: 'Config', entityKey: 'local-env',
+        action: 'UPDATE', description: 'Updated default-env.json via Settings UI',
+      });
+      return { success: true, message: 'default-env.json saved. Restart the dev server for destination changes to take effect.' };
+    } catch (e) {
+      return { success: false, message: e.message };
+    }
   }
 
   async _destinationGet(destinationName, servicePath) {

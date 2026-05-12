@@ -31,6 +31,7 @@ sap.ui.define([
       this._renderPage();
       this._loadConfig();
       this._loadAlertPollingStatus();
+      this._loadLocalDestinations();
     },
 
     // ── Page render ────────────────────────────────────────────────────────────
@@ -44,64 +45,114 @@ sap.ui.define([
       el.innerHTML = `
         <div class="sl-settings-form">
 
-          <section class="sl-settings-section">
-            <div class="sl-settings-section-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
-              <div>
-                <div class="sl-settings-section-title">System Connection</div>
-                <div class="sl-settings-section-desc">S/4HANA destination and OData service path</div>
+          <!-- ── Settings tab bar ── -->
+          <div class="sl-settings-tabs" id="sl-settings-tabs">
+            <button class="sl-settings-tab sl-settings-tab-active" data-tab="conn"
+              onclick="document.getElementById('sl-card-grid').__ctrl._switchTab('conn')">
+              Connection Settings <span class="sl-settings-tab-badge">Admin</span>
+            </button>
+            <button class="sl-settings-tab" data-tab="user"
+              onclick="document.getElementById('sl-card-grid').__ctrl._switchTab('user')">
+              User Settings
+            </button>
+          </div>
+
+          <!-- ── Connection Settings (Admin only) ── -->
+          <div id="sl-tab-conn" class="sl-settings-tab-panel">
+
+            <section class="sl-settings-section">
+              <div class="sl-settings-section-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+                <div>
+                  <div class="sl-settings-section-title">System Connection</div>
+                  <div class="sl-settings-section-desc">S/4HANA destination and OData service path</div>
+                </div>
+                <span id="sl-conn-status-badge" class="sl-badge sl-badge-neutral">Not tested</span>
               </div>
-              <span id="sl-conn-status-badge" class="sl-badge sl-badge-neutral">Not tested</span>
-            </div>
-            <div class="sl-settings-section-body">
-              ${this._connectionFields()}
-              ${this._statusFields()}
-            </div>
-          </section>
+              <div class="sl-settings-section-body">
+                ${this._connectionFields()}
+                ${this._statusFields()}
+              </div>
+            </section>
 
-          <section class="sl-settings-section">
-            <div class="sl-settings-section-header">
-              <div class="sl-settings-section-title">Navigation &amp; Deep Links</div>
-              <div class="sl-settings-section-desc">Direct links from PO tables to S/4HANA documents</div>
-            </div>
-            <div class="sl-settings-section-body">
-              ${this._deepLinksFields()}
-            </div>
-          </section>
+            <section class="sl-settings-section">
+              <div class="sl-settings-section-header">
+                <div class="sl-settings-section-title">Test Credentials</div>
+                <div class="sl-settings-section-desc">Optional basic authentication credentials used only for the connection test — never stored.</div>
+              </div>
+              <div class="sl-settings-section-body">
+                ${this._testCredentialFields()}
+              </div>
+            </section>
 
-          <section class="sl-settings-section">
-            <div class="sl-settings-section-header">
-              <div class="sl-settings-section-title">CapEx / OpEx Classification</div>
-              <div class="sl-settings-section-desc">Which AccountAssignmentCategory values are treated as capital expenditure (CapEx). All others are OpEx.</div>
-            </div>
-            <div class="sl-settings-section-body">
-              ${this._capexFields()}
-            </div>
-          </section>
+            <section class="sl-settings-section" id="sl-local-dest-section">
+              <div class="sl-settings-section-header">
+                <div class="sl-settings-section-title">Local Destinations <span style="font-size:11px;font-weight:400;opacity:0.7">(default-env.json)</span></div>
+                <div class="sl-settings-section-desc">Edit local destination definitions for development. Requires a dev server restart to take effect.</div>
+              </div>
+              <div class="sl-settings-section-body" id="sl-local-dest-body">
+                <div style="color:var(--sl-text-muted);font-size:13px">Loading…</div>
+              </div>
+            </section>
 
-          <section class="sl-settings-section">
-            <div class="sl-settings-section-header">
-              <div class="sl-settings-section-title">Org-Unit Labels</div>
-              <div class="sl-settings-section-desc">Configure display names for Company Codes, Plants, Purchasing Orgs, and Purchasing Groups. ID is shown as secondary text.</div>
-            </div>
-            <div class="sl-settings-section-body">
-              ${this._orgUnitFields()}
-            </div>
-          </section>
+            <section class="sl-settings-section" id="sl-alert-polling-section">
+              <div class="sl-settings-section-header">
+                <div class="sl-settings-section-title">Spend Limit Auto-Refresh</div>
+                <div class="sl-settings-section-desc">Auto-refresh schedule from active limits. Configure per-limit intervals in the Limits view.</div>
+              </div>
+              <div class="sl-settings-section-body" id="sl-alert-polling-body">
+                <div style="color:var(--sl-text-muted);font-size:13px">Loading…</div>
+              </div>
+            </section>
 
-          <section class="sl-settings-section" id="sl-alert-polling-section">
-            <div class="sl-settings-section-header">
-              <div class="sl-settings-section-title">Spend Limit Auto-Refresh</div>
-              <div class="sl-settings-section-desc">Shows the current auto-refresh schedule derived from active limits. Configure per-limit refresh intervals in the Limits view.</div>
-            </div>
-            <div class="sl-settings-section-body" id="sl-alert-polling-body">
-              <div style="color:var(--sl-text-muted);font-size:13px">Loading…</div>
-            </div>
-          </section>
+          </div>
+
+          <!-- ── User Settings (all users) ── -->
+          <div id="sl-tab-user" class="sl-settings-tab-panel" style="display:none">
+
+            <section class="sl-settings-section">
+              <div class="sl-settings-section-header">
+                <div class="sl-settings-section-title">Navigation &amp; Deep Links</div>
+                <div class="sl-settings-section-desc">Direct links from PO tables to S/4HANA documents</div>
+              </div>
+              <div class="sl-settings-section-body">
+                ${this._deepLinksFields()}
+              </div>
+            </section>
+
+            <section class="sl-settings-section">
+              <div class="sl-settings-section-header">
+                <div class="sl-settings-section-title">CapEx / OpEx Classification</div>
+                <div class="sl-settings-section-desc">Which AccountAssignmentCategory values are treated as capital expenditure (CapEx). All others are OpEx.</div>
+              </div>
+              <div class="sl-settings-section-body">
+                ${this._capexFields()}
+              </div>
+            </section>
+
+            <section class="sl-settings-section">
+              <div class="sl-settings-section-header">
+                <div class="sl-settings-section-title">Org-Unit Labels</div>
+                <div class="sl-settings-section-desc">Configure display names for Company Codes, Plants, Purchasing Orgs, and Purchasing Groups.</div>
+              </div>
+              <div class="sl-settings-section-body">
+                ${this._orgUnitFields()}
+              </div>
+            </section>
+
+          </div>
 
         </div>`;
 
       this._bindInputs();
       this._bindDeepLinks();
+    },
+
+    _switchTab(tab) {
+      document.querySelectorAll('.sl-settings-tab-panel').forEach(p => p.style.display = 'none');
+      document.querySelectorAll('.sl-settings-tab').forEach(b => b.classList.remove('sl-settings-tab-active'));
+      const panel = document.getElementById(`sl-tab-${tab}`);
+      if (panel) panel.style.display = 'block';
+      document.querySelectorAll(`.sl-settings-tab[data-tab="${tab}"]`).forEach(b => b.classList.add('sl-settings-tab-active'));
     },
 
     // ── Section bodies ─────────────────────────────────────────────────────────
@@ -136,6 +187,25 @@ sap.ui.define([
               style="font-family:monospace;font-size:0.82rem"
               value="/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001"/>
             <div class="sl-hint">Default path for API_PURCHASEORDER_2 (OData v4). Usually unchanged.</div>
+          </div>
+        </div>`;
+    },
+
+    _testCredentialFields() {
+      return `
+        <div class="sl-form-row">
+          <div class="sl-form-label">Username</div>
+          <div class="sl-form-control">
+            <input id="sl-testUsername" class="sl-input" type="text" autocomplete="off"
+              placeholder="SAP username (for direct URL tests only)"/>
+          </div>
+        </div>
+        <div class="sl-form-row">
+          <div class="sl-form-label">Password</div>
+          <div class="sl-form-control">
+            <input id="sl-testPassword" class="sl-input" type="password" autocomplete="new-password"
+              placeholder="SAP password (for direct URL tests only)"/>
+            <div class="sl-hint">Credentials are sent only to the target system during the test. They are never stored in SpendLens.</div>
           </div>
         </div>`;
     },
@@ -451,9 +521,12 @@ sap.ui.define([
       const btnTest = this.byId('btnTest');
       btnTest.setBusy(true);
       this._renderTestResult('testing', 'Connecting to S/4HANA…', 0, '');
+      const username = document.getElementById('sl-testUsername')?.value?.trim();
+      const password = document.getElementById('sl-testPassword')?.value;
       const body = {
         destinationName: document.getElementById('sl-destinationName')?.value,
-        directUrl:       document.getElementById('sl-directUrl')?.value
+        directUrl:       document.getElementById('sl-directUrl')?.value,
+        ...(username ? { username, password } : {})
       };
       try {
         const data   = await Api.testConnection(body);
@@ -514,6 +587,57 @@ sap.ui.define([
           ${rows}`;
       } catch (e) {
         el.innerHTML = `<div style="color:var(--sl-text-muted);font-size:13px">Could not load limits: ${this._esc(e.message)}</div>`;
+      }
+    },
+
+    async _loadLocalDestinations() {
+      const el = document.getElementById('sl-local-dest-body');
+      if (!el) return;
+      try {
+        const result = await Api.readLocalDestinations();
+        const content = result?.value?.content ?? result?.content ?? '{\n  "destinations": []\n}';
+        el.innerHTML = `
+          <div class="sl-form-row">
+            <div class="sl-form-label" style="align-self:flex-start;padding-top:4px">default-env.json</div>
+            <div class="sl-form-control">
+              <textarea id="sl-local-dest-editor" class="sl-input" rows="10"
+                style="font-family:monospace;font-size:0.78rem;resize:vertical;white-space:pre"
+                spellcheck="false">${this._esc(content)}</textarea>
+              <div class="sl-hint">JSON format with a "destinations" array. Changes take effect after restarting the dev server.</div>
+            </div>
+          </div>
+          <div id="sl-local-dest-result" style="margin-top:8px"></div>
+          <div style="display:flex;gap:8px;margin-top:12px">
+            <button class="sl-btn sl-btn-primary" onclick="document.getElementById('sl-card-grid').__ctrl.onSaveLocalDestinations()">
+              Save default-env.json
+            </button>
+          </div>`;
+      } catch (e) {
+        if (el) el.innerHTML = `<div style="color:var(--sl-text-muted);font-size:13px">Not available: ${this._esc(e.message)}</div>`;
+      }
+    },
+
+    onSaveLocalDestinations: async function () {
+      const textarea = document.getElementById('sl-local-dest-editor');
+      const resultEl = document.getElementById('sl-local-dest-result');
+      if (!textarea || !resultEl) return;
+      const content = textarea.value;
+      try {
+        JSON.parse(content);
+      } catch (e) {
+        resultEl.innerHTML = `<div style="color:var(--sl-error)">Invalid JSON: ${this._esc(e.message)}</div>`;
+        return;
+      }
+      try {
+        const res = await Api.writeLocalDestinations(content);
+        const r = res?.value ?? res;
+        if (r?.success) {
+          resultEl.innerHTML = `<div style="color:var(--sl-success)">${this._esc(r.message || 'Saved')}</div>`;
+        } else {
+          resultEl.innerHTML = `<div style="color:var(--sl-error)">${this._esc(r?.message || 'Save failed')}</div>`;
+        }
+      } catch (e) {
+        resultEl.innerHTML = `<div style="color:var(--sl-error)">Error: ${this._esc(e.message)}</div>`;
       }
     },
 

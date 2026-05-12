@@ -20,14 +20,16 @@ service ConfigService {
   action TestConnection(
     destinationName : String,
     directUrl       : String,
-    odataPath       : String
+    odataPath       : String,
+    username        : String,  // optional basic-auth credentials for direct-URL tests (never stored)
+    password        : String
   ) returns TestConnectionResult;
 
   type TestConnectionResult {
     status      : String(20);  // 'ok' | 'error'
     message     : String(500);
     durationMs  : Integer;
-    systemInfo  : String(500); // e.g. S/4HANA version from $metadata
+    systemInfo  : String(500);
   }
 
   /** List all available destinations (local or BTP). Admin only. */
@@ -35,9 +37,22 @@ service ConfigService {
   action ListDestinations() returns array of DestinationInfo;
 
   type DestinationInfo {
-    name : String(100);
-    url  : String(500);
+    name           : String(100);
+    url            : String(500);
     authentication : String(50);
-    proxyType : String(50);
+    proxyType      : String(50);
+  }
+
+  /** Read default-env.json for local destination editing (dev mode only). Admin only. */
+  @requires: 'Admin'
+  action ReadLocalDestinations() returns { content : String };
+
+  /** Write default-env.json for local destination editing (dev mode only). Admin only. */
+  @requires: 'Admin'
+  action WriteLocalDestinations(content : String) returns WriteLocalDestResult;
+
+  type WriteLocalDestResult {
+    success : Boolean;
+    message : String(500);
   }
 }

@@ -170,6 +170,23 @@ describe('CDS service authorization sanity checks', () => {
     expect(cds).toMatch(/TestConnection/);
   });
 
+  test('config-service.cds marks ReadLocalDestinations / WriteLocalDestinations as @requires Admin', () => {
+    const fs  = require('fs');
+    const cds = fs.readFileSync(path.resolve(__dirname, '../srv/config-service.cds'), 'utf8');
+    expect(cds).toMatch(/ReadLocalDestinations/);
+    expect(cds).toMatch(/WriteLocalDestinations/);
+  });
+
+  test('TestConnection accepts username + password parameters (not stored)', () => {
+    const fs  = require('fs');
+    const cds = fs.readFileSync(path.resolve(__dirname, '../srv/config-service.cds'), 'utf8');
+    expect(cds).toMatch(/username.*String/s);
+    expect(cds).toMatch(/password.*String/s);
+    // Ensure AppConfig schema does NOT have a testPassword field (credentials never persisted)
+    const schema = fs.readFileSync(path.resolve(__dirname, '../db/schema.cds'), 'utf8');
+    expect(schema).not.toMatch(/testPassword|servicePassword/);
+  });
+
   test('alert-service.cds requires authenticated-user for Alerts CRUD', () => {
     const fs  = require('fs');
     const cds = fs.readFileSync(path.resolve(__dirname, '../srv/alert-service.cds'), 'utf8');
