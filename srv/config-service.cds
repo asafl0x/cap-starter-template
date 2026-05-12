@@ -20,10 +20,7 @@ service ConfigService {
   action TestConnection(
     destinationName : String,
     directUrl       : String,
-    odataPath       : String,
-    authMode        : String,
-    serviceUsername : String,
-    servicePassword : String
+    odataPath       : String
   ) returns TestConnectionResult;
 
   type TestConnectionResult {

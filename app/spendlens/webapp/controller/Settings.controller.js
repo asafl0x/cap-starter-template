@@ -109,15 +109,16 @@ sap.ui.define([
     _connectionFields() {
       const dests    = this._model.getProperty('/destinations') || [];
       const selected = this._model.getProperty('/destinationName') || '';
-      const options  = dests.length
-        ? dests.map(d => `<option value="${this._esc(d.name)}"${d.name === selected ? ' selected' : ''}>${this._esc(d.name)}${d.url ? ` (${this._esc(d.url)})` : ''}</option>`).join('')
-        : `<option value="${this._esc(selected)}">${this._esc(selected) || 'No destinations found'}</option>`;
+      const datalist = dests.map(d => `<option value="${this._esc(d.name)}">${this._esc(d.name)}${d.url ? ` — ${this._esc(d.url)}` : ''}</option>`).join('');
       return `
         <div class="sl-form-row">
           <div class="sl-form-label">Destination Name <span class="sl-required">*</span></div>
           <div class="sl-form-control">
-            <select id="sl-destinationName" class="sl-input" aria-label="Destination Name" style="height:36px">${options}</select>
-            <div class="sl-hint">BTP Destination name configured in BTP Cockpit or default-env.json</div>
+            <input id="sl-destinationName" class="sl-input" type="text" list="sl-dest-list"
+              aria-label="Destination Name" placeholder="e.g. S4D_PP"
+              value="${this._esc(selected)}"/>
+            <datalist id="sl-dest-list">${datalist}</datalist>
+            <div class="sl-hint">BTP Destination name from BTP Cockpit or default-env.json. Type any name or pick from the list.</div>
           </div>
         </div>
         <div class="sl-form-row">
@@ -343,10 +344,10 @@ sap.ui.define([
       };
       const destEl = document.getElementById('sl-destinationName');
       if (destEl) {
-        destEl.addEventListener('change', () => {
-          const val = destEl.value;
+        const onDestChange = () => {
+          const val = destEl.value.trim();
           this._model.setProperty('/destinationName', val);
-          // Auto-fill deep link base URL from destination URL
+          // Auto-fill deep link base URL if a known destination is selected
           const dests = this._model.getProperty('/destinations') || [];
           const dest  = dests.find(d => d.name === val);
           if (dest?.url) {
@@ -354,9 +355,9 @@ sap.ui.define([
             if (deepLinkEl) deepLinkEl.value = dest.url;
             this._model.setProperty('/deepLinkBaseUrl', dest.url);
           }
-        });
-        const v = this._model.getProperty('/destinationName');
-        if (v) destEl.value = v;
+        };
+        destEl.addEventListener('input',  onDestChange);
+        destEl.addEventListener('change', onDestChange);
       }
       bind('sl-directUrl',       '/directUrl');
       bind('sl-odataPath',       '/odataPath');

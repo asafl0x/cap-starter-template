@@ -61,6 +61,18 @@ sap.ui.define([], function () {
     return (Date.now() - ts) < REFRESH_TTL_MS;
   }
 
+  // CAP requires x-csrf-token on all mutating requests (POST/PATCH/DELETE).
+  // Fetch once per page session; token is reset if we get a 403.
+  let _csrf = null;
+  async function _csrfToken() {
+    if (_csrf) return _csrf;
+    try {
+      const r = await fetch(`${BASE_CONFIG}/`, { headers: { 'x-csrf-token': 'fetch' } });
+      _csrf = r.headers.get('x-csrf-token') || '';
+    } catch { _csrf = ''; }
+    return _csrf;
+  }
+
   async function _get(url) {
     const headers = { Accept: 'application/json' };
     if (_isForceRefresh()) headers['x-spend-refresh'] = 'true';
@@ -70,11 +82,11 @@ sap.ui.define([], function () {
   }
 
   async function _post(url, body) {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body:   JSON.stringify(body)
-    });
+    const csrf = await _csrfToken();
+    const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
+    if (csrf) headers['x-csrf-token'] = csrf;
+    const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
+    if (res.status === 403) { _csrf = null; } // invalidate on 403 so next call re-fetches
     if (!res.ok) {
       const txt = await res.text().catch(() => '');
       throw new Error(`POST ${url} → ${res.status}: ${txt}`);
@@ -85,17 +97,18 @@ sap.ui.define([], function () {
   }
 
   async function _patch(url, body) {
-    const res = await fetch(url, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body:   JSON.stringify(body)
-    });
+    const csrf = await _csrfToken();
+    const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
+    if (csrf) headers['x-csrf-token'] = csrf;
+    const res = await fetch(url, { method: 'PATCH', headers, body: JSON.stringify(body) });
     if (!res.ok) throw new Error(`PATCH ${url} → ${res.status}`);
     return res.json().catch(() => null);
   }
 
   async function _delete(url) {
-    const res = await fetch(url, { method: 'DELETE' });
+    const csrf = await _csrfToken();
+    const headers = csrf ? { 'x-csrf-token': csrf } : {};
+    const res = await fetch(url, { method: 'DELETE', headers });
     if (!res.ok) throw new Error(`DELETE ${url} → ${res.status}`);
   }
 
