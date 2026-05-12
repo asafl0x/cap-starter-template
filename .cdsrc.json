@@ -2,7 +2,7 @@
   "requires": {
     "db": {
       "kind": "sqlite",
-      "credentials": { "database": ":memory:" }
+      "credentials": { "database": "spendlens-dev.sqlite" }
     },
     "auth": {
       "kind": "mocked",
