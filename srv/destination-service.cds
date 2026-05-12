@@ -1,3 +1,4 @@
+﻿// © 2026 ASAPIO GmbH. Licensed under Proprietary License.
 @requires: 'asapio.spendlens.user'
 service DestinationBrowserService @(path:'/destination-browser') {
 

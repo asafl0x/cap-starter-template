@@ -1,3 +1,4 @@
+﻿// © 2026 ASAPIO GmbH. Licensed under Proprietary License.
 using { cuid, managed } from '@sap/cds/common';
 
 // ─── Spend Alerts ────────────────────────────────────────────────────────────

@@ -1,3 +1,4 @@
+﻿// © 2026 ASAPIO GmbH. Licensed under Proprietary License.
 sap.ui.define([
   'sap/ui/core/mvc/Controller',
   'spendlens/app/lib/ApiClient',
@@ -617,7 +618,7 @@ sap.ui.define([
             r.poCount || 0
           ].map(escape).join(','));
         }
-        filename = `SpendLens_Trend_${this._activeDim}_${new Date().toISOString().split('T')[0]}.csv`;
+        filename = `ASAPIO_SpendLens_Trend_${this._activeDim}_${new Date().toISOString().split('T')[0]}.csv`;
       } else {
         const rows = [...this._data].sort((a, b) => Number(b.netAmount) - Number(a.netAmount));
         if (!rows.length) { sap.m.MessageToast.show('No data to export.'); return; }
@@ -635,7 +636,7 @@ sap.ui.define([
             r.poCount || 0
           ].map(escape).join(','));
         }
-        filename = `SpendLens_Analytics_${this._activeDim}_${new Date().toISOString().split('T')[0]}.csv`;
+        filename = `ASAPIO_SpendLens_Analytics_${this._activeDim}_${new Date().toISOString().split('T')[0]}.csv`;
       }
 
       const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });

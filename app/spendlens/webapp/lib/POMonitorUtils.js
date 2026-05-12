@@ -1,3 +1,4 @@
+﻿// © 2026 ASAPIO GmbH. Licensed under Proprietary License.
 /**
  * Pure functions for PO Monitor item aggregation, row merging, and tab filtering.
  * No SAPUI5 or Formatters dependencies — fully testable in Node.js/Jest.

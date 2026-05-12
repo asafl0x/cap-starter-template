@@ -1,3 +1,4 @@
+﻿// © 2026 ASAPIO GmbH. Licensed under Proprietary License.
 /**
  * Focused CDS model for SAP Purchase Order OData v4 API (API_PURCHASEORDER_2).
  * Only fields used for SpendLens KPIs, aggregations, filters and the ALP list.

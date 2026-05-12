@@ -1,3 +1,4 @@
+﻿// © 2026 ASAPIO GmbH. Licensed under Proprietary License.
 sap.ui.define([
   'sap/ui/core/mvc/Controller',
   'spendlens/app/lib/ApiClient',
@@ -656,7 +657,7 @@ sap.ui.define([
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
         const url  = URL.createObjectURL(blob);
         const a    = document.createElement('a');
-        a.href = url; a.download = `SpendLens_POMonitor_${new Date().toISOString().split('T')[0]}.csv`;
+        a.href = url; a.download = `ASAPIO_SpendLens_POMonitor_${new Date().toISOString().split('T')[0]}.csv`;
         document.body.appendChild(a); a.click(); document.body.removeChild(a);
         URL.revokeObjectURL(url);
       } catch (e) {

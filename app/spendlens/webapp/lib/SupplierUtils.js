@@ -1,3 +1,4 @@
+﻿// © 2026 ASAPIO GmbH. Licensed under Proprietary License.
 /**
  * Pure helper functions for supplier relationship metrics.
  * All metrics are computed from data already available on the client — no extra API calls.

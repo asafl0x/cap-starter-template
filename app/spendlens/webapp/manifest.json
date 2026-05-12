@@ -3,8 +3,8 @@
   "sap.app": {
     "id": "spendlens.app",
     "type": "application",
-    "title": "SpendLens",
-    "description": "SAP S/4HANA Spend Intelligence",
+    "title": "ASAPIO Spend Lens",
+    "description": "SAP S/4HANA Procurement Spend Intelligence by ASAPIO GmbH",
     "applicationVersion": { "version": "5.2.0" },
     "dataSources": {}
   },

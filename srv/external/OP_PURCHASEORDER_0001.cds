@@ -1,3 +1,4 @@
+﻿// © 2026 ASAPIO GmbH. Licensed under Proprietary License.
 /* checksum : 04150e9088b75555017d4d53c99fae72 */
 namespace Purchase;
 

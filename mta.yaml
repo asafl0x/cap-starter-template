@@ -1,7 +1,7 @@
 _schema-version: 3.3.0
 ID: cap-spend-app
 version: 5.2.0
-description: "SpendLens — SAP S/4HANA Procurement Intelligence"
+description: "ASAPIO Spend Lens — SAP S/4HANA Procurement Intelligence"
 parameters:
   enable-parallel-deployments: true
 build-parameters:
@@ -10,6 +10,8 @@ build-parameters:
       commands:
         - npm ci
         - npx cds build --production
+        - cp readme.md gen/srv/readme.md
+        - cp techdoc.md gen/srv/techdoc.md
 
 modules:
   - name: cap-spend-app-srv

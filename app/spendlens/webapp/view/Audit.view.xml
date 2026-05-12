@@ -1,3 +1,4 @@
+﻿<!-- © 2026 ASAPIO GmbH. Licensed under Proprietary License. -->
 <mvc:View
   controllerName="spendlens.app.controller.Audit"
   xmlns:mvc="sap.ui.core.mvc"

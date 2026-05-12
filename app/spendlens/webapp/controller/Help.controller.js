@@ -1,3 +1,4 @@
+﻿// © 2026 ASAPIO GmbH. Licensed under Proprietary License.
 sap.ui.define([
   'sap/ui/core/mvc/Controller'
 ], function (Controller) {
@@ -36,7 +37,7 @@ sap.ui.define([
         <div class="sl-page-header">
           <div>
             <h1 class="sl-page-title">Help &amp; Documentation</h1>
-            <p class="sl-page-subtitle">SpendLens — SAP S/4HANA Procurement Intelligence</p>
+            <p class="sl-page-subtitle">ASAPIO Spend Lens — SAP S/4HANA Procurement Intelligence</p>
           </div>
           <div style="display:flex;gap:8px;align-items:center">
             <input type="search" id="sl-help-search" placeholder="Search docs…"
@@ -46,6 +47,7 @@ sap.ui.define([
             <button class="sl-btn sl-btn-ghost" onclick="window.print()" aria-label="Print">⎙ Print</button>
           </div>
         </div>
+        <div id="sl-help-tabs" style="margin-bottom:20px"></div>
         <div class="sl-help-layout">
           <nav class="sl-help-toc" id="sl-help-toc" aria-label="Table of contents">
             <div style="padding:16px;color:var(--sl-text-muted);font-size:12px">Loading…</div>
@@ -59,10 +61,17 @@ sap.ui.define([
         </div>`;
 
       try {
-        const res = await fetch('/app/help-content');
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        this._rawMd = await res.text();
-        this._applyContent(this._rawMd);
+        const [r1, r2] = await Promise.all([
+          fetch('/app/help-content'),
+          fetch('/app/techdoc'),
+        ]);
+        if (!r1.ok) throw new Error(`help-content HTTP ${r1.status}`);
+        if (!r2.ok) throw new Error(`techdoc HTTP ${r2.status}`);
+        this._mdGuide  = await r1.text();
+        this._mdTech   = await r2.text();
+        this._activeTab = 'guide';
+        this._renderTabs();
+        this._applyContent(this._mdGuide);
         this._rendered = true;
       } catch (e) {
         const body = document.getElementById('sl-help-body');
@@ -73,6 +82,26 @@ sap.ui.define([
             <div style="margin-top:4px;font-size:12px">${e.message}</div>
           </div>`;
       }
+    },
+
+    _renderTabs() {
+      const tabBar = document.getElementById('sl-help-tabs');
+      if (!tabBar) return;
+      tabBar.innerHTML = `
+        <div class="sl-settings-tabs" style="margin-bottom:0;border-bottom:2px solid var(--sl-border)">
+          <button class="sl-settings-tab${this._activeTab === 'guide' ? ' sl-settings-tab-active' : ''}"
+            onclick="document.querySelector('[data-sl-help]').__ctrl._switchTab('guide')">User Guide</button>
+          <button class="sl-settings-tab${this._activeTab === 'tech' ? ' sl-settings-tab-active' : ''}"
+            onclick="document.querySelector('[data-sl-help]').__ctrl._switchTab('tech')">Technical Reference</button>
+        </div>`;
+    },
+
+    _switchTab(tab) {
+      this._activeTab = tab;
+      this._renderTabs();
+      this._applyContent(tab === 'guide' ? this._mdGuide : this._mdTech);
+      const search = document.getElementById('sl-help-search');
+      if (search) { search.value = ''; this._onSearch(''); }
     },
 
     _applyContent(md) {

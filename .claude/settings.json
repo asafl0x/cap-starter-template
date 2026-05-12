@@ -8,7 +8,13 @@
       "Bash(Get-ChildItem -Path \"C:/Users/FFA\" -Filter \".cds*\" -Force -ErrorAction SilentlyContinue)",
       "Bash(Select-Object FullName)",
       "Bash(xargs ls -la)",
-      "Bash(Get-ChildItem -Path \"c:\\\\Users\\\\FFA\\\\OneDrive - Asapio GmbH\\\\Dev\\\\cap-spend-app\\\\srv\\\\\" -File | Select-Object Name | ConvertTo-Csv -NoTypeInformation)"
+      "Bash(Get-ChildItem -Path \"c:\\\\Users\\\\FFA\\\\OneDrive - Asapio GmbH\\\\Dev\\\\cap-spend-app\\\\srv\\\\\" -File | Select-Object Name | ConvertTo-Csv -NoTypeInformation)",
+      "Bash(Remove-Item -Recurse -Force playwright-report, test-results -ErrorAction SilentlyContinue)",
+      "Bash(Remove-Item -Force PRODUCT.md, DESIGN.md, playwright.config.js -ErrorAction SilentlyContinue)",
+      "Bash(Remove-Item -Recurse -Force test\\\\e2e -ErrorAction SilentlyContinue)",
+      "Bash(Write-Host \"Done\")",
+      "Bash(npx jest *)",
+      "Bash(Test-Path \"c:\\\\Users\\\\FFA\\\\OneDrive - Asapio GmbH\\\\Dev\\\\cap-spend-app\\\\README.md\")"
     ]
   }
 }

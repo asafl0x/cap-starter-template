@@ -1,3 +1,4 @@
+﻿// © 2026 ASAPIO GmbH. Licensed under Proprietary License.
 sap.ui.define(['spendlens/app/lib/ApiClient'], function (Api) {
   'use strict';
 

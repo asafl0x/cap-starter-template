@@ -3,8 +3,8 @@
   "tenant-mode": "dedicated",
   "scopes": [
     {
-      "name": "$XSAPPNAME.user",
-      "description": "Access to SpendLens — dashboards, analytics, PO Monitor, settings, and alerts"
+      "name": "$XSAPPNAME.asapio.spendlens.user",
+      "description": "Access to ASAPIO Spend Lens — dashboards, analytics, PO Monitor, settings, and alerts"
     }
   ],
   "attributes": [],
@@ -12,7 +12,7 @@
     {
       "name": "SpendLensUser",
       "description": "SpendLens user — full access to all features",
-      "scope-references": ["$XSAPPNAME.user"],
+      "scope-references": ["$XSAPPNAME.asapio.spendlens.user"],
       "attribute-references": []
     }
   ],

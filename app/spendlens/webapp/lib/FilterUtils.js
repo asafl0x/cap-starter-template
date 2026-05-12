@@ -1,3 +1,4 @@
+﻿// © 2026 ASAPIO GmbH. Licensed under Proprietary License.
 /**
  * Pure filter-building helpers shared between UI controllers and tests.
  * No SAPUI5 dependencies — safe to require in Node.js.

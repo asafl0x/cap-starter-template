@@ -1,3 +1,4 @@
+﻿// © 2026 ASAPIO GmbH. Licensed under Proprietary License.
 'use strict';
 const cds = require('@sap/cds');
 

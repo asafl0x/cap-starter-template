@@ -1,3 +1,4 @@
+﻿<!-- © 2026 ASAPIO GmbH. Licensed under Proprietary License. -->
 <mvc:View
   controllerName="spendlens.app.controller.App"
   xmlns:mvc="sap.ui.core.mvc"
@@ -14,7 +15,7 @@
         <Button icon="sap-icon://menu2" press=".onToggleSideNav"
           type="Transparent" tooltip="Toggle navigation"/>
         <Image src="css/2025.1.ASAPIO_Box_150x150.png" class="sl-header-logo" tooltip="ASAPIO"/>
-        <Title text="SpendLens" class="sl-brand-title" titleStyle="H5"/>
+        <Title text="ASAPIO Spend Lens" class="sl-brand-title" titleStyle="H5"/>
         <ToolbarSpacer/>
         <HBox class="sl-sys-status" alignItems="Center" tooltip="{state>/sysTooltip}">
           <core:Icon src="{state>/sysIcon}" color="{state>/sysIconColor}" size="1rem"/>

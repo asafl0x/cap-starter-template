@@ -1,3 +1,4 @@
+﻿// © 2026 ASAPIO GmbH. Licensed under Proprietary License.
 sap.ui.define([], function () {
   'use strict';
 
@@ -19,7 +20,7 @@ sap.ui.define([], function () {
   function _initPptx(title) {
     const pptx = new window.PptxGenJS();
     pptx.layout  = 'LAYOUT_WIDE';
-    pptx.author  = 'SpendLens';
+    pptx.author  = 'ASAPIO GmbH';
     pptx.subject = title;
     return pptx;
   }
@@ -27,7 +28,7 @@ sap.ui.define([], function () {
   function _titleSlide(pptx, title, subtitle) {
     const s = pptx.addSlide();
     s.background = { color: '0A3A6E' };
-    s.addText('SpendLens', {
+    s.addText('ASAPIO Spend Lens', {
       x: 0.5, y: 1.2, w: 12.33, h: 0.55,
       fontSize: 13, color: 'AACCEE', fontFace: 'Calibri'
     });
@@ -161,7 +162,7 @@ sap.ui.define([], function () {
       }
     }
 
-    const fileName = `SpendLens_Dashboard_${(label || 'export').replace(/[^\w-]/g, '_')}.pptx`;
+    const fileName = `ASAPIO_SpendLens_Dashboard_${(label || 'export').replace(/[^\w-]/g, '_')}.pptx`;
     await pptx.writeFile({ fileName });
   }
 
@@ -198,7 +199,7 @@ sap.ui.define([], function () {
       });
     }
 
-    const fileName = `SpendLens_Analytics_${dimension}_${(label || 'export').replace(/[^\w-]/g, '_')}.pptx`;
+    const fileName = `ASAPIO_SpendLens_Analytics_${dimension}_${(label || 'export').replace(/[^\w-]/g, '_')}.pptx`;
     await pptx.writeFile({ fileName });
   }
 
@@ -262,7 +263,7 @@ sap.ui.define([], function () {
     }
 
     const safe = supplierName.replace(/[^\w-]/g, '_').slice(0, 40);
-    const fileName = `SpendLens_Supplier_${safe}_${(label || 'export').replace(/[^\w-]/g, '_')}.pptx`;
+    const fileName = `ASAPIO_SpendLens_Supplier_${safe}_${(label || 'export').replace(/[^\w-]/g, '_')}.pptx`;
     await pptx.writeFile({ fileName });
   }
 

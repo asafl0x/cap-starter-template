@@ -1,3 +1,4 @@
+﻿// © 2026 ASAPIO GmbH. Licensed under Proprietary License.
 sap.ui.define([
   'sap/ui/core/mvc/Controller',
   'sap/ui/core/ListItem',

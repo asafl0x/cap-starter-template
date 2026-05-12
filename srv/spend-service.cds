@@ -1,3 +1,4 @@
+﻿// © 2026 ASAPIO GmbH. Licensed under Proprietary License.
 using { API_PURCHASEORDER_2 as PO } from './external/API_PURCHASEORDER_2';
 /**
  * SpendLens read-only service.

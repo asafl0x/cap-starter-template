@@ -56,8 +56,9 @@ describe('Development auth configuration', () => {
   let devAuth;
 
   beforeAll(() => {
-    const pkg = require(path.resolve(__dirname, '../package.json'));
-    devAuth = pkg.cds?.requires?.['[development]']?.auth;
+    const fs = require('fs');
+    const cdsrc = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../.cdsrc.json'), 'utf8'));
+    devAuth = cdsrc.requires?.auth;
   });
 
   test('dev auth is present and uses mocked kind', () => {
@@ -65,17 +66,16 @@ describe('Development auth configuration', () => {
     expect(devAuth.kind).toBe('mocked');
   });
 
-  test('wildcard user (*) exists with Admin role — prevents 403 on Settings writes', () => {
-    // Without "*": { "roles": ["Admin"] }, any user who is not explicitly listed
-    // will NOT have the Admin role, causing 403 on PATCH /config/Config, POST /config/TestConnection,
-    // and POST /config/ListDestinations.
+  test('wildcard user (*) has SpendLens role — prevents 403 on all routes', () => {
+    // Without "*": { "roles": ["asapio.spendlens.user"] }, unlisted users get 403
+    // on every SpendLens endpoint, including GET /spend/KpiSummary.
     const wildcardRoles = devAuth?.users?.['*']?.roles || [];
-    expect(wildcardRoles).toContain('Admin');
+    expect(wildcardRoles).toContain('asapio.spendlens.user');
   });
 
-  test('alice has Admin role (explicit user still works)', () => {
-    const aliceRoles = devAuth?.users?.alice?.roles || [];
-    expect(aliceRoles).toContain('Admin');
+  test('FFA user has SpendLens role (explicit user still works)', () => {
+    const ffaRoles = devAuth?.users?.FFA?.roles || [];
+    expect(ffaRoles).toContain('asapio.spendlens.user');
   });
 });
 
@@ -154,19 +154,15 @@ describe('TestConnection response handling', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 
 describe('CDS service authorization sanity checks', () => {
-  test('config-service.cds restricts Config writes to Admin', () => {
+  test('config-service.cds restricts all operations to SpendLens role', () => {
     const fs  = require('fs');
     const cds = fs.readFileSync(path.resolve(__dirname, '../srv/config-service.cds'), 'utf8');
-    // Ensure CREATE/UPDATE/DELETE require Admin
-    expect(cds).toMatch(/CREATE.*UPDATE.*DELETE.*Admin|Admin.*CREATE.*UPDATE.*DELETE/s);
-    // Ensure READ is open to authenticated-user
-    expect(cds).toMatch(/authenticated-user/);
+    expect(cds).toMatch(/@requires.*asapio\.spendlens\.user/);
   });
 
-  test('config-service.cds marks TestConnection as @requires Admin', () => {
+  test('config-service.cds has TestConnection action', () => {
     const fs  = require('fs');
     const cds = fs.readFileSync(path.resolve(__dirname, '../srv/config-service.cds'), 'utf8');
-    expect(cds).toMatch(/@requires.*Admin/);
     expect(cds).toMatch(/TestConnection/);
   });
 
@@ -189,11 +185,11 @@ describe('CDS service authorization sanity checks', () => {
     expect(schema).not.toMatch(/testPassword|servicePassword|directUrl/);
   });
 
-  test('ReadDevCredentials and WriteDevCredentials actions exist', () => {
+  test('ReadLocalDestinations and WriteLocalDestinations actions exist', () => {
     const fs  = require('fs');
     const cds = fs.readFileSync(path.resolve(__dirname, '../srv/config-service.cds'), 'utf8');
-    expect(cds).toMatch(/ReadDevCredentials/);
-    expect(cds).toMatch(/WriteDevCredentials/);
+    expect(cds).toMatch(/ReadLocalDestinations/);
+    expect(cds).toMatch(/WriteLocalDestinations/);
   });
 
   test('alert-service.cds requires authenticated-user for Alerts CRUD', () => {
