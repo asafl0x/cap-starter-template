@@ -2,6 +2,11 @@ const cds  = require('@sap/cds');
 const express = require('express');
 const path = require('path');
 
+// Registers /backend-proxy/:alias/* — alias-based HTTP proxy to any BTP destination.
+// Local mode: forwards directly to URLs in srv/local-destinations.json.
+// BTP mode:   routes through SAP Cloud SDK + Connectivity service.
+require('./srv/proxy-handler');
+
 cds.on('bootstrap', app => {
   app.use('/app/spendlens', express.static(__dirname + '/app/spendlens/webapp'));
   app.use('/app/lib/vendor', express.static(__dirname + '/node_modules/pptxgenjs/dist'));

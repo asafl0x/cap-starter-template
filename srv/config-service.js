@@ -42,35 +42,51 @@ module.exports = class ConfigService extends cds.ApplicationService {
       });
     });
 
-    // List all available destinations
+    // List available destinations.
+    // Local mode  → reads srv/local-destinations.json (no credentials stored here).
+    // BTP mode    → queries Destination Service; only destinations with custom
+    //               property spendLensDest=true are returned.
+    // Also populates destinationsCache so the /backend-proxy route can resolve aliases.
     this.on('ListDestinations', async req => {
-      const fs = require('fs');
+      const fs   = require('fs');
       const path = require('path');
-      const envPath = path.resolve(process.cwd(), 'default-env.json');
+      const destinationsCache = require('./destinations-cache');
       const byName = new Map();
 
-      // 1. Read from local default-env.json if present
-      if (fs.existsSync(envPath)) {
+      if (!process.env.VCAP_SERVICES) {
+        // ── Local mode ──────────────────────────────────────────────────────
         try {
-          const env = JSON.parse(fs.readFileSync(envPath, 'utf8'));
-          (env.destinations || []).forEach(d => {
-            if (d.name) byName.set(d.name, { name: d.name, url: d.url, authentication: d.authentication, proxyType: d.proxyType, source: 'local' });
-          });
-        } catch (e) {
-          req.warn('Failed to parse default-env.json');
-        }
+          const raw  = fs.readFileSync(path.join(__dirname, 'local-destinations.json'), 'utf8');
+          const list = JSON.parse(raw);
+          list.forEach(d => d.name && byName.set(d.name, {
+            name: d.name, url: d.url || '', authentication: d.authentication || '', proxyType: d.proxyType || '',
+          }));
+          destinationsCache.populate(list); // keep proxy cache in sync
+        } catch { /* file missing — no-op */ }
+        return [...byName.values()];
       }
 
-      // 2. Try BTP Destination Service (all destinations, no tag filter)
+      // ── BTP mode ───────────────────────────────────────────────────────────
       try {
         const { getAllDestinationsFromDestinationService } = require('@sap-cloud-sdk/connectivity');
-        const dests = await getAllDestinationsFromDestinationService();
-        dests.forEach(d => {
-          if (d.name && !byName.has(d.name)) {
-            byName.set(d.name, { name: d.name, url: d.url, authentication: d.authentication, proxyType: d.proxyType, source: 'btp' });
-          }
-        });
-      } catch { /* BTP SDK not bound — silent in local dev */ }
+        const jwt   = this._extractJwt(req);
+        const dests = jwt
+          ? await getAllDestinationsFromDestinationService({ jwt })
+          : await getAllDestinationsFromDestinationService();
+
+        const filtered = dests.filter(d =>
+          String(d.originalProperties?.spendLensDest || '').toLowerCase() === 'true'
+        );
+        filtered.forEach(d => byName.set(d.name, {
+          name:           d.name,
+          url:            d.url || '',
+          authentication: d.authentication || d.originalProperties?.Authentication || '',
+          proxyType:      d.proxyType      || d.originalProperties?.ProxyType      || '',
+        }));
+        destinationsCache.populate([...byName.values()]); // keep proxy cache in sync
+      } catch (e) {
+        cds.log('config-service').warn('Destination Service unavailable:', e.message);
+      }
 
       return [...byName.values()];
     });
@@ -194,34 +210,42 @@ module.exports = class ConfigService extends cds.ApplicationService {
     return withLeadingSlash.replace(/\/$/, '');
   }
 
-  _localEnvPath() {
-    const path = require('path');
-    return path.resolve(process.cwd(), 'default-env.json');
+  /** Path to the local destinations file used in dev mode. */
+  _localDestPath() {
+    return require('path').join(__dirname, 'local-destinations.json');
+  }
+
+  /** Extract Bearer JWT from the incoming CAP request (for PP-aware destination lookup). */
+  _extractJwt(req) {
+    const auth = req?.http?.req?.headers?.authorization || req?._.req?.headers?.authorization || '';
+    const m    = auth.match(/^Bearer\s+(.+)$/i);
+    return m ? m[1] : undefined;
   }
 
   async _readLocalDestinations() {
     const fs = require('fs');
-    const filePath = this._localEnvPath();
     try {
-      const content = fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8') : '{\n  "destinations": []\n}';
+      const content = fs.existsSync(this._localDestPath())
+        ? fs.readFileSync(this._localDestPath(), 'utf8')
+        : '[]';
       return { content };
     } catch (e) {
-      return { content: `{"error": "${e.message}"}` };
+      return { content: '[]' };
     }
   }
 
   async _writeLocalDestinations(req) {
     const fs = require('fs');
     const { content } = req.data;
-    const filePath = this._localEnvPath();
     try {
-      JSON.parse(content); // validate JSON
-      fs.writeFileSync(filePath, content, 'utf8');
+      const parsed = JSON.parse(content);
+      if (!Array.isArray(parsed)) throw new Error('Expected a JSON array of destination objects.');
+      fs.writeFileSync(this._localDestPath(), content, 'utf8');
       await audit.log({
-        actor: req.user?.id || 'unknown', entityType: 'Config', entityKey: 'local-env',
-        action: 'UPDATE', description: 'Updated default-env.json via Settings UI',
+        actor: req.user?.id || 'unknown', entityType: 'Config', entityKey: 'local-destinations',
+        action: 'UPDATE', description: 'Updated srv/local-destinations.json via Settings UI',
       });
-      return { success: true, message: 'default-env.json saved. Restart the dev server for destination changes to take effect.' };
+      return { success: true, message: 'srv/local-destinations.json saved. Restart the dev server for changes to take effect.' };
     } catch (e) {
       return { success: false, message: e.message };
     }

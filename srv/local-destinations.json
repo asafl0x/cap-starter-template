@@ -1,0 +1,42 @@
+[
+  {
+    "name": "ERD_PP",
+    "url": "http://asapioerd.asapio.lokal:8000",
+    "type": "HTTP",
+    "proxyType": "OnPremise",
+    "authentication": "BasicAuthentication",
+    "alias": "erd",
+    "description": "ERD100",
+    "spendLensDest": "true"
+  },
+  {
+    "name": "S4D_PP",
+    "url": "https://s4hana01.asapio.lokal:44300",
+    "type": "HTTP",
+    "proxyType": "OnPremise",
+    "authentication": "BasicAuthentication",
+    "alias": "s4d",
+    "description": "S4D100",
+    "spendLensDest": "true"
+  },
+  {
+    "name": "S4K_PP",
+    "url": "http://asapios4k.asapio.lokal:50000",
+    "type": "HTTP",
+    "proxyType": "OnPremise",
+    "authentication": "BasicAuthentication",
+    "alias": "s4k",
+    "description": "S4K100",
+    "spendLensDest": "true"
+  },
+  {
+    "name": "DS4_PP",
+    "url": "https://asapiods4.asapio.lokal:44300",
+    "type": "HTTP",
+    "proxyType": "OnPremise",
+    "authentication": "BasicAuthentication",
+    "alias": "ds4",
+    "description": "DS4100",
+    "spendLensDest": "true"
+  }
+]

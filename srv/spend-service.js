@@ -1,6 +1,11 @@
 'use strict';
 const cds = require('@sap/cds');
 const NodeCache = require('node-cache');
+const { executeHttpRequest } = require('@sap-cloud-sdk/http-client');
+
+// Default OData V4 path for API_PURCHASEORDER_2.
+// Overridden per-request by AppConfig.odataPath stored in DB.
+const DEFAULT_ODATA_PATH = '/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001';
 
 // KPI cache: 5-minute TTL, keyed by filterHash so each user/filter combo is independent
 const kpiCache = new NodeCache({ stdTTL: 300, checkperiod: 60 });
@@ -89,19 +94,32 @@ module.exports = class SpendService extends cds.ApplicationService {
     await super.init();
   }
 
-  // ─── Destination client ────────────────────────────────────────────────────
+  // ─── S/4HANA connectivity ─────────────────────────────────────────────────
+  //
+  // All S/4HANA calls use SAP Cloud SDK executeHttpRequest so that:
+  //   • The destination name is resolved at runtime from AppConfig (user-configurable).
+  //   • On BTP the SDK routes through the Connectivity service / Cloud Connector.
+  //   • In local dev the SDK reads the "destinations" array in default-env.json.
+  //   • The same mechanism covers OData V4, OData V2, and plain REST — only the
+  //     path and Accept header differ.  See srv/DESTINATION_SERVICE_GUIDE.md.
 
-  async _getDestinationUrl(req) {
-    // CAP resolves the destination via the bound connectivity service.
-    // For local dev, default-env.json supplies the destination config.
-    const svc = await cds.connect.to('API_PURCHASEORDER_2');
-    return svc;
+  /** Build the OData base URL for the configured destination. */
+  async _odataBase() {
+    const cfg = await getConfig();
+    return {
+      destinationName: cfg.destinationName || 'S4D_PP',
+      odataBase: (cfg.odataPath || DEFAULT_ODATA_PATH).replace(/\/$/, ''),
+    };
   }
 
-  /** Forward READ requests directly to S/4HANA via CAP remote service. */
+  /**
+   * Forward READ requests from the CDS entity layer directly to S/4HANA.
+   * Used for PurchaseOrders / PurchaseOrderItems / AccountAssignments pass-through
+   * (e.g. the PO detail slide-in panel).
+   */
   async _delegateToS4(req) {
     _trackS4Request();
-    const svc = await cds.connect.to('API_PURCHASEORDER_2');
+    const { destinationName, odataBase } = await this._odataBase();
 
     const entitySetMap = {
       PurchaseOrders:     'PurchaseOrder',
@@ -110,35 +128,38 @@ module.exports = class SpendService extends cds.ApplicationService {
     };
     const localName = req.target?.name?.split('.').pop();
     const s4Entity  = entitySetMap[localName] || localName;
-
-    // req._.req.query is the Express-parsed query string — more reliable than the
-    // internal req._queryOptions which may be undefined in newer CAP versions.
-    const rawOpts = req._.req?.query || req._queryOptions || {};
+    const rawOpts   = req._.req?.query || req._queryOptions || {};
+    let   opts      = { ...rawOpts };
 
     if (localName === 'PurchaseOrderItems') {
       const safeDefaultSelect = [
-        'PurchaseOrder', 'PurchaseOrderItem', 'CompanyCode', 'Plant',
-        'MaterialGroup', 'NetAmount', 'DocumentCurrency',
-        'GoodsReceiptLatestCreationDate', 'IsCompletelyDelivered',
-        'IsFinallyInvoiced', 'IsOrderAcknRqd', 'InvoiceIsExpected',
-        'PurgSafetyDataSheetStatus', 'PurgProductMarketabilityStatus',
-        'PurgProdCmplncDngrsGoodsStatus'
+        'PurchaseOrder','PurchaseOrderItem','CompanyCode','Plant',
+        'MaterialGroup','NetAmount','DocumentCurrency',
+        'GoodsReceiptLatestCreationDate','IsCompletelyDelivered',
+        'IsFinallyInvoiced','IsOrderAcknRqd','InvoiceIsExpected',
+        'PurgSafetyDataSheetStatus','PurgProductMarketabilityStatus',
+        'PurgProdCmplncDngrsGoodsStatus',
       ];
-      const options = { ...rawOpts };
-      if (options['$select']) {
-        const selected = options['$select'].split(',').map(s => s.trim()).filter(Boolean).filter(s => s !== 'Supplier');
-        options['$select'] = selected.length ? selected.join(',') : safeDefaultSelect.join(',');
+      if (opts['$select']) {
+        const sel = opts['$select'].split(',').map(s => s.trim()).filter(s => s && s !== 'Supplier');
+        opts['$select'] = sel.length ? sel.join(',') : safeDefaultSelect.join(',');
       } else {
-        options['$select'] = safeDefaultSelect.join(',');
+        opts['$select'] = safeDefaultSelect.join(',');
       }
-      const qs = Object.entries(options).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
-      return svc.send({ method: 'GET', path: `/${s4Entity}${qs ? `?${qs}` : ''}` });
     }
 
-    // Headers and AccountAssignments: forward the raw query string as-is so that
-    // $expand=_SupplierAddress(...) and other options reach S/4HANA unmodified.
-    const qs = Object.entries(rawOpts).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
-    return svc.send({ method: 'GET', path: `/${s4Entity}${qs ? `?${qs}` : ''}` });
+    const qs = Object.entries(opts)
+      .filter(([, v]) => v !== undefined && v !== '')
+      .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+      .join('&');
+
+    const response = await executeHttpRequest(
+      { destinationName },
+      { method: 'GET', url: `${odataBase}/${s4Entity}${qs ? `?${qs}` : ''}`, headers: { Accept: 'application/json' } },
+      { fetchCsrfToken: false },
+    );
+    const data = response.data;
+    return data?.value ?? data;
   }
 
   // ─── Auth scope injection ──────────────────────────────────────────────────
@@ -242,16 +263,30 @@ module.exports = class SpendService extends cds.ApplicationService {
   }
 
   /** Execute a query against S/4 via svc.send() so OData filter strings are forwarded as-is. */
+  /**
+   * Core OData GET helper — used by _fetchAllOdata for all paginated S/4 reads.
+   *
+   * To call a different API (OData V2, REST) from your own service:
+   *   1. Create a helper analogous to this one with its own odataBase / accept headers.
+   *   2. Use executeHttpRequest({ destinationName }, { method, url, headers }).
+   *   See srv/DESTINATION_SERVICE_GUIDE.md §4 for patterns.
+   */
   async _odata4Get(entitySet, params) {
     _trackS4Request();
-    const svc = await cds.connect.to('API_PURCHASEORDER_2');
+    const { destinationName, odataBase } = await this._odataBase();
+
     const qs = Object.entries(params)
       .filter(([, v]) => v !== undefined && v !== null && v !== '')
       .map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
       .join('&');
-    const result = await svc.send({ method: 'GET', path: `/${entitySet}${qs ? `?${qs}` : ''}` });
-    const rows = Array.isArray(result) ? result : (result?.value || []);
-    return { value: rows };
+
+    const response = await executeHttpRequest(
+      { destinationName },
+      { method: 'GET', url: `${odataBase}/${entitySet}${qs ? `?${qs}` : ''}`, headers: { Accept: 'application/json' } },
+      { fetchCsrfToken: false },
+    );
+    const data = response.data;
+    return { value: Array.isArray(data) ? data : (data?.value ?? []) };
   }
 
   async _safeOdata4Get(entitySet, params) {
@@ -698,22 +733,18 @@ module.exports = class SpendService extends cds.ApplicationService {
 
   async _systemInfo(req) {
     const cfg = await getConfig();
-    const { destinationName = 'S4D_PP', sapClient = '' } = cfg;
+    const { destinationName = 'S4D_PP', sapClient = '', odataPath } = cfg;
+    const odataBase = (odataPath || DEFAULT_ODATA_PATH).replace(/\/$/, '');
     let status = 'unknown';
     try {
-      const svc = await cds.connect.to('API_PURCHASEORDER_2');
-      await svc.send({ method: 'GET', path: '/PurchaseOrder?$top=1&$select=PurchaseOrder' });
+      await executeHttpRequest(
+        { destinationName },
+        { method: 'GET', url: `${odataBase}/PurchaseOrder?$top=1&$select=PurchaseOrder`, headers: { Accept: 'application/json' } },
+        { fetchCsrfToken: false },
+      );
       status = 'connected';
-    } catch {
-      status = 'error';
-    }
-    return {
-      destinationName,
-      sapClient,
-      status,
-      requestCountSession: s4Stats.session,
-      requestCountToday:   s4Stats.today,
-    };
+    } catch { status = 'error'; }
+    return { destinationName, sapClient, status, requestCountSession: s4Stats.session, requestCountToday: s4Stats.today };
   }
 
   // ─── Utilities ─────────────────────────────────────────────────────────────

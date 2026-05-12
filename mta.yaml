@@ -1,6 +1,6 @@
 _schema-version: 3.3.0
 ID: cap-spend-app
-version: 5.1.2
+version: 5.2.0
 description: "SpendLens — SAP S/4HANA Procurement Intelligence"
 parameters:
   enable-parallel-deployments: true
@@ -30,6 +30,7 @@ modules:
       - name: cap-spend-app-auth
       - name: cap-spend-app-db
       - name: cap-spend-app-destination
+      - name: cap-spend-app-connectivity
 
   - name: cap-spend-app-db-deployer
     type: hdb
@@ -64,6 +65,12 @@ resources:
     type: org.cloudfoundry.managed-service
     parameters:
       service: destination
+      service-plan: lite
+
+  - name: cap-spend-app-connectivity
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: connectivity
       service-plan: lite
     # Tag S/4HANA destination with spendLensDest=true in BTP cockpit to restrict
     # to only SpendLens-relevant destinations (optional — falls back to all if none tagged)
