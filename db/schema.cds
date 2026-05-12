@@ -8,6 +8,7 @@ entity SpendAlert : cuid, managed {
   // What to watch
   dimension      : String(30); // 'Plant'|'CompanyCode'|'Supplier'|'MaterialGroup'|'PurchasingOrg'|'PurchasingGroup'; null = global
   dimensionValue : String(20); // e.g. '0603'
+  filtersJson    : String(2000); // JSON {"CompanyCode":["1000"],"Plant":["1001"]} — active filter scope captured at save time
   metric         : String(30) not null; // 'totalNetAmount'|'openPOValue'|'pendingReleaseValue'|'fullyInvoicedPct'|...
   // Thresholds — upper and/or lower; at least one must be non-null
   threshold      : Decimal(18,2); // UPPER limit: alert if metric > threshold

@@ -1,6 +1,6 @@
 _schema-version: 3.3.0
 ID: cap-spend-app
-version: 5.2.0
+version: 5.4.0
 description: "ASAPIO Spend Lens — SAP S/4HANA Procurement Intelligence"
 parameters:
   enable-parallel-deployments: true

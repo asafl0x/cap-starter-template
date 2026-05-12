@@ -11,6 +11,11 @@ module.exports = class AlertService extends cds.ApplicationService {
     this.on('EvaluateAlerts', req => this._evaluate(req));
     this.on('DismissAlert',   req => this._dismiss(req));
 
+    // Stamp ownerKey on every new alert so evaluation can filter by user
+    this.before('CREATE', 'Alerts', req => {
+      req.data.ownerKey = this._ownerKey(req);
+    });
+
     // Audit Alert CRUD
     this.after('CREATE', 'Alerts', async (alert, req) => {
       await audit.log({
@@ -139,9 +144,11 @@ module.exports = class AlertService extends cds.ApplicationService {
 
   async _fetchMetricValue(alert, spendSvc) {
     const { dateFrom, dateTo } = this._periodDates(alert.period);
-    const filters = (alert.dimension && alert.dimensionValue)
-      ? JSON.stringify({ [alert.dimension]: [alert.dimensionValue] })
-      : '';
+    // filtersJson (set at save time) wins; fall back to legacy single-dimension field
+    const filters = alert.filtersJson ||
+      ((alert.dimension && alert.dimensionValue)
+        ? JSON.stringify({ [alert.dimension]: [alert.dimensionValue] })
+        : '');
 
     // Map metric key → KpiSummary result field
     const METRIC_FIELD = {

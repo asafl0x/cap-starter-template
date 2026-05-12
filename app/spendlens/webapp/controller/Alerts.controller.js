@@ -149,6 +149,21 @@ sap.ui.define([
         const periodMap = { MTD: 'Month-to-Date', QTD: 'Quarter-to-Date', YTD: 'Year-to-Date', ROLLING90D: 'Rolling 90d' };
         const periodLbl = periodMap[a.period] || a.period || '—';
 
+        // Filter scope badge — parsed from filtersJson captured at save time
+        let filterScopeHtml = '';
+        if (a.filtersJson) {
+          try {
+            const fj = JSON.parse(a.filtersJson);
+            const FL = { CompanyCode: 'CC', Plant: 'Plant', PurchasingOrganization: 'POrg',
+              PurchasingGroup: 'PGrp', Supplier: 'Supplier', MaterialGroup: 'MatGrp',
+              PurchaseOrderType: 'Type', RequisitionerName: 'Requestor' };
+            const parts = Object.entries(fj)
+              .filter(([, v]) => Array.isArray(v) && v.length)
+              .map(([k, v]) => `${FL[k] || k}: ${v.join(', ')}`);
+            if (parts.length) filterScopeHtml = `<div style="font-size:10px;color:var(--sl-text-muted);margin-top:3px">🔍 ${this._esc(parts.join(' · '))}</div>`;
+          } catch {}
+        }
+
         // Progress bar only if upper threshold set
         let progressHtml = '';
         if (a.threshold != null && a.lastActualValue != null && Number(a.threshold) > 0) {
@@ -174,6 +189,7 @@ sap.ui.define([
             <td>
               <div style="font-weight:600;font-size:13px">${this._esc(a.label || a.metric || '—')}</div>
               <div style="font-size:11px;color:var(--sl-text-muted)">${this._esc(meta.label)}</div>
+              ${filterScopeHtml}
             </td>
             <td style="font-size:12px;color:var(--sl-text-muted)">
               ${this._esc(periodLbl)}

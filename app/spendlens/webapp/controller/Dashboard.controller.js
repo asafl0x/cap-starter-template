@@ -582,21 +582,41 @@ sap.ui.define([
       const periodLabel = useQuarterly ? 'QoQ' : 'MoM';
 
       // Collect global totalNetAmount limits as dashed reference lines
+      // Each line is date-constrained to the alert's own evaluation period
+      const _alertPeriodStart = period => {
+        const now = new Date();
+        const y = now.getFullYear(), m = now.getMonth();
+        switch (period) {
+          case 'MTD':       return new Date(y, m, 1);
+          case 'QTD':       return new Date(y, Math.floor(m / 3) * 3, 1);
+          case 'YTD':       return new Date(y, 0, 1);
+          case 'ROLLING90D':{ const d = new Date(now); d.setDate(d.getDate() - 90); return d; }
+          default:           return new Date(0); // no constraint — show across full range
+        }
+      };
       const limitLines = (this._alertData || [])
         .filter(a => a.isActive && a.metric === 'totalNetAmount' && (!a.dimension || !a.dimensionValue))
-        .map(a => ({
-          label: `${a.label || 'Limit'}: ${Fmt.compact(a.threshold, a.currency)}`,
-          data:  sorted.map(() => Number(a.threshold)),
-          type:  'line',
-          borderColor: '#BB0000',
-          backgroundColor: 'transparent',
-          borderDash: [5, 5],
-          borderWidth: 1.5,
-          pointRadius: 0,
-          fill: false,
-          tension: 0,
-          order: 0,
-        }));
+        .map(a => {
+          const pStart = _alertPeriodStart(a.period);
+          return {
+            label: `${a.label || 'Limit'}: ${Fmt.compact(a.threshold, a.currency)}`,
+            data: sorted.map(r => {
+              // r has year and month (1-based); for quarterly rows month may be 1/4/7/10
+              const rDate = new Date(r.year, (r.month || 1) - 1, 1);
+              return rDate >= pStart ? Number(a.threshold) : null;
+            }),
+            spanGaps: false,
+            type:  'line',
+            borderColor: '#BB0000',
+            backgroundColor: 'transparent',
+            borderDash: [5, 5],
+            borderWidth: 1.5,
+            pointRadius: 0,
+            fill: false,
+            tension: 0,
+            order: 0,
+          };
+        });
 
       const datasets = [
         {
@@ -808,7 +828,12 @@ sap.ui.define([
 
       const upperVal = existingAlert?.threshold     != null ? Number(existingAlert.threshold)      : '';
       const lowerVal = existingAlert?.thresholdLower != null ? Number(existingAlert.thresholdLower) : '';
-      const period   = existingAlert?.period || 'MTD';
+
+      // Map current date preset → closest alert period; existing alert period wins when editing
+      const s = this._state();
+      const datePreset = s.getProperty('/datePreset') || '';
+      const PRESET_TO_PERIOD = { MTD: 'MTD', QTD: 'QTD', YTD: 'YTD', ROLLING90D: 'ROLLING90D', LASTYEAR: 'YTD' };
+      const period = existingAlert?.period || PRESET_TO_PERIOD[datePreset] || 'ROLLING90D';
 
       const periods  = [
         ['MTD','Month to Date'], ['QTD','Quarter to Date'],
@@ -816,6 +841,20 @@ sap.ui.define([
       ];
       const periodOpts = periods.map(([k, l]) =>
         `<option value="${k}"${k === period ? ' selected' : ''}>${l}</option>`).join('');
+
+      // Build a human-readable summary of the active filters that will be captured
+      const activeFilters = s.getProperty('/activeFilters') || {};
+      const FILTER_LABELS = { CompanyCode: 'CC', Plant: 'Plant', PurchasingOrganization: 'POrg',
+        PurchasingGroup: 'PGrp', Supplier: 'Supplier', MaterialGroup: 'MatGrp',
+        PurchaseOrderType: 'Type', RequisitionerName: 'Requestor' };
+      const filterParts = Object.entries(activeFilters)
+        .filter(([, v]) => Array.isArray(v) && v.length)
+        .map(([k, v]) => `${FILTER_LABELS[k] || k}: ${v.join(', ')}`);
+      const filterScopeHtml = filterParts.length
+        ? `<div style="font-size:11px;color:var(--sl-text-muted);padding:6px 8px;background:var(--sl-surface);border-radius:4px;border:1px solid var(--sl-border)">
+             🔍 Scope: ${filterParts.join(' · ')}
+           </div>`
+        : `<div style="font-size:11px;color:var(--sl-text-muted)">Scope: Global (no active dimension filters)</div>`;
 
       const hasExisting = !!existingAlert;
       const ctrlRef = `document.querySelector('[data-sl-dashboard]').__ctrl`;
@@ -860,9 +899,14 @@ sap.ui.define([
 
             <div style="font-size:11px;color:var(--sl-text-muted);margin:-8px 0 12px">Leave a field empty to disable that direction.</div>
 
-            <div style="margin-bottom:18px">
+            <div style="margin-bottom:12px">
               <div style="font-size:11px;font-weight:600;color:var(--sl-text-muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">Evaluation period</div>
               <select id="sl-ta-period" class="sl-input" style="height:34px;width:100%">${periodOpts}</select>
+            </div>
+
+            <div style="margin-bottom:18px">
+              <div style="font-size:11px;font-weight:600;color:var(--sl-text-muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">Filter scope</div>
+              ${filterScopeHtml}
             </div>
 
             <div style="display:flex;justify-content:space-between;align-items:center">
@@ -901,6 +945,8 @@ sap.ui.define([
         return;
       }
       const meta = TILE_ALERT_META[tileKey];
+      const af = this._state().getProperty('/activeFilters') || {};
+      const filtersJson = buildFilters(af) || null;
       const body = {
         metric:    metricKey,
         threshold: upper,
@@ -911,6 +957,7 @@ sap.ui.define([
         warnAt:    80,
         dimension: null,
         dimensionValue: null,
+        filtersJson,
         currency:  meta?.unit === 'currency' ? (this._kpiData?.currency || '') : '',
       };
       try {
