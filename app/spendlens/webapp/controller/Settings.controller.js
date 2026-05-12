@@ -439,10 +439,7 @@ sap.ui.define([
       if (!body.destinationName) { this._showMsg(strip, 'error', 'Destination Name is required.'); return; }
       try {
         this.byId('btnSave').setBusy(true);
-        const res = await fetch("/config/Config('main')", {
-          method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
-        });
-        if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err?.error?.message || `HTTP ${res.status}`); }
+        await Api.saveConfig(body);
         DeepLinks.invalidate();
         this._showMsg(strip, 'success', 'Configuration saved.');
         this.byId('lastSavedText').setText(`Saved ${new Date().toLocaleTimeString()}`);

@@ -518,7 +518,7 @@ sap.ui.define([
         return `<tr>
           <td>${DeepLinks.poCellSync(r.PurchaseOrder)}</td>
           <td>${Fmt.date(r.PurchaseOrderDate)}</td>
-          <td>${Labels.display('PurchasingGroup', r.PurchasingGroup)}</td>
+          <td>${Labels.displayEscaped('PurchasingGroup', r.PurchasingGroup)}</td>
           <td>${r._currency || r.DocumentCurrency || '—'}</td>
           <td>${r._netAmount != null ? Fmt.compact(r._netAmount, r._currency) : '—'}</td>
           <td><span class="sl-badge ${badge.cls}">${badge.text}</span></td>

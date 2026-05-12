@@ -77,6 +77,14 @@ sap.ui.define([], function () {
     const headers = { Accept: 'application/json' };
     if (_isForceRefresh()) headers['x-spend-refresh'] = 'true';
     const res = await fetch(url, { headers });
+    if (res.status === 401) {
+      // Not authenticated — in BTP the app router handles the redirect;
+      // in local dev navigate to the CAP root to trigger the mocked auth challenge.
+      if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+        window.location.href = '/';
+      }
+      throw new Error('Not authenticated (401). Please log in.');
+    }
     if (!res.ok) throw new Error(`GET ${url} → ${res.status} ${res.statusText}`);
     return res.json();
   }

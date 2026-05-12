@@ -13,13 +13,12 @@ Procurement spend intelligence for SAP S/4HANA. A CAP Node.js application that p
 5. [S/4HANA API Connection](#s4hana-api-connection)
 6. [Authentication Modes](#authentication-modes)
 7. [User Roles & Authorization](#user-roles--authorization)
-8. [User Management (Admin UI)](#user-management-admin-ui)
-9. [Deployment to BTP](#deployment-to-btp)
-10. [Services & API Reference](#services--api-reference)
-11. [Frontend Views](#frontend-views)
-12. [Data Sources](#data-sources)
-13. [Data Storage & Caching](#data-storage--caching)
-14. [Running Tests](#running-tests)
+8. [Deployment to BTP](#deployment-to-btp)
+9. [Services & API Reference](#services--api-reference)
+10. [Frontend Views](#frontend-views)
+11. [Data Sources](#data-sources)
+12. [Data Storage & Caching](#data-storage--caching)
+13. [Running Tests](#running-tests)
 
 ---
 
@@ -185,11 +184,11 @@ After configuring the destination, use **Settings → Test Connection** in Spend
 
 ## Authentication Modes
 
-SpendLens supports three modes for authenticating the S/4HANA connection. Choose the mode in **Settings → Authentication** (saved to the database; takes effect immediately without restart).
+Authentication to S/4HANA is configured entirely in the **BTP Destination** — SpendLens does not store or manage SAP credentials. In SpendLens Settings, you only specify the destination name; the destination itself defines the auth type, URL, and credentials.
 
-### Mode 1: Basic / Per-User Credentials
+### Basic Authentication (per-user SAP credentials)
 
-Each SpendLens user provides their own SAP username and password. These are forwarded to S/4HANA via the BTP Destination.
+Each SpendLens user's BTP session forwards their own SAP username and password.
 
 **BTP Destination configuration:**
 
@@ -199,15 +198,13 @@ User: (leave empty — forwarded from the browser session)
 Password: (leave empty)
 ```
 
-**When to use:** Simple deployments, development, or when every user already has their own SAP account and the organisation allows direct SAP credential input.
-
-**Limitation:** Users must enter their SAP password in the browser. Not suitable for SSO environments.
+**When to use:** Simple deployments or development, when users have individual SAP accounts.
 
 ---
 
-### Mode 2: Principal Propagation (SSO)
+### Principal Propagation (SSO — recommended for production)
 
-The user's BTP identity is forwarded transparently to S/4HANA via SAP's Principal Propagation. No SAP credentials are entered by the user.
+The user's BTP identity is forwarded transparently to S/4HANA. No SAP credentials are entered by the user.
 
 **BTP Destination configuration:**
 
@@ -217,123 +214,52 @@ Proxy Type: OnPremise
 ```
 
 **Additional setup required:**
-- Cloud Connector must be configured with **System Mapping** with Principal Propagation enabled
-- The BTP subaccount's trust configuration must be set up with the S/4HANA system
-- S/4HANA users must exist in the SAP system with matching email/login attributes
+- Cloud Connector with **System Mapping** and Principal Propagation enabled
+- BTP subaccount trust configured for the S/4HANA system
+- Matching user attributes between the identity provider and S/4HANA
 
 **When to use:** Production BTP deployments with a corporate identity provider. Recommended for enterprise rollouts.
 
 ---
 
-### Mode 3: Shared Service Account
-
-A single fixed SAP technical user connects on behalf of all SpendLens users. The username and password are stored encrypted (`AES-256-GCM`) in the SpendLens database.
-
-**BTP Destination configuration:**
-
-```
-Authentication: BasicAuthentication
-User: <technical-user>
-Password: <technical-password>
-```
-
-**When to use:** Shared dashboard deployments (e.g. a display screen in a warehouse), or when a single read-only service user is provisioned and org-unit scoping is configured at the SpendLens application layer.
-
-**Org-unit scoping:** In service account mode, each SpendLens user can be restricted to specific org units (CompanyCode, Plant, PurchasingOrganization). These restrictions are injected as `$filter` into every S/4HANA call — users cannot retrieve data outside their configured scope even if the technical user has broad authorizations.
-
----
-
 ## User Roles & Authorization
 
-SpendLens has two independent authorization layers depending on the deployment mode.
+Authorization is handled entirely by **BTP XSUAA**. SpendLens does not maintain its own user directory — user identity and role assignment are managed in BTP Cockpit.
 
-### Layer 1: BTP XSUAA Roles (production BTP deployments)
-
-In production (`auth: xsuaa`), BTP XSUAA validates the JWT on every request. Two role collections are pre-defined:
+In production (`auth: xsuaa`), BTP XSUAA validates the JWT on every request. Three role collections are pre-defined:
 
 | BTP Role Collection | Included Scopes | Can do |
 |---|---|---|
-| **SpendLens Viewer** | `View` | Access all dashboards, analytics, PO Monitor, Suppliers, Alerts (read) |
-| **SpendLens Administrator** | `View` + `Admin` | All of the above + Settings, User Management, connection test |
+| **SpendLens Viewer** | `View` | Access all dashboards, analytics, PO Monitor, Suppliers, Alerts (read-only) |
+| **SpendLens Manager** | `View` + `Manage` | All of the above + create, edit, and delete spend limit alerts |
+| **SpendLens Administrator** | `View` + `Manage` + `Admin` | All of the above + Settings, connection test, audit log |
 
-#### Assigning roles in BTP Cockpit
+### Assigning roles in BTP Cockpit
 
 1. Open **BTP Cockpit → Subaccount → Security → Role Collections**
-2. Find `SpendLens Viewer` or `SpendLens Administrator`
+2. Find the desired role collection (`SpendLens Viewer`, `SpendLens Manager`, or `SpendLens Administrator`)
 3. Click the role collection → **Edit → Users tab → Add User**
 4. Enter the user's email and identity provider
-5. Save — the user's next login will pick up the new role
+5. Save — the user's next login picks up the new role
 
-> Roles are enforced by CAP's built-in XSUAA integration. The `@requires` annotations in `srv/*.cds` map directly to these scopes: `SpendService` and `AlertService` require `authenticated-user`; `ConfigService` write operations and `AdminService` require the `Admin` scope.
+> Roles are enforced by CAP's built-in XSUAA integration. The `@requires` annotations in `srv/*.cds` map directly to scopes: `SpendService` requires `View`; `AlertService` write operations require `Manage`; `ConfigService` writes and `AdminService` require `Admin`.
 
-#### Service-level authorization summary
+### Service-level authorization summary
 
 | CAP Service | Endpoint | Requires |
 |---|---|---|
-| `SpendService /spend` | All functions | `authenticated-user` |
-| `AlertService /alerts` | All CRUD + actions | `authenticated-user` |
-| `ConfigService /config` | Config READ | `authenticated-user` |
+| `SpendService /spend` | All functions | `View` scope |
+| `AlertService /alerts` | Alert READ, AlertHistory | `View` scope |
+| `AlertService /alerts` | Alert CRUD, EvaluateAlerts, DismissAlert | `Manage` scope |
+| `ConfigService /config` | Config READ | `View` scope |
 | `ConfigService /config` | Config WRITE, TestConnection, ListDestinations | `Admin` scope |
 | `AdminService /admin` | All endpoints | `Admin` scope |
 
 ---
 
-### Layer 2: SpendLens App Users (service account mode only)
+## Role Management (BTP Cockpit)
 
-When `authMode = service`, SpendLens maintains its own user table (`AppUser`). Users log in with SpendLens credentials rather than SAP accounts. Managed via the **Admin UI** (see below).
-
-| SpendLens Role | Description |
-|---|---|
-| `SpendAdmin` | Full application access — can change configuration, manage alerts, manage users |
-| `SpendManager` | Can create and manage alerts; cannot access Settings or User Management |
-| `SpendViewer` | Read-only access to all dashboards and analytics |
-
-Each role assignment can optionally include **org-unit scopes** that restrict which SAP data the user sees:
-
-| Scope dimension | Example value | Effect |
-|---|---|---|
-| `CompanyCode` | `1000` | User only sees POs for company code 1000 |
-| `Plant` | `0603` | User only sees POs for plant 0603 |
-| `PurchasingOrganization` | `EURP` | User only sees POs for purchasing org EURP |
-
-Multiple scopes are combined with AND logic. An empty scope list means the user sees all data the technical service account can access.
-
----
-
-## User Management (Admin UI)
-
-Navigate to **Users** (bottom of the side navigation) to manage application users.
-
-> The Users view is only functional in **service account mode** (`authMode = service`). In basic or principal propagation mode, it shows an informational banner and the user table is empty — user access is managed via SAP/BTP directly.
-
-### Creating a user
-
-1. Click **+ Add User**
-2. Enter: **Username** (required), **Password** (min 8 characters), **Display Name**, **Email**, **Role**
-3. Click **Create**
-
-The password is hashed with `scrypt` (Node.js built-in `crypto` — no third-party library) and stored in `AppUser.passwordHash`. Plaintext is never persisted.
-
-### Assigning roles
-
-1. Click **🎭 Roles** on the user row
-2. Select a role (`SpendAdmin`, `SpendManager`, or `SpendViewer`)
-3. Optionally add an org-unit scope: select a dimension (CompanyCode / Plant / PurchasingOrganization) and enter the value
-4. Click **Add Role**
-
-A user can hold multiple roles. The most permissive role applies.
-
-### Resetting a password
-
-Click **🔑 Password** on the user row, enter and confirm the new password, click **Set Password**.
-
-### Deactivating a user
-
-Click the **Active** badge in the Status column. The badge toggles to **Inactive** and the user can no longer log in. Reactivate by clicking the badge again.
-
-### Deleting a user
-
-Click **🗑** on the user row. Deletion is permanent and removes all role and scope assignments for that user.
+Navigate to **Roles** (bottom of the side navigation) for a reference of the SpendLens role hierarchy and instructions for assigning roles in BTP Cockpit. No configuration is stored in SpendLens itself — role assignment is exclusively managed in BTP.
 
 ---
 
@@ -372,7 +298,7 @@ npm install -g mbt
 mbt build
 
 # Deploy (creates/updates all BTP services automatically)
-cf deploy mta_archives/cap-spend-app_3.9.2.mtar
+cf deploy mta_archives/cap-spend-app_5.1.1.mtar
 ```
 
 The `mta.yaml` binds three services automatically:
@@ -404,16 +330,14 @@ After the app is deployed and accessible:
 ### 6. Configure the connection in SpendLens
 
 1. Navigate to **Settings**
-2. Under **System Connection**, select the `S4D_PP` destination from the dropdown
-3. Select the **Authentication** mode that matches your BTP Destination configuration
-4. Click **Test Connection** to verify
-5. Click **Save Configuration**
+2. Under **System Connection**, enter the destination name (e.g. `S4D_PP`) or select it from the discovered list
+3. Click **Test Connection** to verify
+4. Click **Save Configuration**
 
 ### Environment variables (optional overrides)
 
 | Variable | Default | Description |
 |---|---|---|
-| `SPEND_AUTH_MODE` | (from DB) | Override auth mode: `basic`, `principal`, or `service` |
 | `PORT` | `4004` | HTTP port |
 
 ---
@@ -464,13 +388,7 @@ Date parameters use bare `YYYY-MM-DD` format. String parameters are single-quote
 
 ### AdminService (`/admin`) — `@requires: Admin`
 
-| Endpoint | Type | Description |
-|---|---|---|
-| `Users` | Entity (CRUD) | Application users (service auth mode) |
-| `Roles` | Entity (CRUD) | Role assignments per user |
-| `Scopes` | Entity (CRUD) | Org-unit scopes per role |
-| `CreateUser(username, password, ...)` | Action | Create user with hashed password |
-| `SetPassword(userId, password)` | Action | Reset password |
+Intentionally empty — authorization is delegated entirely to BTP XSUAA. The service exists so CAP enforces the `Admin` scope gate; no entities or actions are exposed.
 
 ---
 
@@ -484,9 +402,9 @@ Date parameters use bare `YYYY-MM-DD` format. String parameters are single-quote
 | Suppliers | `#suppliers` | Top suppliers ranked by spend. Supplier detail: spend trend, KPIs (incl. CapEx/OpEx), recent POs, on-time delivery. PO rows link to PO Monitor detail. |
 | Spend Limits | `#alerts` | All configured KPI limits in one table; breach history log. Limits are set via the 🔔 button on Dashboard KPI tiles. Supports upper and lower thresholds per metric, with optional auto-refresh interval. |
 | Settings | `#settings` | Authentication mode, system connection, deep link config, CapEx/OpEx classification rules, org-unit display labels. |
-| Users | `#admin` | Application user management (service auth mode). |
+| Roles | `#admin` | BTP role hierarchy reference and assignment instructions. |
 
-**Shared filter bar** (visible on all views except Settings, Alerts, Users):
+**Shared filter bar** (visible on all views except Settings, Alerts, Roles):
 - Date range preset selector or custom from/to dates
 - Date field: Creation Date or PO Date
 - Dimension filters: Company Code, Plant, Purchasing Org, Purchasing Group, Material Group, PO Type, Supplier, Requestor
