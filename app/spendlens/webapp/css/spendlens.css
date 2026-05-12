@@ -30,9 +30,12 @@
   --sl-neutral:        oklch(52% 0.008 255);
   --sl-neutral-bg:     oklch(95% 0.006 255);
 
-  /* Text */
-  --sl-text:           oklch(18% 0.012 255);
-  --sl-text-muted:     oklch(52% 0.008 255);
+  /* Font scale — adjusted by A- / A+ buttons, persisted in localStorage */
+  --sl-ui-scale:       1;
+
+  /* Text — darker than default for WCAG AA compliance */
+  --sl-text:           oklch(12% 0.014 255);
+  --sl-text-muted:     oklch(40% 0.018 255);
 
   /* Surfaces — all tinted toward shell hue */
   --sl-border:         oklch(88% 0.006 255);
@@ -129,15 +132,15 @@
 .sl-kpi-tile:hover { box-shadow: var(--sl-shadow-md); }
 .sl-kpi-tile:focus-visible { outline: 2.5px solid var(--sl-brand); outline-offset: 2px; }
 .sl-kpi-label {
-  font-size: 12px; font-weight: 500; color: var(--sl-text-muted);
-  margin-bottom: 8px; padding-right: 88px;
+  font-size: calc(12px * var(--sl-ui-scale)); font-weight: 500; color: var(--sl-text-muted);
+  margin-bottom: 8px;
 }
 .sl-kpi-value {
-  font-size: 24px; font-weight: 700; color: var(--sl-text);
+  font-size: calc(24px * var(--sl-ui-scale)); font-weight: 700; color: var(--sl-text);
   line-height: 1.1; overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap;
 }
-.sl-kpi-tile.secondary .sl-kpi-value { font-size: 20px; }
+.sl-kpi-tile.secondary .sl-kpi-value { font-size: calc(20px * var(--sl-ui-scale)); }
 .sl-kpi-value-row {
   display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;
 }
@@ -145,7 +148,7 @@
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
 }
 .sl-kpi-count {
-  font-size: 12px; color: var(--sl-text-muted);
+  font-size: calc(12px * var(--sl-ui-scale)); color: var(--sl-text-muted);
 }
 .sl-delta-up   { color: var(--sl-success); font-size: 12px; font-weight: 600; }
 .sl-delta-down { color: var(--sl-error);   font-size: 12px; font-weight: 600; }
@@ -157,23 +160,26 @@
 .sl-kpi-tile.kpi-error   .sl-kpi-value { color: var(--sl-error);   }
 .sl-kpi-tile.kpi-success .sl-kpi-value { color: var(--sl-success); }
 
-/* ── KPI limit / threshold indicator ────────────────────────────────────── */
-.sl-kpi-limit {
-  margin-top: 10px; display: flex; flex-direction: column; gap: 3px;
+/* ── KPI tile body layout ─────────────────────────────────────────────────── */
+.sl-kpi-tile-body    { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.sl-kpi-tile-content { flex: 1; min-width: 0; }
+.sl-kpi-tile-right   { display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; }
+
+/* ── KPI donut / threshold indicator ─────────────────────────────────────── */
+.sl-kpi-donut {
+  flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 3px;
 }
-.sl-kpi-limit-bar {
-  height: 4px; border-radius: 2px; background: var(--sl-border);
-  overflow: hidden; width: 100%;
+.sl-kpi-donut-svg { width: 48px; height: 48px; }
+.sl-donut-track   { stroke: oklch(91% 0.005 250); }
+.sl-donut-fill    { transition: stroke-dasharray 0.35s ease; }
+.sl-donut-ok       { stroke: var(--sl-success); }
+.sl-donut-warn     { stroke: var(--sl-warning); }
+.sl-donut-exceeded { stroke: var(--sl-error);   }
+.sl-donut-label {
+  font-size: 7.5px; font-weight: 700; fill: var(--sl-text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
-.sl-kpi-limit-fill {
-  height: 100%; border-radius: 2px; transition: width .3s ease;
-}
-.sl-limit-ok       { background: var(--sl-success); }
-.sl-limit-warn     { background: var(--sl-warning); }
-.sl-limit-exceeded { background: var(--sl-error);   }
-.sl-kpi-limit-pct {
-  font-size: 11px; color: var(--sl-text-muted);
-}
+.sl-kpi-limit-pct { font-size: 10px; color: var(--sl-text-muted); line-height: 1.3; text-align: center; }
 
 /* ── Chart cards ─────────────────────────────────────────────────────────── */
 .sl-chart-grid {
@@ -351,12 +357,12 @@
 
 /* ── KPI tile alert button ───────────────────────────────────────────────── */
 .sl-kpi-alert-btn {
-  position: absolute; top: 10px; right: 10px;
   display: inline-flex; align-items: center; gap: 3px;
   height: 22px; padding: 0 8px;
   border: 1px solid var(--sl-border); border-radius: 11px;
   background: var(--sl-surface); color: var(--sl-text-muted);
   cursor: pointer; font-size: 11px; font-weight: 500; line-height: 1;
+  white-space: nowrap;
   transition: border-color var(--sl-transition), color var(--sl-transition), background var(--sl-transition);
 }
 .sl-kpi-alert-btn:hover {

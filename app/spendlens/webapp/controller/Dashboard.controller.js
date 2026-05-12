@@ -296,16 +296,19 @@ sap.ui.define([
           if (lim.threshold != null && lim.threshold > 0) {
             const pct     = Math.min(150, (t.cur_raw / lim.threshold) * 100);
             const fillPct = Math.min(100, pct).toFixed(1);
-            const fillCls = pct >= 100 ? 'sl-limit-exceeded' : pct >= lim.warnAt ? 'sl-limit-warn' : 'sl-limit-ok';
+            const fillCls = pct >= 100 ? 'exceeded' : pct >= lim.warnAt ? 'warn' : 'ok';
             if (!effectiveCls || effectiveCls === '') {
               effectiveCls = pct >= 100 ? 'kpi-error' : pct >= lim.warnAt ? 'kpi-warning' : '';
             }
             parts.push(`
-              <div class="sl-kpi-limit" title="${pct.toFixed(0)}% of upper limit ${fmtLim(lim.threshold)}">
-                <div class="sl-kpi-limit-bar">
-                  <div class="sl-kpi-limit-fill ${fillCls}" style="width:${fillPct}%"></div>
-                </div>
-                <span class="sl-kpi-limit-pct">${pct.toFixed(0)}% of max ${fmtLim(lim.threshold)}</span>
+              <div class="sl-kpi-donut" title="${pct.toFixed(0)}% of upper limit ${fmtLim(lim.threshold)}">
+                <svg class="sl-kpi-donut-svg" viewBox="0 0 36 36" aria-hidden="true">
+                  <circle cx="18" cy="18" r="15.9155" fill="none" class="sl-donut-track" stroke-width="3.2"/>
+                  <circle cx="18" cy="18" r="15.9155" fill="none" class="sl-donut-fill sl-donut-${fillCls}" stroke-width="3.2"
+                    stroke-dasharray="${fillPct} 100" transform="rotate(-90 18 18)"/>
+                  <text x="18" y="20.5" text-anchor="middle" class="sl-donut-label">${Math.round(pct)}%</text>
+                </svg>
+                <span class="sl-kpi-limit-pct">max ${fmtLim(lim.threshold)}</span>
               </div>`);
           }
           if (lim.thresholdLower != null) {
@@ -324,16 +327,23 @@ sap.ui.define([
             onclick="event.stopPropagation();document.querySelector('[data-sl-dashboard]').__ctrl._showTileAlert('${t.key}')"
             >${hasAlert ? '🔔 Limit set' : '🔔 Alert'}</button>` : '';
 
+        const rightCol = (limitHtml || alertBtn)
+          ? `<div class="sl-kpi-tile-right">${limitHtml}${alertBtn}</div>`
+          : '';
+
         return `
           <div class="sl-kpi-tile ${sizeCls} ${effectiveCls}" ${nav} aria-label="${t.label}: ${t.value}">
-            ${alertBtn}
-            <div class="sl-kpi-label">${t.label}</div>
-            <div class="sl-kpi-value-row">
-              <div class="sl-kpi-value">${t.value || '—'}</div>
-              ${delta}
+            <div class="sl-kpi-tile-body">
+              <div class="sl-kpi-tile-content">
+                <div class="sl-kpi-label">${t.label}</div>
+                <div class="sl-kpi-value-row">
+                  <div class="sl-kpi-value">${t.value || '—'}</div>
+                  ${delta}
+                </div>
+                ${t.count ? `<div class="sl-kpi-meta"><span class="sl-kpi-count">${t.count}</span></div>` : ''}
+              </div>
+              ${rightCol}
             </div>
-            ${t.count ? `<div class="sl-kpi-meta"><span class="sl-kpi-count">${t.count}</span></div>` : ''}
-            ${limitHtml}
           </div>`;
       }).join('');
 
