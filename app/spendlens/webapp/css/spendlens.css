@@ -101,7 +101,7 @@
 
 /* ── Page layout ─────────────────────────────────────────────────────────── */
 .sl-page {
-  padding: 20px 24px 40px; min-height: 100%;
+  padding: 20px 24px 96px; min-height: 90vh;
   background: var(--sl-bg);
 }
 .sl-page-header {
@@ -341,8 +341,9 @@
 .sl-spend-map-card { margin-top: 0; }
 .sl-spend-map-wrap {
   position: relative;
-  height: 400px;
+  height: 460px;
 }
+.sl-spend-map-wrap canvas { display: block; }
 
 /* ── Alert list / cards ──────────────────────────────────────────────────── */
 .sl-alert-grid {

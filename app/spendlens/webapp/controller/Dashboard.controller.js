@@ -830,7 +830,7 @@ sap.ui.define([
           onclick="${ctrl}._onSpendMapDimClick('${d.key}')">${d.label}</button>`
       ).join('');
       return `
-        <div class="sl-card sl-spend-map-card">
+        <div class="sl-card sl-spend-map-card" style="display:none">
           <div class="sl-card-header">
             <div>
               <div class="sl-card-title">Spend Map</div>
@@ -850,10 +850,14 @@ sap.ui.define([
     },
 
     async _loadSpendMap() {
-      if (this._charts.spendMap) { try { this._charts.spendMap.destroy(); } catch {} delete this._charts.spendMap; }
       const canvas  = document.getElementById('sl-spend-map-chart');
       const loading = document.getElementById('sl-spend-map-loading');
+      const card    = canvas?.closest('.sl-spend-map-card');
       if (!canvas) return;
+
+      // Remove old event listeners before re-render
+      if (canvas._mmLsnr) { canvas.removeEventListener('mousemove', canvas._mmLsnr); delete canvas._mmLsnr; }
+      if (canvas._mlLsnr) { canvas.removeEventListener('mouseleave', canvas._mlLsnr); delete canvas._mlLsnr; }
 
       canvas.style.display = 'none';
       if (loading) loading.style.display = 'flex';
@@ -866,81 +870,221 @@ sap.ui.define([
         const dimLabel = SPEND_MAP_DIMS.find(d => d.key === this._spendMapDim)?.label || this._spendMapDim;
         const sub = document.getElementById('sl-spend-map-subtitle');
         if (sub) sub.textContent = `By ${dimLabel} — ${rows.length} entr${rows.length === 1 ? 'y' : 'ies'}`;
+        if (card) card.style.display = '';
         if (loading) loading.style.display = 'none';
         canvas.style.display = '';
         this._renderSpendMapChart(rows, cur);
       } catch {
+        if (card) card.style.display = '';
         if (loading) { loading.innerHTML = '<div class="sl-empty-icon">⚠</div><div class="sl-empty-title">Could not load spend data</div>'; }
       }
     },
 
     _renderSpendMapChart(rows, cur) {
       const canvas = document.getElementById('sl-spend-map-chart');
-      if (!canvas || typeof Chart === 'undefined') return;
+      if (!canvas) return;
       if (!rows.length) {
         canvas.style.display = 'none';
         const loading = document.getElementById('sl-spend-map-loading');
         if (loading) { loading.style.display = 'flex'; loading.innerHTML = '<div><div class="sl-empty-icon">📊</div><div class="sl-empty-title">No spend data</div></div>'; }
         return;
       }
+      const W = canvas.parentElement?.clientWidth || 800;
+      const H = canvas.parentElement?.clientHeight || 460;
+      canvas.width  = W;
+      canvas.height = H;
+
+      const total  = rows.reduce((s, r) => s + Number(r.netAmount), 0);
+      const ctx    = canvas.getContext('2d');
+      const packed = this._packBubbles(rows, W, H);
+
+      this._drawBubbles(ctx, packed, cur, total, W, H, null);
+
+      let hovered = null;
+      canvas._mmLsnr = (evt) => {
+        const rect  = canvas.getBoundingClientRect();
+        const mx    = (evt.clientX - rect.left) * (W / rect.width);
+        const my    = (evt.clientY - rect.top)  * (H / rect.height);
+        const hit   = packed.find(c => Math.hypot(mx - c.cx, my - c.cy) <= c.r + 3);
+        if (hit !== hovered) {
+          hovered = hit;
+          this._drawBubbles(ctx, packed, cur, total, W, H, hovered);
+          canvas.style.cursor = hovered ? 'pointer' : 'default';
+        }
+      };
+      canvas._mlLsnr = () => {
+        hovered = null;
+        this._drawBubbles(ctx, packed, cur, total, W, H, null);
+        canvas.style.cursor = 'default';
+      };
+      canvas.addEventListener('mousemove', canvas._mmLsnr);
+      canvas.addEventListener('mouseleave', canvas._mlLsnr);
+    },
+
+    _packBubbles(rows, W, H) {
       const total = rows.reduce((s, r) => s + Number(r.netAmount), 0);
-      try {
-        this._charts.spendMap = new Chart(canvas, {
-          type: 'treemap',
-          data: {
-            datasets: [{
-              tree: rows,
-              key: 'netAmount',
-              backgroundColor(ctx) {
-                if (ctx.type !== 'data') return 'transparent';
-                return CHART_PALETTE[ctx.dataIndex % CHART_PALETTE.length] + 'bb';
-              },
-              borderColor(ctx) {
-                if (ctx.type !== 'data') return 'transparent';
-                return CHART_PALETTE[ctx.dataIndex % CHART_PALETTE.length];
-              },
-              borderWidth: 2,
-              spacing: 2,
-              labels: {
-                display: true,
-                align: 'left',
-                position: 'top',
-                padding: 5,
-                color: 'rgba(255,255,255,0.93)',
-                font: [{ size: 11, weight: '600' }, { size: 10 }],
-                formatter(ctx) {
-                  const d = ctx.raw?._data;
-                  if (!d) return '';
-                  const name = String(d.dimensionLabel || d.dimensionValue || '—');
-                  return [name.length > 22 ? name.slice(0, 20) + '…' : name, Fmt.compact(Number(d.netAmount), cur)];
-                }
-              }
-            }]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-              legend: { display: false },
-              tooltip: {
-                callbacks: {
-                  title(items) {
-                    const d = items[0]?.raw?._data;
-                    return d ? String(d.dimensionLabel || d.dimensionValue || '—') : '';
-                  },
-                  label(ctx) {
-                    const d = ctx.raw?._data;
-                    if (!d) return '';
-                    const pct = total > 0 ? ((Number(d.netAmount) / total) * 100).toFixed(1) : '—';
-                    return [`Spend: ${Fmt.compact(Number(d.netAmount), cur)}`, `POs: ${Fmt.number(d.poCount || 0)}`, `Share: ${pct}%`];
-                  }
-                }
+      if (!total) return [];
+
+      // Scale radii so circles fill ~58% of canvas area
+      const scale  = Math.sqrt(W * H * 0.58 / Math.PI);
+      const MIN_R  = 10;
+      const MAX_R  = Math.min(W, H) * 0.36;
+
+      const circles = rows.map((r, i) => ({
+        ...r,
+        r:    Math.min(MAX_R, Math.max(MIN_R, Math.sqrt(Number(r.netAmount) / total) * scale)),
+        rank: i,
+      })).sort((a, b) => b.r - a.r);
+
+      const placed = [];
+
+      const overlaps = (cx, cy, r) => {
+        for (const p of placed) {
+          if (Math.hypot(cx - p.cx, cy - p.cy) < r + p.r - 0.5) return true;
+        }
+        return false;
+      };
+
+      const tangentPositions = (a, b, r) => {
+        const d  = Math.hypot(b.cx - a.cx, b.cy - a.cy);
+        const ra = a.r + r, rb = b.r + r;
+        if (d > ra + rb + 0.1 || d < Math.abs(ra - rb) - 0.1 || d < 0.001) return [];
+        const cos = (ra * ra + d * d - rb * rb) / (2 * ra * d);
+        const sin = Math.sqrt(Math.max(0, 1 - cos * cos));
+        const dx  = (b.cx - a.cx) / d, dy = (b.cy - a.cy) / d;
+        return [
+          { cx: a.cx + ra * (cos * dx - sin * dy), cy: a.cy + ra * (cos * dy + sin * dx) },
+          { cx: a.cx + ra * (cos * dx + sin * dy), cy: a.cy + ra * (cos * dy - sin * dx) },
+        ];
+      };
+
+      circles[0].cx = 0; circles[0].cy = 0;
+      placed.push(circles[0]);
+      if (circles.length > 1) {
+        circles[1].cx = circles[0].r + circles[1].r; circles[1].cy = 0;
+        placed.push(circles[1]);
+      }
+
+      for (let i = 2; i < circles.length; i++) {
+        const c = circles[i];
+        let best = null, bestD = Infinity;
+        for (let a = 0; a < placed.length; a++) {
+          for (let b = a + 1; b < placed.length; b++) {
+            for (const pos of tangentPositions(placed[a], placed[b], c.r)) {
+              if (!overlaps(pos.cx, pos.cy, c.r)) {
+                const d = Math.hypot(pos.cx, pos.cy);
+                if (d < bestD) { bestD = d; best = pos; }
               }
             }
           }
+        }
+        if (!best) {
+          // Fallback: orbit the last placed circle toward origin
+          const last = placed[placed.length - 1];
+          const ang  = Math.atan2(-last.cy, -last.cx);
+          best = { cx: last.cx + (last.r + c.r) * Math.cos(ang),
+                   cy: last.cy + (last.r + c.r) * Math.sin(ang) };
+        }
+        c.cx = best.cx; c.cy = best.cy;
+        placed.push(c);
+      }
+
+      // Scale + center cluster to fill canvas
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const c of placed) {
+        minX = Math.min(minX, c.cx - c.r); maxX = Math.max(maxX, c.cx + c.r);
+        minY = Math.min(minY, c.cy - c.r); maxY = Math.max(maxY, c.cy + c.r);
+      }
+      const pad = 18;
+      const sf  = Math.min((W - pad * 2) / Math.max(maxX - minX, 1),
+                           (H - pad * 2) / Math.max(maxY - minY, 1), 1.15);
+      const ox  = W / 2 - ((minX + (maxX - minX) / 2) * sf);
+      const oy  = H / 2 - ((minY + (maxY - minY) / 2) * sf);
+      for (const c of placed) { c.cx = c.cx * sf + ox; c.cy = c.cy * sf + oy; c.r = c.r * sf; }
+
+      return placed;
+    },
+
+    _drawBubbles(ctx, packed, cur, total, W, H, hover) {
+      ctx.clearRect(0, 0, W, H);
+
+      const hexToRGB = hex => {
+        const h = hex.replace('#', '');
+        return [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)];
+      };
+
+      const drawOne = (c, isHov) => {
+        const cx = c.cx, cy = c.cy, r = isHov ? c.r * 1.06 : c.r;
+        const [R, G, B] = hexToRGB(CHART_PALETTE[c.rank % CHART_PALETTE.length]);
+
+        ctx.save();
+        if (isHov) { ctx.shadowColor = `rgba(${R},${G},${B},0.55)`; ctx.shadowBlur = 22; }
+
+        const grad = ctx.createRadialGradient(cx - r * 0.30, cy - r * 0.32, r * 0.04, cx, cy, r);
+        grad.addColorStop(0,    'rgba(255,255,255,0.52)');
+        grad.addColorStop(0.38, `rgba(${R},${G},${B},0.88)`);
+        grad.addColorStop(1,    `rgba(${Math.max(0,R-28)},${Math.max(0,G-28)},${Math.max(0,B-28)},1)`);
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.strokeStyle = `rgba(${R},${G},${B},0.28)`;
+        ctx.lineWidth   = 1.5;
+        ctx.stroke();
+        ctx.restore();
+
+        if (r >= 26) {
+          ctx.save();
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          const name     = String(c.dimensionLabel || c.dimensionValue || '—');
+          const maxChars = Math.max(3, Math.floor(r * 0.34));
+          const short    = name.length > maxChars ? name.slice(0, maxChars - 1) + '…' : name;
+          if (r >= 44) {
+            ctx.font      = `600 ${Math.min(13, Math.floor(r * 0.25))}px system-ui,sans-serif`;
+            ctx.fillStyle = 'rgba(255,255,255,0.96)';
+            ctx.fillText(short, cx, cy - r * 0.14);
+            ctx.font      = `${Math.min(11, Math.floor(r * 0.19))}px system-ui,sans-serif`;
+            ctx.fillStyle = 'rgba(255,255,255,0.70)';
+            ctx.fillText(Fmt.compact(Number(c.netAmount), cur), cx, cy + r * 0.22);
+          } else {
+            ctx.font      = `600 ${Math.min(11, Math.floor(r * 0.30))}px system-ui,sans-serif`;
+            ctx.fillStyle = 'rgba(255,255,255,0.93)';
+            ctx.fillText(short, cx, cy);
+          }
+          ctx.restore();
+        }
+      };
+
+      packed.forEach(c => { if (c !== hover) drawOne(c, false); });
+      if (hover) drawOne(hover, true);
+
+      // Tooltip
+      if (hover) {
+        const pct   = total > 0 ? ((Number(hover.netAmount) / total) * 100).toFixed(1) : '—';
+        const label = String(hover.dimensionLabel || hover.dimensionValue || '—');
+        const lines = [label, Fmt.compact(Number(hover.netAmount), cur), `${Fmt.number(hover.poCount || 0)} POs · ${pct}% of spend`];
+        const PAD = 12, LH = 20;
+        ctx.save();
+        ctx.font = '12px system-ui,sans-serif';
+        const mW  = Math.max(...lines.map(l => ctx.measureText(l).width));
+        const tW  = mW + PAD * 2;
+        const tH  = lines.length * LH + PAD;
+        let tx = hover.cx + hover.r * 1.08 + 10;
+        let ty = hover.cy - tH / 2;
+        if (tx + tW > W - 6) tx = hover.cx - hover.r * 1.08 - tW - 10;
+        if (ty < 6)           ty = 6;
+        if (ty + tH > H - 6)  ty = H - tH - 6;
+        ctx.fillStyle = 'rgba(14,20,36,0.91)'; ctx.strokeStyle = 'rgba(255,255,255,0.13)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.roundRect(tx, ty, tW, tH, 6); ctx.fill(); ctx.stroke();
+        lines.forEach((l, i) => {
+          ctx.fillStyle    = i === 0 ? 'rgba(255,255,255,0.97)' : 'rgba(255,255,255,0.63)';
+          ctx.font         = i === 0 ? '600 12px system-ui,sans-serif' : '11px system-ui,sans-serif';
+          ctx.textAlign    = 'left';
+          ctx.textBaseline = 'top';
+          ctx.fillText(l, tx + PAD, ty + PAD * 0.6 + i * LH);
         });
-      } catch (e) {
-        console.warn('Spend map chart failed:', e.message);
+        ctx.restore();
       }
     },
 

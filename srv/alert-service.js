@@ -86,30 +86,41 @@ module.exports = class AlertService extends cds.ApplicationService {
   }
 
   async _runEvaluation(alerts, req) {
+    const { SpendAlert, SpendAlertHistory } = cds.db.entities;
     const spendSvc = await cds.connect.to('SpendService');
     let triggered = 0;
     let dismissed = 0;
 
     await Promise.all(alerts.map(async alert => {
+      const now = new Date().toISOString();
+      let actual = null;
+      let fetchError = null;
+
       try {
-        const actual = await this._fetchMetricValue(alert, spendSvc);
-        const now    = new Date().toISOString();
-        const wasTriggered = alert.isTriggered;
-        const aboveUpper = alert.threshold      != null && actual > Number(alert.threshold);
-        const belowLower = alert.thresholdLower != null && actual < Number(alert.thresholdLower);
-        const isNowTriggered = aboveUpper || belowLower;
+        actual = await this._fetchMetricValue(alert, spendSvc);
+      } catch (err) {
+        fetchError = err.message || String(err);
+        cds.log('alert-service').error(`Alert ${alert.ID} metric fetch failed: ${fetchError}`);
+      }
+
+      try {
+        const wasTriggered   = alert.isTriggered;
+        const aboveUpper     = actual != null && alert.threshold      != null && actual > Number(alert.threshold);
+        const belowLower     = actual != null && alert.thresholdLower != null && actual < Number(alert.thresholdLower);
+        const isNowTriggered = !fetchError && (aboveUpper || belowLower);
         const thresholdCrossed = aboveUpper ? Number(alert.threshold) : Number(alert.thresholdLower);
 
-        await UPDATE('db.SpendAlert', alert.ID).with({
-          lastEvaluated:    now,
-          isTriggered:      isNowTriggered,
-          lastTriggered:    isNowTriggered ? now : alert.lastTriggered,
-          lastActualValue:  actual,
+        // Always stamp lastEvaluated so the UI never shows "Not yet evaluated"
+        await UPDATE(SpendAlert, alert.ID).with({
+          lastEvaluated:   now,
+          isTriggered:     isNowTriggered,
+          lastTriggered:   isNowTriggered ? now : alert.lastTriggered,
+          lastActualValue: actual,
         });
 
         if (isNowTriggered) {
           triggered++;
-          await INSERT.into('db.SpendAlertHistory').entries({
+          await INSERT.into(SpendAlertHistory).entries({
             ID:             cds.utils.uuid(),
             alert_ID:       alert.ID,
             triggeredAt:    now,
@@ -120,11 +131,11 @@ module.exports = class AlertService extends cds.ApplicationService {
           if (!wasTriggered && alert.notifyEmail) {
             await this._sendEmailNotification(alert, actual);
           }
-        } else if (wasTriggered) {
+        } else if (wasTriggered && !isNowTriggered) {
           dismissed++;
         }
       } catch (err) {
-        cds.log('alert-service').error(`Alert ${alert.ID} evaluation failed`, err.message);
+        cds.log('alert-service').error(`Alert ${alert.ID} update failed: ${err.message}`);
       }
     }));
 
