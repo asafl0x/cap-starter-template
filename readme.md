@@ -29,12 +29,14 @@ git clone <repo>
 cd cap-spend-app
 npm install
 
-# Create your local S/4HANA connection file (see S/4HANA API Connection below)
-# Then start with hot-reload:
-cds watch
+# Create your local S/4HANA connection file (see Local Development below)
+# Then start with hot-reload in hybrid mode:
+cds watch --profile hybrid
 ```
 
-Open **http://localhost:4004/app/spendlens** — no login required in dev mode.
+Open **http://localhost:4004/app/spendlens** — no login prompt in dev mode.
+
+> `cds watch` without `--profile hybrid` starts the server but has no S/4HANA connection — all data views will be empty. Always use `--profile hybrid` for real data.
 
 ---
 
@@ -49,9 +51,9 @@ Browser (SAPUI5)
 │                                                     │
 │  SpendService   ── rawDataCache (24 h) ────┐        │
 │  ConfigService                             │ memory │
-│  AlertService                              │  only  │
-│  AdminService                              │        │
-│       │ OData v4 / HTTP                    │        │
+│  AlertService                             │  only  │
+│  DestinationBrowserService                 │        │
+│       │ SAP Cloud SDK executeHttpRequest   │        │
 └───────┼────────────────────────────────────┘        │
         │                                             │
         ▼                             ┌───────────────┘
@@ -59,7 +61,7 @@ Browser (SAPUI5)
   API_PURCHASEORDER_2
 ```
 
-SpendLens acts **purely as a proxy and aggregation layer**. No spend data is ever written to the local database. All analytics are computed in Node.js memory from raw PO data fetched live from S/4HANA.
+SpendLens acts **purely as a proxy and aggregation layer**. No spend data is ever written to the local database. All analytics are computed in Node.js memory from raw PO data fetched from S/4HANA via SAP Cloud SDK `executeHttpRequest`.
 
 ---
 
@@ -95,37 +97,37 @@ npm install
 
 ### 2. Create `default-env.json`
 
-Create `default-env.json` in the project root (gitignored). This file supplies the S/4HANA destination for hybrid mode:
+Create `default-env.json` in the project root (gitignored). This file supplies S/4HANA destinations for hybrid mode and is the single source of truth for local credentials:
 
 ```json
 {
   "destinations": [
     {
-      "name": "S4D",
+      "name": "S4D_LOCAL",
       "url": "https://<s4hana-host>:<port>",
+      "Authentication": "BasicAuthentication",
+      "ProxyType": "OnPremise",
       "username": "<sap-username>",
-      "password": "<sap-password>",
-      "authentication": "BasicAuthentication"
+      "password": "<sap-password>"
     }
   ]
 }
 ```
 
-Replace `<s4hana-host>`, `<port>`, `<sap-username>`, and `<sap-password>` with your system values. The username needs S/4HANA authorizations as described in [S/4HANA API Connection](#s4hana-api-connection).
+Replace `<s4hana-host>`, `<port>`, `<sap-username>`, and `<sap-password>` with your system values. Multiple destinations can be listed; the active one is selected in **Settings → System Connection**.
+
+The destination name configured in Settings defaults to `S4D_LOCAL` on a fresh install.
 
 ### 3. Start the application
 
 ```bash
-# Pure mock mode — no S/4HANA connection required
-cds watch
-
-# Hybrid mode — connects to real S/4HANA via default-env.json
+# Hybrid mode — connects to real S/4HANA via default-env.json (recommended)
 cds watch --profile hybrid
 ```
 
 App URL: **http://localhost:4004/app/spendlens**
 
-> In `cds watch` mode, all authentication (`@requires`) annotations are bypassed — every endpoint is accessible without credentials.
+> In `cds watch` mode, all `@requires` annotations are bypassed — every endpoint is accessible without credentials.
 
 ### 4. Available commands
 
@@ -168,7 +170,7 @@ In production, SpendLens connects to S/4HANA via a **BTP Destination**. Configur
 
 | Property | Value |
 |---|---|
-| Name | `S4D_PP` (default — configurable in SpendLens Settings) |
+| Name | Any name — configurable in SpendLens Settings |
 | Type | `HTTP` |
 | URL | `https://<s4hana-host>:<port>` |
 | Proxy Type | `OnPremise` (for on-premise via Cloud Connector) or `Internet` |
@@ -186,19 +188,19 @@ After configuring the destination, use **Settings → Test Connection** in Spend
 
 Authentication to S/4HANA is configured entirely in the **BTP Destination** — SpendLens does not store or manage SAP credentials. In SpendLens Settings, you only specify the destination name; the destination itself defines the auth type, URL, and credentials.
 
-### Basic Authentication (per-user SAP credentials)
+### Basic Authentication
 
-Each SpendLens user's BTP session forwards their own SAP username and password.
+A fixed SAP technical user's credentials are stored in the BTP Destination. All SpendLens users share the same SAP identity.
 
 **BTP Destination configuration:**
 
 ```
 Authentication: BasicAuthentication
-User: (leave empty — forwarded from the browser session)
-Password: (leave empty)
+User:           <sap-technical-user>
+Password:       <password>
 ```
 
-**When to use:** Simple deployments or development, when users have individual SAP accounts.
+**When to use:** Simple deployments, development, or when a shared read-only SAP service account is acceptable.
 
 ---
 
@@ -210,7 +212,7 @@ The user's BTP identity is forwarded transparently to S/4HANA. No SAP credential
 
 ```
 Authentication: PrincipalPropagation
-Proxy Type: OnPremise
+Proxy Type:     OnPremise
 ```
 
 **Additional setup required:**
@@ -224,42 +226,23 @@ Proxy Type: OnPremise
 
 ## User Roles & Authorization
 
-Authorization is handled entirely by **BTP XSUAA**. SpendLens does not maintain its own user directory — user identity and role assignment are managed in BTP Cockpit.
+Authorization is handled entirely by **BTP XSUAA**. SpendLens uses a single role:
 
-In production (`auth: xsuaa`), BTP XSUAA validates the JWT on every request. Three role collections are pre-defined:
-
-| BTP Role Collection | Included Scopes | Can do |
-|---|---|---|
-| **SpendLens Viewer** | `View` | Access all dashboards, analytics, PO Monitor, Suppliers, Alerts (read-only) |
-| **SpendLens Manager** | `View` + `Manage` | All of the above + create, edit, and delete spend limit alerts |
-| **SpendLens Administrator** | `View` + `Manage` + `Admin` | All of the above + Settings, connection test, audit log |
+| BTP Role Collection | Can do |
+|---|---|
+| **SpendLens User** | Full access to all dashboards, analytics, PO Monitor, Suppliers, Alerts (CRUD), Settings, and audit log |
 
 ### Assigning roles in BTP Cockpit
 
 1. Open **BTP Cockpit → Subaccount → Security → Role Collections**
-2. Find the desired role collection (`SpendLens Viewer`, `SpendLens Manager`, or `SpendLens Administrator`)
+2. Find **SpendLens User**
 3. Click the role collection → **Edit → Users tab → Add User**
 4. Enter the user's email and identity provider
-5. Save — the user's next login picks up the new role
+5. Save — the user's next login picks up the role
 
-> Roles are enforced by CAP's built-in XSUAA integration. The `@requires` annotations in `srv/*.cds` map directly to scopes: `SpendService` requires `View`; `AlertService` write operations require `Manage`; `ConfigService` writes and `AdminService` require `Admin`.
+### Local development
 
-### Service-level authorization summary
-
-| CAP Service | Endpoint | Requires |
-|---|---|---|
-| `SpendService /spend` | All functions | `View` scope |
-| `AlertService /alerts` | Alert READ, AlertHistory | `View` scope |
-| `AlertService /alerts` | Alert CRUD, EvaluateAlerts, DismissAlert | `Manage` scope |
-| `ConfigService /config` | Config READ | `View` scope |
-| `ConfigService /config` | Config WRITE, TestConnection, ListDestinations | `Admin` scope |
-| `AdminService /admin` | All endpoints | `Admin` scope |
-
----
-
-## Role Management (BTP Cockpit)
-
-Navigate to **Roles** (bottom of the side navigation) for a reference of the SpendLens role hierarchy and instructions for assigning roles in BTP Cockpit. No configuration is stored in SpendLens itself — role assignment is exclusively managed in BTP.
+In `cds watch` / `cds watch --profile hybrid`, mocked auth is active. All requests are automatically granted the `asapio.spendlens.user` role — no login required.
 
 ---
 
@@ -298,7 +281,7 @@ npm install -g mbt
 mbt build
 
 # Deploy (creates/updates all BTP services automatically)
-cf deploy mta_archives/cap-spend-app_5.1.2.mtar
+cf deploy mta_archives/cap-spend-app_5.2.0.mtar
 ```
 
 The `mta.yaml` binds three services automatically:
@@ -311,28 +294,28 @@ The `mta.yaml` binds three services automatically:
 After deployment, create the destination in BTP Cockpit → Connectivity → Destinations:
 
 ```
-Name:             S4D_PP
+Name:             <your-destination-name>
 Type:             HTTP
 URL:              https://<s4hana-host>:<port>
 Proxy Type:       OnPremise    (or Internet for cloud)
 Authentication:   PrincipalPropagation   (or BasicAuthentication)
 ```
 
-### 5. First login — assign Admin role
+### 5. First login — assign the User role
 
 After the app is deployed and accessible:
 
-1. Open the app URL (available in the BTP Cockpit under your CF application)
+1. Open the app URL (available in BTP Cockpit under your CF application)
 2. You will be prompted to log in with your BTP identity provider
-3. If you see a `403 Forbidden` error, assign yourself the **SpendLens Administrator** role collection in BTP Cockpit → Security → Role Collections
+3. If you see a `403 Forbidden` error, assign yourself the **SpendLens User** role collection in BTP Cockpit → Security → Role Collections
 4. Log out and log in again for the role to take effect
 
 ### 6. Configure the connection in SpendLens
 
 1. Navigate to **Settings**
-2. Under **System Connection**, enter the destination name (e.g. `S4D_PP`) or select it from the discovered list
+2. Under **System Connection**, enter or select the destination name
 3. Click **Test Connection** to verify
-4. Click **Save Configuration**
+4. Click **Save**
 
 ### Environment variables (optional overrides)
 
@@ -346,49 +329,59 @@ After the app is deployed and accessible:
 
 All services are OData v4. In development, available at `http://localhost:4004`.
 
-### SpendService (`/spend`) — `@requires: authenticated-user`
+All services require the role `asapio.spendlens.user`. In production this is enforced by BTP XSUAA; in local dev all requests are automatically granted this role.
+
+### SpendService (`/spend`)
 
 | Endpoint | Type | Description |
 |---|---|---|
-| `KpiSummary(dateFrom, dateTo, dateField, filters)` | Function | 12 KPI aggregates (total spend, open PO value, overdue, pending release, etc.) |
-| `SpendByDimension(dimension, dateFrom, ...)` | Function | Net spend grouped by one dimension |
-| `SpendTrend(dateFrom, dateTo, ...)` | Function | Monthly spend totals |
-| `TopSuppliers(dateFrom, dateTo, top, ...)` | Function | Top N suppliers by spend |
+| `KpiSummary(dateFrom, dateTo, dateField, filters, search)` | Function | 17 KPI aggregates — total spend, open PO value, CapEx/OpEx, overdue, pending release, etc. |
+| `SpendByDimension(dimension, dateFrom, dateTo, dateField, filters, search)` | Function | Net spend grouped by one dimension (including CapEx/OpEx virtual dimension) |
+| `SpendTrend(dateFrom, dateTo, dateField, groupBy, filters, search)` | Function | Monthly spend totals |
+| `TopSuppliers(dateFrom, dateTo, dateField, top, filters, search)` | Function | Top N suppliers by spend |
 | `FilterValues(dateFrom, dateTo, dateField)` | Function | Available filter dropdown values for the selected date range |
-| `ExportPOItems(dateFrom, ..., maxRows)` | Function | CSV export of PO items |
-| `POMonitorRows(dateFrom, ..., filters)` | Function | Merged PO header + item rows for the PO Monitor table |
+| `ExportPOItems(dateFrom, dateTo, dateField, filters, maxRows, search)` | Function | CSV export of PO items |
+| `POMonitorRows(dateFrom, dateTo, dateField, filters, search)` | Function | Merged PO header + item rows for the PO Monitor table |
+| `AlertCount()` | Function | Count of currently triggered alerts (used for header badge) |
 | `SystemInfo()` | Function | Destination status + API call counters |
 | `PurchaseOrders` | Entity | Pass-through read of S/4 PO headers |
 | `PurchaseOrderItems` | Entity | Pass-through read of S/4 PO items |
+| `AccountAssignments` | Entity | Pass-through read of S/4 PO account assignments |
 
 **Function parameter encoding (OData v4 path parameters):**
 
 ```
-/spend/KpiSummary(dateFrom=2025-01-01,dateTo=2025-03-31,dateField='CreationDate',filters='')
+/spend/KpiSummary(dateFrom=2025-01-01,dateTo=2025-03-31,dateField='CreationDate',filters='',search='')
 ```
 
 Date parameters use bare `YYYY-MM-DD` format. String parameters are single-quoted with internal `'` escaped as `''`.
 
-### ConfigService (`/config`) — Admin write
-
-| Endpoint | Type | Access | Description |
-|---|---|---|---|
-| `Config` | Entity | READ: all / WRITE: Admin | Connection settings singleton |
-| `TestConnection(...)` | Action | Admin | Validates S/4HANA connectivity |
-| `ListDestinations()` | Action | Admin | Returns available BTP destinations |
-
-### AlertService (`/alerts`) — `@requires: authenticated-user`
+### ConfigService (`/config`)
 
 | Endpoint | Type | Description |
 |---|---|---|
-| `Alerts` | Entity (CRUD) | Threshold alert definitions |
-| `AlertHistory` | Entity (read) | Breach log |
-| `EvaluateAlerts()` | Action | Manually trigger alert evaluation |
-| `DismissAlert(alertId)` | Action | Reset triggered alert |
+| `Config` | Entity (READ/WRITE) | Connection settings singleton (destination name, OData path, CapEx categories, org-unit labels, deep-link config) |
+| `TestConnection(destinationName, odataPath)` | Action | Validates S/4HANA connectivity — calls `$metadata` and a live entity probe |
+| `TestBtpAvailability()` | Action | Checks whether BTP Destination Service is reachable |
+| `ListDestinations()` | Action | Lists destinations from `default-env.json` (local) or BTP Destination Service |
+| `ReadLocalDestinations()` | Action | Returns raw `default-env.json` destinations array |
+| `WriteLocalDestinations(content)` | Action | Writes updated destinations array back to `default-env.json` |
 
-### AdminService (`/admin`) — `@requires: Admin`
+### AlertService (`/alerts`)
 
-Intentionally empty — authorization is delegated entirely to BTP XSUAA. The service exists so CAP enforces the `Admin` scope gate; no entities or actions are exposed.
+| Endpoint | Type | Description |
+|---|---|---|
+| `Alerts` | Entity (CRUD) | Spend limit definitions — dimension, metric, threshold, period, auto-refresh interval |
+| `AlertHistory` | Entity (read) | Breach log — actual value at each evaluation |
+| `EvaluateAlerts()` | Action | Manually trigger evaluation of all active alerts against live data |
+| `DismissAlert(alertId)` | Action | Reset a triggered alert |
+
+### DestinationBrowserService (`/destination-browser`)
+
+| Endpoint | Type | Description |
+|---|---|---|
+| `AvailableDestinations` | Entity (read) | All HTTP destinations from `default-env.json` or BTP Destination Service |
+| `getAvailableDestinations()` | Function | Equivalent read via function call |
 
 ---
 
@@ -398,13 +391,14 @@ Intentionally empty — authorization is delegated entirely to BTP XSUAA. The se
 |---|---|---|
 | Dashboard | `/` | 15+ KPI tiles with delta vs. prior period; CapEx/OpEx tiles; spend trend chart; top suppliers; Spend Rankings. Tile 🔔 buttons set upper/lower limits — breaches shown in alert strip. |
 | Analytics | `#analytics` | Spend by any dimension (including CapEx/OpEx) with optional prior-period compare. Chart bars and table rows drill to PO Monitor or Suppliers view. |
-| PO Monitor | `#po-monitor` | Full PO list with tabs (All / Overdue / Pending Release / Unacknowledged / Blocked / Not Invoiced); sort; pagination; CSV export. Row click opens PO detail slide-in with line items. |
+| PO Monitor | `#po-monitor` | Full PO list with tabs (All / Overdue / Pending Release / Unacknowledged / Blocked / Not Invoiced); sort; pagination; CSV export. Row click opens PO detail slide-in with line items and account assignments. |
 | Suppliers | `#suppliers` | Top suppliers ranked by spend. Supplier detail: spend trend, KPIs (incl. CapEx/OpEx), recent POs, on-time delivery. PO rows link to PO Monitor detail. |
 | Spend Limits | `#alerts` | All configured KPI limits in one table; breach history log. Limits are set via the 🔔 button on Dashboard KPI tiles. Supports upper and lower thresholds per metric, with optional auto-refresh interval. |
-| Settings | `#settings` | Two tabs: **Connection Settings** (Admin) — destination, basic auth test credentials, local destinations editor, alert auto-refresh summary; **User Settings** — deep link config, CapEx/OpEx classification rules, org-unit display labels. |
+| Settings | `#settings` | **Connection** tab — destination selector, basic-auth test credentials, local destinations editor, connection test; **User** tab — deep-link config, CapEx/OpEx classification rules, org-unit display labels. |
 | Roles | `#admin` | BTP role hierarchy reference and assignment instructions. |
+| Audit Log | `#audit` | Immutable log of all Settings changes, connection tests, and alert operations. |
 
-**Shared filter bar** (visible on all views except Settings, Alerts, Roles):
+**Shared filter bar** (visible on all views except Settings, Alerts, Roles, Audit):
 - Date range preset selector or custom from/to dates
 - Date field: Creation Date or PO Date
 - Dimension filters: Company Code, Plant, Purchasing Org, Purchasing Group, Material Group, PO Type, Supplier, Requestor
@@ -430,9 +424,10 @@ Intentionally empty — authorization is delegated entirely to BTP XSUAA. The se
 
 | Entity | Fields Fetched | Purpose |
 |---|---|---|
-| `PurchaseOrder` | `PurchaseOrder`, `CreationDate`, `LastChangeDateTime`, `CompanyCode`, `PurchasingOrganization`, `PurchasingGroup`, `Supplier`, `PurchaseOrderType`, `ReleaseIsNotCompleted`, `DocumentCurrency`, `CashDiscount1Percent`, `CashDiscount1Days`, `NetPaymentDays` | KPIs, trends, analytics, filter values |
-| `PurchaseOrder/_SupplierAddress` | `OrganizationName1` | Supplier display names (inline expand — no extra API call) |
-| `PurchaseOrderItem` | `PurchaseOrder`, `NetAmount`, `GrossAmount`, `DocumentCurrency`, `InvoiceIsExpected`, `IsFinallyInvoiced`, `IsCompletelyDelivered`, `IsOrderAcknRqd`, `GoodsReceiptLatestCreationDate`, `Plant`, `MaterialGroup`, `RequisitionerName`, `PurchaseOrderItemText`, `AccountAssignmentCategory` | KPI aggregations, PO Monitor item data, CapEx/OpEx classification |
+| `PurchaseOrder` | `PurchaseOrder`, `PurchaseOrderDate`, `CreationDate`, `LastChangeDateTime`, `CreatedByUser`, `CompanyCode`, `PurchasingOrganization`, `PurchasingGroup`, `Supplier`, `PurchaseOrderType`, `ReleaseIsNotCompleted`, `DocumentCurrency`, `CashDiscount1Percent`, `CashDiscount1Days`, `NetPaymentDays`, `PurchasingProcessingStatus` | KPIs, trends, analytics, filter values |
+| `PurchaseOrder/_SupplierAddress` | `OrganizationName1`, `StreetName`, `PostalCode`, `CityName`, `Country` | Supplier display names and addresses (inline expand) |
+| `PurchaseOrderItem` | `PurchaseOrder`, `PurchaseOrderItem`, `NetAmount`, `DocumentCurrency`, `InvoiceIsExpected`, `IsFinallyInvoiced`, `IsCompletelyDelivered`, `IsOrderAcknRqd`, `GoodsReceiptLatestCreationDate`, `Plant`, `MaterialGroup`, `RequisitionerName`, `PurchaseOrderItemText`, `AccountAssignmentCategory`, `ProfitCenter` | KPI aggregations, PO Monitor item data, CapEx/OpEx classification |
+| `PurchaseOrderAccountAssignment` | `PurchaseOrder`, `PurchaseOrderItem`, `AccountAssignmentNumber`, `CostCenter`, `GLAccount`, `ProfitCenter`, `WBSElement`, `Quantity` | PO detail slide-in account assignment data |
 
 SpendLens does **not** access: FI/CO entities, MM material master, HR data, contracts, scheduling agreements, or any SAP module outside of MM/Purchasing.
 
@@ -446,16 +441,17 @@ SpendLens **never persists spend data**. The local database (SQLite in dev, SAP 
 
 | Entity | Purpose | Sensitive? |
 |---|---|---|
-| `AppConfig` | Connection settings, destination name, CapEx/OpEx classification rules, org-unit display labels, deep link config | No sensitive data — credentials are in BTP destination |
+| `AppConfig` | Connection settings, destination name, CapEx/OpEx classification rules, org-unit display labels, deep link config | No sensitive data — credentials are in the BTP destination or `default-env.json` |
 | `SpendAlert` | Alert threshold definitions | `threshold` value — no actual spend amounts |
 | `SpendAlertHistory` | Breach log: actual KPI value at evaluation time | `actualValue` at breach (single decimal number) |
+| `AuditLog` | Immutable record of config changes, connection tests, alert operations | Actor user ID + changed field names and values |
 
 ### In-memory caches
 
 | Cache | TTL | Scope | Contents |
 |---|---|---|---|
-| `rawDataCache` (headers) | 24 h | Shared + date range | Raw PO header rows from S/4HANA (bypassed by Refresh button) |
-| `rawDataCache` (items) | 24 h | Global | Raw PO item rows (all time, bypassed by Refresh button) |
+| `rawDataCache` (headers) | 24 h | Shared + date range | Raw PO header rows from S/4HANA |
+| `rawDataCache` (items) | 24 h | Global | Raw PO item rows (all time) |
 | `kpiCache` | 5 min | Shared + filter hash | Aggregated KPI/analytics results |
 | `cfgCache` | 30 s | Global | AppConfig row |
 
@@ -466,7 +462,7 @@ All caches are in-process memory — lost on restart or redeployment. Bypass wit
 ## Running Tests
 
 ```bash
-npm test                                           # All unit tests (348+)
+npm test                                           # All unit tests
 npx jest test/spend-service-filters.test.js        # Filter/aggregation logic
 npx jest test/date-helper.test.js                  # Date preset resolution
 npx jest test/filter-utils.test.js                 # Frontend filter utilities

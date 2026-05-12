@@ -32,6 +32,7 @@ npx jest test/spend-service-filters.test.js
 | `SpendService` | `/spend` | All spend data — KPI functions, charts, PO entity passthrough |
 | `ConfigService` | `/config` | Connection settings, destination picker, `TestConnection` action |
 | `AlertService` | `/alerts` | Threshold alert CRUD + background evaluation loop |
+| `DestinationBrowserService` | `/destination-browser` | Lists available destinations from `default-env.json` or BTP |
 | `AuditService` | `/audit` | Read-only audit log |
 
 All services require the single role `asapio.spendlens.user`. In local dev (`cds watch`), mocked auth grants this role to all users via `.cdsrc.json`. In production, XSUAA enforces it via the `SpendLens User` role collection.
@@ -52,6 +53,7 @@ All services require the single role `asapio.spendlens.user`. In local dev (`cds
 SQLite in dev (in-memory), SAP HANA in production. Only local/config data is stored:
 - `AppConfig` — singleton row (`configKey='main'`): destination name, destination mode, OData path, deep-link settings, CapEx categories, org-unit labels
 - `SpendAlert` / `SpendAlertHistory` — threshold alerts with evaluation history
+- `AuditLog` — immutable record of config changes and connection tests
 
 ### Auth
 
@@ -62,9 +64,9 @@ Production: XSUAA via BTP; assign the `SpendLens User` role collection in BTP Co
 
 ### Frontend (`app/spendlens/webapp/`)
 
-SAPUI5 app served statically from `server.js` at `/app/spendlens`. Uses the MVC router with six views: `Dashboard`, `Analytics`, `POMonitor`, `Suppliers`, `Alerts`, `Settings`.
+SAPUI5 app served statically from `server.js` at `/app/spendlens`. Uses the MVC router with nine routes: `Dashboard`, `Analytics`, `POMonitor`, `Suppliers`, `Alerts`, `Settings`, `Admin` (roles), `Help`, `Audit`.
 
-All backend calls go through `lib/ApiClient.js` (a plain AMD module). Controllers communicate filter state via the SAPUI5 event bus (`spendlens/filtersChanged`). Utilities in `lib/`: `Formatters.js`, `DateHelper.js`, `FilterUtils.js`, `Labels.js`.
+All backend calls go through `lib/ApiClient.js` (a plain AMD module). Controllers communicate filter state via the SAPUI5 event bus (`spendlens/filtersChanged`). Utilities in `lib/`: `Formatters.js`, `DateHelper.js`, `FilterUtils.js`, `Labels.js`, `POMonitorUtils.js`, `ExportUtils.js`, `DeepLinks.js`, `SupplierUtils.js`, `DataLineage.js`.
 
 ### Local dev connectivity
 
