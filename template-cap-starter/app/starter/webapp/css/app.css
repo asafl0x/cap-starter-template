@@ -1,0 +1,31 @@
+:root {
+  --starter-bg: #f4f7fb;
+  --starter-surface: #ffffff;
+  --starter-primary: #0f5c85;
+  --starter-accent: #ec7a08;
+  --starter-muted: #5b6675;
+}
+
+html,
+body,
+.sapUiBody {
+  height: 100%;
+  background: radial-gradient(circle at 10% 10%, #e7f0f8 0%, var(--starter-bg) 55%);
+}
+
+.starterHeaderTitle {
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--starter-primary);
+}
+
+.starterShellCard {
+  background: var(--starter-surface);
+  border: 1px solid #dde4ee;
+  border-radius: 12px;
+  padding: 1rem;
+}
+
+.starterMuted {
+  color: var(--starter-muted);
+}

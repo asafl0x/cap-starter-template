@@ -1,0 +1,31 @@
+<mvc:View
+  controllerName="starter.controller.App"
+  xmlns:mvc="sap.ui.core.mvc"
+  xmlns="sap.m"
+  xmlns:tnt="sap.tnt"
+  xmlns:core="sap.ui.core">
+  <tnt:ToolPage id="toolPage" sideExpanded="{app>/sideExpanded}">
+    <tnt:header>
+      <tnt:ToolHeader>
+        <Button icon="sap-icon://menu2" type="Transparent" press=".onToggleSideNav" />
+        <Title text="{app>/logoText}" class="starterHeaderTitle" />
+        <ToolbarSpacer />
+        <Text text="{app>/appTitle}" />
+      </tnt:ToolHeader>
+    </tnt:header>
+
+    <tnt:sideContent>
+      <tnt:SideNavigation itemSelect=".onNavItemSelect">
+        <tnt:NavigationList>
+          <tnt:NavigationListItem key="home" text="Home" icon="sap-icon://home" />
+          <tnt:NavigationListItem key="settings" text="Settings" icon="sap-icon://action-settings" />
+          <tnt:NavigationListItem key="admin" text="Admin" icon="sap-icon://manager" />
+        </tnt:NavigationList>
+      </tnt:SideNavigation>
+    </tnt:sideContent>
+
+    <tnt:mainContents>
+      <NavContainer id="navContainer" />
+    </tnt:mainContents>
+  </tnt:ToolPage>
+</mvc:View>

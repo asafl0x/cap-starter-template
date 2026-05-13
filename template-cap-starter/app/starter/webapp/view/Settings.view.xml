@@ -1,0 +1,38 @@
+<mvc:View
+  controllerName="starter.controller.Settings"
+  xmlns:mvc="sap.ui.core.mvc"
+  xmlns="sap.m">
+  <Page title="{i18n>settingsTitle}">
+    <content>
+      <VBox class="sapUiSmallMargin" width="40rem">
+        <Label text="Application Title" />
+        <Input value="{settings>/appTitle}" />
+
+        <Label text="Logo Text" class="sapUiSmallMarginTop" />
+        <Input value="{settings>/appLogoText}" />
+
+        <Label text="Destination Mode" class="sapUiSmallMarginTop" />
+        <Select selectedKey="{settings>/destinationMode}">
+          <items>
+            <core:Item xmlns:core="sap.ui.core" key="auto" text="auto" />
+            <core:Item xmlns:core="sap.ui.core" key="local" text="local" />
+            <core:Item xmlns:core="sap.ui.core" key="btp" text="btp" />
+          </items>
+        </Select>
+
+        <Label text="Destination Name" class="sapUiSmallMarginTop" />
+        <Input value="{settings>/destinationName}" />
+
+        <Label text="API Base Path" class="sapUiSmallMarginTop" />
+        <Input value="{settings>/apiBasePath}" />
+
+        <HBox class="sapUiSmallMarginTop" renderType="Bare">
+          <Button text="{i18n>save}" type="Emphasized" press=".onSave" />
+          <Button text="{i18n>testConnection}" class="sapUiTinyMarginBegin" press=".onTestConnection" />
+        </HBox>
+
+        <MessageStrip text="{settings>/resultText}" visible="{settings>/resultVisible}" type="{settings>/resultType}" class="sapUiSmallMarginTop" />
+      </VBox>
+    </content>
+  </Page>
+</mvc:View>

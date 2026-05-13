@@ -1,0 +1,69 @@
+{
+  "_version": "1.59.0",
+  "sap.app": {
+    "id": "starter",
+    "type": "application",
+    "title": "{{appTitle}}",
+    "description": "{{appDescription}}",
+    "applicationVersion": {
+      "version": "1.0.0"
+    },
+    "i18n": "i18n/i18n.properties"
+  },
+  "sap.ui": {
+    "technology": "UI5",
+    "icons": {
+      "icon": "sap-icon://grid"
+    }
+  },
+  "sap.ui5": {
+    "rootView": {
+      "viewName": "starter.view.App",
+      "type": "XML",
+      "id": "app"
+    },
+    "dependencies": {
+      "minUI5Version": "1.120.0",
+      "libs": {
+        "sap.m": {},
+        "sap.ui.core": {},
+        "sap.tnt": {},
+        "sap.f": {},
+        "sap.ui.layout": {}
+      }
+    },
+    "models": {
+      "i18n": {
+        "type": "sap.ui.model.resource.ResourceModel",
+        "settings": {
+          "bundleName": "starter.i18n.i18n"
+        }
+      }
+    },
+    "resources": {
+      "css": [
+        { "uri": "css/app.css" }
+      ]
+    },
+    "routing": {
+      "config": {
+        "routerClass": "sap.m.routing.Router",
+        "viewType": "XML",
+        "viewPath": "starter.view",
+        "controlId": "navContainer",
+        "controlAggregation": "pages",
+        "async": true
+      },
+      "routes": [
+        { "name": "home", "pattern": "", "target": "home" },
+        { "name": "settings", "pattern": "settings", "target": "settings" },
+        { "name": "admin", "pattern": "admin", "target": "admin" }
+      ],
+      "targets": {
+        "home": { "viewName": "Home", "viewId": "home" },
+        "settings": { "viewName": "Settings", "viewId": "settings" },
+        "admin": { "viewName": "Admin", "viewId": "admin" }
+      }
+    }
+  }
+}

@@ -18,7 +18,12 @@
       "Bash(git commit -m ' *)",
       "Bash(grep -n '_getRawItems\\\\|rawItems\\\\|$select' srv/spend-service.js)",
       "Skill(impeccable)",
-      "Skill(impeccable:*)"
+      "Skill(impeccable:*)",
+      "Bash(winget install *)",
+      "Bash(where make *)",
+      "Bash(where scoop *)",
+      "Bash(where choco *)",
+      "Bash(where mbt *)"
     ]
   }
 }

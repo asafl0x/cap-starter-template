@@ -1,0 +1,46 @@
+{
+  "xsappname": "asapio-cap-starter-template",
+  "tenant-mode": "dedicated",
+  "scopes": [
+    {
+      "name": "$XSAPPNAME.asapio.template.user",
+      "description": "Access to starter application APIs and UI"
+    },
+    {
+      "name": "$XSAPPNAME.asapio.template.admin",
+      "description": "Administrative access for starter application settings"
+    }
+  ],
+  "role-templates": [
+    {
+      "name": "StarterUser",
+      "description": "Starter application user",
+      "scope-references": ["$XSAPPNAME.asapio.template.user"]
+    },
+    {
+      "name": "StarterAdmin",
+      "description": "Starter application admin",
+      "scope-references": [
+        "$XSAPPNAME.asapio.template.user",
+        "$XSAPPNAME.asapio.template.admin"
+      ]
+    }
+  ],
+  "role-collections": [
+    {
+      "name": "Starter User",
+      "description": "Basic access to starter application",
+      "role-template-references": ["$XSAPPNAME.StarterUser"]
+    },
+    {
+      "name": "Starter Admin",
+      "description": "Administrative access to starter application",
+      "role-template-references": ["$XSAPPNAME.StarterAdmin"]
+    }
+  ],
+  "authorities-inheritance": false,
+  "oauth2-configuration": {
+    "credential-types": ["binding-secret", "x509"],
+    "redirect-uris": ["https://*.hana.ondemand.com/**"]
+  }
+}

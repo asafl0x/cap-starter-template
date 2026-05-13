@@ -1,0 +1,15 @@
+<mvc:View
+  controllerName="starter.controller.Admin"
+  xmlns:mvc="sap.ui.core.mvc"
+  xmlns="sap.m">
+  <Page title="{i18n>adminTitle}">
+    <content>
+      <VBox class="sapUiSmallMargin">
+        <Panel headerText="Role Concept" class="starterShellCard">
+          <Text text="Base role: asapio.template.user" />
+          <Text text="Optional role: asapio.template.admin" class="sapUiTinyMarginTop" />
+        </Panel>
+      </VBox>
+    </content>
+  </Page>
+</mvc:View>

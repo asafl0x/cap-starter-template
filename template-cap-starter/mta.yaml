@@ -1,0 +1,70 @@
+_schema-version: 3.3.0
+ID: asapio-cap-starter-template
+version: 1.0.0
+description: "ASAPIO CAP starter template"
+parameters:
+  enable-parallel-deployments: true
+build-parameters:
+  before-all:
+    - builder: custom
+      commands:
+        - npm ci
+        - npx cds build --production
+
+modules:
+  - name: asapio-cap-starter-template-srv
+    type: nodejs
+    path: gen/srv
+    parameters:
+      instances: 1
+      buildpack: nodejs_buildpack
+      memory: 512M
+      disk-quota: 1024M
+    build-parameters:
+      builder: npm-ci
+    provides:
+      - name: srv-api
+        properties:
+          srv-url: ${default-url}
+    requires:
+      - name: asapio-cap-starter-template-auth
+      - name: asapio-cap-starter-template-db
+      - name: asapio-cap-starter-template-destination
+      - name: asapio-cap-starter-template-connectivity
+
+  - name: asapio-cap-starter-template-db-deployer
+    type: hdb
+    path: gen/db
+    parameters:
+      buildpack: nodejs_buildpack
+    requires:
+      - name: asapio-cap-starter-template-db
+
+resources:
+  - name: asapio-cap-starter-template-auth
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: xsuaa
+      service-plan: application
+      path: ./xs-security.json
+      config:
+        xsappname: asapio-cap-starter-template-${org}-${space}
+        tenant-mode: dedicated
+
+  - name: asapio-cap-starter-template-db
+    type: com.sap.xs.hdi-container
+    parameters:
+      service: hana
+      service-plan: hdi-shared
+
+  - name: asapio-cap-starter-template-destination
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: destination
+      service-plan: lite
+
+  - name: asapio-cap-starter-template-connectivity
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: connectivity
+      service-plan: lite

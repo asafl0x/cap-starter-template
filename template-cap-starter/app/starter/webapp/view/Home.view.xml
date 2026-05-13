@@ -1,0 +1,14 @@
+<mvc:View
+  controllerName="starter.controller.Home"
+  xmlns:mvc="sap.ui.core.mvc"
+  xmlns="sap.m">
+  <Page title="{i18n>homeTitle}">
+    <content>
+      <VBox class="sapUiSmallMargin">
+        <Panel headerText="Starter Overview" class="starterShellCard">
+          <Text text="Use this page as a starting point for your domain dashboard." class="starterMuted" />
+        </Panel>
+      </VBox>
+    </content>
+  </Page>
+</mvc:View>
